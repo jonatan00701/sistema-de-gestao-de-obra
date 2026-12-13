@@ -52,38 +52,38 @@ var elementoPrincipal = document.getElementById("principal");
 // vindos das planilhas de referência
 var areas = [
   {
-    tela: "administracao", nome: "Administração", icone: "▭",
+    tela: "administracao", nome: "Administração", icone: "▦",
     descricao: "Caixa, recibos e refeições",
     modulos: [
-      { tela: "caixa-da-obra", nome: "Caixa da obra", icone: "▤", descricao: "Entradas e saídas por mês" },
-      { tela: "recibos", nome: "Recibos", icone: "▧", descricao: "Modelo de recibo para assinar" },
-      { tela: "refeicoes", nome: "Refeições", icone: "▩", descricao: "Almoço e café por colaborador" }
+      { tela: "caixa-da-obra", nome: "Caixa da obra", icone: "R$", descricao: "Entradas e saídas por mês" },
+      { tela: "recibos", nome: "Recibos", icone: "✎", descricao: "Modelo de recibo para assinar" },
+      { tela: "refeicoes", nome: "Refeições", icone: "♨", descricao: "Almoço e café por colaborador" }
     ]
   },
   {
-    tela: "engenharia", nome: "Engenharia", icone: "△",
+    tela: "engenharia", nome: "Engenharia", icone: "⌂",
     descricao: "RDO, concreto, cronograma, chuva e fotos",
     modulos: [
-      { tela: "rdo", nome: "RDO", icone: "▤", descricao: "Relatório Diário de Obra: o dia da obra" },
-      { tela: "concretagem", nome: "Rastreabilidade do Concreto", icone: "▦", descricao: "Concretagem, corpos de prova e rompimentos" },
-      { tela: "cronograma", nome: "Cronograma", icone: "▧", descricao: "Gantt com avanço vindo dos RDOs" },
-      { tela: "controle-pluviometrico", nome: "Controle Pluviométrico", icone: "▨", descricao: "Chuva e dias parados vindos dos RDOs" },
-      { tela: "fotos", nome: "Fotos", icone: "▩", descricao: "Galeria dos RDOs e do concreto" }
+      { tela: "rdo", nome: "RDO", icone: "☰", descricao: "Relatório Diário de Obra: o dia da obra" },
+      { tela: "concretagem", nome: "Rastreabilidade do Concreto", icone: "⬢", descricao: "Concretagem, corpos de prova e rompimentos" },
+      { tela: "cronograma", nome: "Cronograma", icone: "▥", descricao: "Gantt com avanço vindo dos RDOs" },
+      { tela: "controle-pluviometrico", nome: "Controle Pluviométrico", icone: "☂", descricao: "Chuva e dias parados vindos dos RDOs" },
+      { tela: "fotos", nome: "Fotos", icone: "▣", descricao: "Galeria dos RDOs e do concreto" }
     ]
   },
   {
     tela: "seguranca", nome: "Segurança", icone: "⛨",
     descricao: "EPI, ordem de serviço, APR e DDS",
     modulos: [
-      { tela: "ficha-de-epi", nome: "Ficha de EPI", icone: "▤", descricao: "Entrega de equipamentos por colaborador" },
-      { tela: "requisicao-de-epi", nome: "Requisição de EPI", icone: "▧", descricao: "Papel do TST para buscar EPI no almoxarifado" },
-      { tela: "ordem-de-servico", nome: "Ordem de serviço", icone: "▨", descricao: "Riscos e regras da função, assinados pelo colaborador" },
-      { tela: "analise-preliminar-de-risco", nome: "Análise Preliminar de Risco (APR)", icone: "▩", descricao: "Riscos e medidas de controle antes da atividade" },
-      { tela: "dialogo-diario-de-seguranca", nome: "DDS", icone: "▤", descricao: "Diálogo Diário de Segurança com lista de presença" },
-      { tela: "aso", nome: "Controle de ASO", icone: "▧", descricao: "Vencimento dos exames emitidos pela clínica" },
-      { tela: "treinamentos", nome: "Treinamentos", icone: "▨", descricao: "Validade e reciclagem dos treinamentos" },
-      { tela: "cat", nome: "CAT", icone: "▩", descricao: "Comunicações de acidente de trabalho" },
-      { tela: "documentos-da-empresa", nome: "Documentos da empresa", icone: "▦", descricao: "Controle de PGR, PCMSO, LTCAT e PPP" }
+      { tela: "ficha-de-epi", nome: "Ficha de EPI", icone: "⛨", descricao: "Entrega de equipamentos por colaborador" },
+      { tela: "requisicao-de-epi", nome: "Requisição de EPI", icone: "✚", descricao: "Papel do TST para buscar EPI no almoxarifado" },
+      { tela: "ordem-de-servico", nome: "Ordem de serviço", icone: "☑", descricao: "Riscos e regras da função, assinados pelo colaborador" },
+      { tela: "analise-preliminar-de-risco", nome: "Análise Preliminar de Risco (APR)", icone: "⚠", descricao: "Riscos e medidas de controle antes da atividade" },
+      { tela: "dialogo-diario-de-seguranca", nome: "DDS", icone: "◉", descricao: "Diálogo Diário de Segurança com lista de presença" },
+      { tela: "aso", nome: "Controle de ASO", icone: "♥", descricao: "Vencimento dos exames emitidos pela clínica" },
+      { tela: "treinamentos", nome: "Treinamentos", icone: "✓", descricao: "Validade e reciclagem dos treinamentos" },
+      { tela: "cat", nome: "CAT", icone: "✙", descricao: "Comunicações de acidente de trabalho" },
+      { tela: "documentos-da-empresa", nome: "Documentos da empresa", icone: "▤", descricao: "Controle de PGR, PCMSO, LTCAT e PPP" }
     ]
   },
   {
@@ -91,8 +91,8 @@ var areas = [
     descricao: "Estoque, entrada e saída",
     modulos: [
       { tela: "estoque", nome: "Estoque", icone: "▦", descricao: "Saldo e valor de cada material" },
-      { tela: "entrada", nome: "Entrada", icone: "＋", descricao: "Cadastrar material e somar entrada" },
-      { tela: "saida", nome: "Saída", icone: "－", descricao: "Retirada de material por colaborador" },
+      { tela: "entrada", nome: "Entrada", icone: "↓", descricao: "Cadastrar material e somar entrada" },
+      { tela: "saida", nome: "Saída", icone: "↑", descricao: "Retirada de material por colaborador" },
       { tela: "ferramentas", nome: "Ferramentas", icone: "⚒", descricao: "Termo de entrega de ferramentas" },
       { tela: "abastecimento", nome: "Abastecimento", icone: "⛽", descricao: "Controle de combustível dos veículos" },
       { tela: "transferencia", nome: "Transferência", icone: "⇄", descricao: "Materiais entre obras" }
@@ -103,18 +103,138 @@ var areas = [
 // Áreas em ordem alfabética na barra e na tela inicial
 areas.sort(function (a, b) { return a.nome.localeCompare(b.nome, "pt-BR"); });
 
+// Ícone próprio de cada identidade, desenhado em linha
+function iconeDaIdentidade(telaDaIdentidade) {
+  var desenhos = {
+    inicio: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9h11v-9"/>' +
+      '<path d="M10 19v-5h4v5"/>',
+    administracao: '<rect x="6" y="3.5" width="12" height="17" rx="2"/>' +
+      '<path d="M9 7h6"/><path d="M9 11h.01M12 11h.01M15 11h.01"/>' +
+      '<path d="M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 18h6"/>',
+    almoxarifado: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/>' +
+      '<path d="M4 8l8 4 8-4M12 12v8M8 6l8 4"/>',
+    engenharia: '<path d="M5 16a7 7 0 0 1 5-6.7V7h4v2.3A7 7 0 0 1 19 16"/>' +
+      '<path d="M3.5 16h17v3h-17z"/><path d="M10 7h4"/>',
+    seguranca: '<path d="M12 3l7 2.5V11c0 4.8-2.8 8-7 10-4.2-2-7-5.2-7-10V5.5z"/>' +
+      '<path d="m8.8 12 2.1 2.1 4.3-4.6"/>'
+  };
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ' +
+    'aria-hidden="true" focusable="false">' +
+    (desenhos[telaDaIdentidade] || desenhos.inicio) + "</svg>";
+}
+
+// Descobre a identidade da tela aberta, também nos módulos antigos
+function identidadeDaTela(tela) {
+  if (tela == "inicio") return "inicio";
+  var areaDaTela = areas.filter(function (area) {
+    return area.tela == tela || modulosDaArea(area).some(function (modulo) {
+      return modulo.tela == tela;
+    });
+  })[0];
+  if (areaDaTela) return areaDaTela.tela;
+  var identidadesAntigas = {
+    "orcamento": "administracao", "medicao": "administracao",
+    "controle-de-limpeza": "administracao",
+    "solicitacoes-de-compra": "engenharia",
+    "permissao-de-trabalho": "seguranca"
+  };
+  return identidadesAntigas[tela] || "inicio";
+}
+
+// Troca a identidade do corpo da página conforme a área aberta
+function aplicarIdentidadeVisual() {
+  var identidadeAtual = identidadeDaTela(estado.tela);
+  ["inicio", "administracao", "almoxarifado", "engenharia", "seguranca"]
+    .forEach(function (identidade) {
+      document.body.classList.toggle(
+        "identidade-" + identidade, identidade == identidadeAtual);
+    });
+  document.body.dataset.identidade = identidadeAtual;
+  return identidadeAtual;
+}
+
+// Coloca ícone e nome próprios nos botões principais da barra
+function prepararIdentidadeDaBarraLateral() {
+  var nomesDasIdentidades = {
+    inicio: "Início", administracao: "Administração",
+    almoxarifado: "Almoxarifado", engenharia: "Engenharia",
+    seguranca: "Segurança"
+  };
+  document.querySelectorAll(".barra-lateral > button").forEach(function (botao) {
+    var identidade = botao.dataset.tela;
+    if (!nomesDasIdentidades[identidade] || botao.dataset.identidadePronta) return;
+    botao.dataset.identidadePronta = "sim";
+    botao.title = nomesDasIdentidades[identidade];
+    botao.innerHTML = '<span class="icone-da-barra">' +
+      iconeDaIdentidade(identidade) + '</span><span class="nome-da-barra">' +
+      nomesDasIdentidades[identidade] + "</span>";
+  });
+}
+
+// Setinhas da seção, para rolar os cartões para o lado
+function botoesParaRolarCartoes(nomeDaSecao) {
+  return '<span class="setinhas-da-secao">' +
+    '<button class="setinha-da-secao setinha-para-esquerda" type="button" ' +
+    'aria-label="Rolar ' + nomeDaSecao + ' para a esquerda" ' +
+    'onclick="rolarCartoesDaSecao(this, -1)">‹</button>' +
+    '<button class="setinha-da-secao setinha-para-direita" type="button" ' +
+    'aria-label="Rolar ' + nomeDaSecao + ' para a direita" ' +
+    'onclick="rolarCartoesDaSecao(this, 1)">›</button></span>';
+}
+
+// Rola a fileira de cartões da seção do botão clicado
+function rolarCartoesDaSecao(botaoClicado, direcaoDaRolagem) {
+  var secaoDosCartoes = botaoClicado.closest(".secao-de-cartoes");
+  var fileiraDosCartoes = secaoDosCartoes
+    ? secaoDosCartoes.querySelector(".fileira-de-cartoes") : null;
+  if (!fileiraDosCartoes) return;
+  fileiraDosCartoes.scrollBy({
+    left: direcaoDaRolagem * Math.max(280, fileiraDosCartoes.clientWidth * 0.85),
+    behavior: "smooth"
+  });
+}
+
+// Acende ou apaga as setinhas conforme a posição da fileira
+function atualizarSetasDaFileira(fileiraDosCartoes) {
+  var secaoDosCartoes = fileiraDosCartoes.closest(".secao-de-cartoes");
+  if (!secaoDosCartoes) return;
+  var limiteDaRolagem = fileiraDosCartoes.scrollWidth -
+    fileiraDosCartoes.clientWidth - 2;
+  var setinhaParaEsquerda = secaoDosCartoes
+    .querySelector(".setinha-para-esquerda");
+  var setinhaParaDireita = secaoDosCartoes
+    .querySelector(".setinha-para-direita");
+  if (setinhaParaEsquerda) {
+    setinhaParaEsquerda.disabled = fileiraDosCartoes.scrollLeft <= 2;
+  }
+  if (setinhaParaDireita) {
+    setinhaParaDireita.disabled = limiteDaRolagem <= 0 ||
+      fileiraDosCartoes.scrollLeft >= limiteDaRolagem;
+  }
+}
+
+// Deixa as setinhas certas logo que a tela aparece
+function atualizarSetasDasFileiras() {
+  elementoPrincipal.querySelectorAll(".fileira-de-cartoes")
+    .forEach(atualizarSetasDaFileira);
+}
+
+// Ao mudar a largura da janela, as setinhas acompanham a fileira
+if (typeof window !== "undefined") {
+  window.addEventListener("resize", atualizarSetasDasFileiras);
+}
+
 // Última tela desenhada, para manter a rolagem ao redesenhar a mesma
 var ultimaTelaDesenhada = "";
 
 // Guarda a rolagem da página e das tabelas largas da tela atual
 function guardarRolagemDaTela() {
-  var secaoDaDisciplina = document.getElementById("secao-da-disciplina");
   return {
     verticalDaPagina: elementoPrincipal.scrollTop,
     horizontalDaPagina: elementoPrincipal.scrollLeft,
-    verticalDaSecao: secaoDaDisciplina ? secaoDaDisciplina.scrollTop : 0,
     dasTabelas: Array.prototype.map.call(
-      elementoPrincipal.querySelectorAll(".rolagem-da-tabela"),
+      elementoPrincipal.querySelectorAll(".rolagem-da-tabela, .fileira-de-cartoes"),
       function (caixaDaTabela) {
         return { horizontal: caixaDaTabela.scrollLeft,
           vertical: caixaDaTabela.scrollTop };
@@ -126,11 +246,7 @@ function guardarRolagemDaTela() {
 function devolverRolagemDaTela(rolagemGuardada) {
   elementoPrincipal.scrollTop = rolagemGuardada.verticalDaPagina;
   elementoPrincipal.scrollLeft = rolagemGuardada.horizontalDaPagina;
-  var secaoDaDisciplina = document.getElementById("secao-da-disciplina");
-  if (secaoDaDisciplina) {
-    secaoDaDisciplina.scrollTop = rolagemGuardada.verticalDaSecao;
-  }
-  elementoPrincipal.querySelectorAll(".rolagem-da-tabela")
+  elementoPrincipal.querySelectorAll(".rolagem-da-tabela, .fileira-de-cartoes")
     .forEach(function (caixaDaTabela, posicao) {
       var rolagemDaTabela = rolagemGuardada.dasTabelas[posicao];
       if (!rolagemDaTabela) return;
@@ -141,24 +257,39 @@ function devolverRolagemDaTela(rolagemGuardada) {
 
 // Desenha a tela atual dentro do <main id="principal"> de index.html.
 function desenharTela() {
+  var identidadeAtual = aplicarIdentidadeVisual();
   var mesmaTela = ultimaTelaDesenhada == estado.tela;
   var rolagemGuardada = mesmaTela ? guardarRolagemDaTela() : null;
   var htmlDaTela = "";
   if (estado.tela == "inicio") {
-    htmlDaTela = "<h1>Áreas da obra</h1><div class=\"grade-de-areas\">";
+    // Início só com os cartões grandes das áreas
+    htmlDaTela = '<section class="secao-do-inicio secao-de-cartoes">' +
+      '<div class="cabecalho-da-secao"><h1>Áreas da obra</h1>' +
+      '<span class="acoes-da-secao">' +
+      botoesParaRolarCartoes("as áreas da obra") + "</span></div>" +
+      '<div class="grade-de-areas fileira-de-cartoes" ' +
+      'onscroll="atualizarSetasDaFileira(this)">';
     areas.forEach(function (area) {
       htmlDaTela +=
         '<button class="cartao-de-area area-' + area.tela + '" onclick="irParaTela(\'' + area.tela + '\')">' +
-        '<span class="icone-da-area">' + area.icone + "</span>" +
-        "<b>" + area.nome + "</b><small>" + area.descricao + "</small></button>";
+        '<span class="imagem-do-cartao"><span class="icone-da-area">' +
+        iconeDaIdentidade(area.tela) + "</span></span>" +
+        '<span class="texto-do-cartao"><b>' + area.nome + "</b><small>" +
+        area.descricao + '</small><span class="abrir-do-cartao">Abrir →</span></span></button>';
     });
-    htmlDaTela += "</div>";
+    htmlDaTela += "</div></section>";
   } else {
     var areaAtual = areas.filter(function (area) { return area.tela == estado.tela; })[0];
     if (areaAtual) {
       htmlDaTela =
-        '<div class="cabecalho-da-tela"><h1>' + areaAtual.nome + "</h1>" +
-        '</div><div class="grade-de-modulos">';
+        '<section class="secao-da-area secao-de-cartoes area-' +
+        areaAtual.tela + '">' +
+        '<div class="cabecalho-da-tela cabecalho-da-secao"><h1>' +
+        areaAtual.nome + "</h1>" +
+        '<span class="acoes-da-secao">' +
+        botoesParaRolarCartoes("os módulos de " + areaAtual.nome) +
+        '</span></div><div class="grade-de-modulos fileira-de-cartoes" ' +
+        'onscroll="atualizarSetasDaFileira(this)">';
       modulosDaArea(areaAtual)
         .filter(function (modulo) { return !moduloEstaApagado(modulo.tela); })
         .forEach(function (modulo) {
@@ -166,10 +297,11 @@ function desenharTela() {
             '<div class="cartao-de-modulo" onclick="irParaTela(\'' + modulo.tela + '\')">' +
             '<button class="botao-apagar-modulo" title="Apagar módulo" ' +
             'onclick="event.stopPropagation(); apagarModulo(\'' + modulo.tela + '\', \'' + modulo.nome + '\')">×</button>' +
-            '<span class="icone-do-modulo">' + modulo.icone + "</span>" +
-            "<b>" + modulo.nome + "</b><small>" + modulo.descricao + "</small></div>";
+            '<span class="imagem-do-modulo"><span class="icone-do-modulo">' +
+            modulo.icone + '</span></span><span class="texto-do-modulo"><b>' +
+            modulo.nome + "</b><small>" + modulo.descricao + "</small></span></div>";
         });
-      htmlDaTela += "</div>";
+      htmlDaTela += "</div></section>";
       var apagadosDaArea = modulosDaArea(areaAtual).filter(function (modulo) {
         return moduloEstaApagado(modulo.tela);
       });
@@ -252,11 +384,11 @@ function desenharTela() {
     atualizarTotaisDoFormularioDoRdo();
   }
   document.querySelectorAll(".barra-lateral > button").forEach(function (botao) {
-    botao.classList.toggle("ativa", botao.dataset.tela == estado.tela);
+    botao.classList.toggle("ativa", botao.dataset.tela == identidadeAtual);
   });
-  desenharSecaoDaDisciplina();
   ultimaTelaDesenhada = estado.tela;
   if (rolagemGuardada) devolverRolagemDaTela(rolagemGuardada);
+  atualizarSetasDasFileiras();
 }
 
 function irParaTela(tela) {
@@ -268,6 +400,7 @@ document.querySelectorAll(".barra-lateral > button").forEach(function (botao) {
   botao.onclick = function () { irParaTela(botao.dataset.tela); };
 });
 
+prepararIdentidadeDaBarraLateral();
 desenharTela();
 
 // Os itens do estoque ficam salvos no aparelho, para não sumirem ao fechar.
@@ -889,6 +1022,10 @@ var larguraSalva = localStorage.getItem("larguraDaBarra");
 if (larguraSalva) {
   barraLateral.style.width = larguraSalva + "px";
   if (parseInt(larguraSalva) <= 90) barraLateral.classList.add("recolhida");
+} else {
+  // Sem largura salva, nasce estreita, só com ícones, como na referência
+  barraLateral.style.width = "64px";
+  barraLateral.classList.add("recolhida");
 }
 document.querySelector(".alca-da-barra").addEventListener("mousedown", function (evento) {
   evento.preventDefault();
@@ -1590,8 +1727,8 @@ function desenharGraficoPorPeriodo(movimentos) {
       '</div><span class="rotulo-da-coluna">' + grupo.rotulo + "</span></div>";
   });
   html += '</div><div class="legenda-do-grafico">' +
-    '<span><span class="quadradinho" style="background:#2f9e6e"></span>Entradas</span>' +
-    '<span><span class="quadradinho" style="background:#d9552c"></span>Saídas</span>' +
+    '<span><span class="quadradinho cor-entrada"></span>Entradas</span>' +
+    '<span><span class="quadradinho cor-saida"></span>Saídas</span>' +
     '<span><span class="quadradinho cor-transferencia"></span>Transferências</span>' +
     "</div></div>";
   return html;
@@ -2028,27 +2165,6 @@ function exportarParaPdf(tabela) {
   janela.document.write(html);
   janela.document.close();
   janela.print();
-}
-
-// A seção da barra lateral troca conforme a disciplina aberta
-function desenharSecaoDaDisciplina() {
-  var areaAtual = areas.filter(function (area) {
-    return area.tela == estado.tela ||
-      modulosDaArea(area).some(function (modulo) { return modulo.tela == estado.tela; });
-  })[0];
-  var secao = document.getElementById("secao-da-disciplina");
-  if (!areaAtual) {
-    secao.innerHTML = "";
-    return;
-  }
-  secao.innerHTML = '<div class="titulo-da-secao">' + areaAtual.nome + "</div>" +
-    modulosDaArea(areaAtual)
-      .filter(function (modulo) { return !moduloEstaApagado(modulo.tela); })
-      .map(function (modulo) {
-      return '<button class="subitem' +
-        (modulo.tela == estado.tela ? " ativa" : "") +
-        '" onclick="irParaTela(\'' + modulo.tela + '\')">' + modulo.nome + "</button>";
-    }).join("");
 }
 
 // Módulos apagados pelo X ficam guardados no aparelho
