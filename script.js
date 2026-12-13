@@ -1,7 +1,7 @@
 // Estado da tela: qual área ou módulo está aberto
 var estado = {
   tela: "inicio", filtroDeTipo: "todos", buscaNoEstoque: "",
-  filtrosDasTabelas: { entradas: {}, saidas: {}, estoque: {}, transferencias: {}, ferramentas: {}, abastecimentos: {}, requisicoesEpi: {}, fichaEpi: {}, ordensServico: {}, analisesRisco: {}, permissoesTrabalho: {}, dialogosSeguranca: {}, asos: {}, treinamentos: {}, comunicacoesAcidente: {}, documentosEmpresa: {} },
+  filtrosDasTabelas: { entradas: {}, saidas: {}, estoque: {}, transferencias: {}, ferramentas: {}, abastecimentos: {}, requisicoesEpi: {}, fichaEpi: {}, ordensServico: {}, analisesRisco: {}, permissoesTrabalho: {}, dialogosSeguranca: {}, asos: {}, treinamentos: {}, comunicacoesAcidente: {}, documentosEmpresa: {}, caixaObra: {}, orcamentoObra: {}, recibos: {}, medicoes: {}, limpezas: {}, cronogramaObra: {}, concretagensObra: {}, solicitacoesCompra: {}, rdosObra: {}, chuvasObra: {}, fotosObra: {} },
   ordenacaoDasTabelas: {
     entradas: { campo: "data", crescente: false },
     saidas: { campo: "data", crescente: false },
@@ -18,13 +18,33 @@ var estado = {
     treinamentos: { campo: "validade", crescente: true },
     comunicacoesAcidente: { campo: "dataDoAcidente", crescente: false },
     documentosEmpresa: { campo: "validade", crescente: true },
+    caixaObra: { campo: "data", crescente: false },
+    orcamentoObra: { campo: "descricao", crescente: true },
+    recibos: { campo: "data", crescente: false },
+    medicoes: { campo: "data", crescente: false },
+    limpezas: { campo: "data", crescente: false },
+    cronogramaObra: { campo: "fim", crescente: true },
+    concretagensObra: { campo: "data", crescente: false },
+    solicitacoesCompra: { campo: "dataNecessidade", crescente: true },
+    rdosObra: { campo: "data", crescente: false },
+    chuvasObra: { campo: "mes", crescente: false },
+    fotosObra: { campo: "data", crescente: false },
     estoque: { campo: null, crescente: true }
   },
   menuDeFiltroAberto: null, sugestoesAbertas: false, periodoDoGrafico: "semana",
   filtroDeVeiculoDoAbastecimento: "todos",
   filtroDeCombustivelDoAbastecimento: "todos", buscaNoAbastecimento: "",
   periodoDoGraficoDoAbastecimento: "semana",
-  periodoDoGraficoDaCat: "semana"
+  periodoDoGraficoDaCat: "semana",
+  periodoDoGraficoDoCaixa: "mes", periodoDoGraficoDoOrcamento: "ano",
+  periodoDoGraficoDasMedicoes: "mes", mesDasRefeicoes: "", anoDoCaixa: 0,
+  mesDaLimpeza: null, anoDaLimpeza: null,
+  tipoDaRefeicaoNaGrade: "almoco", periodoDoGraficoDoCronograma: "ano",
+  periodoDoGraficoDaConcretagem: "mes", periodoDoGraficoDasSolicitacoes: "mes",
+  periodoDoGraficoDoRdo: "mes", periodoDoGraficoDaChuva: "ano",
+  periodoDoGraficoDasFotos: "mes",
+  anoDaPastaDasFotos: "", mesDaPastaDasFotos: "", diaDaPastaDasFotos: "",
+  painelDasRefeicoesDesatualizado: false
 };
 var elementoPrincipal = document.getElementById("principal");
 
@@ -33,22 +53,22 @@ var elementoPrincipal = document.getElementById("principal");
 var areas = [
   {
     tela: "administracao", nome: "Administração", icone: "▭",
-    descricao: "Caixa, orçamento, recibos e medições",
+    descricao: "Caixa, recibos e refeições",
     modulos: [
       { tela: "caixa-da-obra", nome: "Caixa da obra", icone: "▤", descricao: "Entradas e saídas por mês" },
-      { tela: "orcamento", nome: "Orçamento", icone: "▦", descricao: "Custos previstos da obra" },
-      { tela: "recibos", nome: "Recibos", icone: "▧", descricao: "Modelo de recibo com valor por extenso" },
-      { tela: "medicao", nome: "Medição", icone: "▨", descricao: "Relatório de medição dos serviços" },
+      { tela: "recibos", nome: "Recibos", icone: "▧", descricao: "Modelo de recibo para assinar" },
       { tela: "refeicoes", nome: "Refeições", icone: "▩", descricao: "Almoço e café por colaborador" }
     ]
   },
   {
     tela: "engenharia", nome: "Engenharia", icone: "△",
-    descricao: "Cronograma, concretagem e projetos",
+    descricao: "RDO, concreto, cronograma, chuva e fotos",
     modulos: [
-      { tela: "cronograma", nome: "Cronograma", icone: "▤", descricao: "Etapas e prazos do projeto" },
-      { tela: "concretagem", nome: "Concretagem", icone: "▦", descricao: "Rastreio e rompimentos de corpos de prova" },
-      { tela: "solicitacoes-de-compra", nome: "Solicitações de compra", icone: "▧", descricao: "Pedidos, status e atrasos" }
+      { tela: "rdo", nome: "RDO", icone: "▤", descricao: "Relatório Diário de Obra: o dia da obra" },
+      { tela: "concretagem", nome: "Rastreabilidade do Concreto", icone: "▦", descricao: "Concretagem, corpos de prova e rompimentos" },
+      { tela: "cronograma", nome: "Cronograma", icone: "▧", descricao: "Gantt com avanço vindo dos RDOs" },
+      { tela: "controle-pluviometrico", nome: "Controle Pluviométrico", icone: "▨", descricao: "Chuva e dias parados vindos dos RDOs" },
+      { tela: "fotos", nome: "Fotos", icone: "▩", descricao: "Galeria dos RDOs e do concreto" }
     ]
   },
   {
@@ -83,8 +103,46 @@ var areas = [
 // Áreas em ordem alfabética na barra e na tela inicial
 areas.sort(function (a, b) { return a.nome.localeCompare(b.nome, "pt-BR"); });
 
+// Última tela desenhada, para manter a rolagem ao redesenhar a mesma
+var ultimaTelaDesenhada = "";
+
+// Guarda a rolagem da página e das tabelas largas da tela atual
+function guardarRolagemDaTela() {
+  var secaoDaDisciplina = document.getElementById("secao-da-disciplina");
+  return {
+    verticalDaPagina: elementoPrincipal.scrollTop,
+    horizontalDaPagina: elementoPrincipal.scrollLeft,
+    verticalDaSecao: secaoDaDisciplina ? secaoDaDisciplina.scrollTop : 0,
+    dasTabelas: Array.prototype.map.call(
+      elementoPrincipal.querySelectorAll(".rolagem-da-tabela"),
+      function (caixaDaTabela) {
+        return { horizontal: caixaDaTabela.scrollLeft,
+          vertical: caixaDaTabela.scrollTop };
+      })
+  };
+}
+
+// Devolve a rolagem guardada, para a grade não voltar ao começo
+function devolverRolagemDaTela(rolagemGuardada) {
+  elementoPrincipal.scrollTop = rolagemGuardada.verticalDaPagina;
+  elementoPrincipal.scrollLeft = rolagemGuardada.horizontalDaPagina;
+  var secaoDaDisciplina = document.getElementById("secao-da-disciplina");
+  if (secaoDaDisciplina) {
+    secaoDaDisciplina.scrollTop = rolagemGuardada.verticalDaSecao;
+  }
+  elementoPrincipal.querySelectorAll(".rolagem-da-tabela")
+    .forEach(function (caixaDaTabela, posicao) {
+      var rolagemDaTabela = rolagemGuardada.dasTabelas[posicao];
+      if (!rolagemDaTabela) return;
+      caixaDaTabela.scrollLeft = rolagemDaTabela.horizontal;
+      caixaDaTabela.scrollTop = rolagemDaTabela.vertical;
+    });
+}
+
 // Desenha a tela atual dentro do <main id="principal"> de index.html.
 function desenharTela() {
+  var mesmaTela = ultimaTelaDesenhada == estado.tela;
+  var rolagemGuardada = mesmaTela ? guardarRolagemDaTela() : null;
   var htmlDaTela = "";
   if (estado.tela == "inicio") {
     htmlDaTela = "<h1>Áreas da obra</h1><div class=\"grade-de-areas\">";
@@ -120,6 +178,30 @@ function desenharTela() {
           areaAtual.tela + '\')">Restaurar módulos apagados (' +
           apagadosDaArea.length + ")</button></p>";
       }
+    } else if (estado.tela == "caixa-da-obra") {
+      htmlDaTela = desenharTelaDoCaixaDaObra();
+    } else if (estado.tela == "orcamento") {
+      htmlDaTela = desenharTelaDoOrcamento();
+    } else if (estado.tela == "recibos") {
+      htmlDaTela = desenharTelaDeRecibos();
+    } else if (estado.tela == "medicao") {
+      htmlDaTela = desenharTelaDeMedicao();
+    } else if (estado.tela == "controle-de-limpeza") {
+      htmlDaTela = desenharTelaDeControleDeLimpeza();
+    } else if (estado.tela == "rdo") {
+      htmlDaTela = desenharTelaDoRdo();
+    } else if (estado.tela == "controle-pluviometrico") {
+      htmlDaTela = desenharTelaDoControlePluviometrico();
+    } else if (estado.tela == "fotos") {
+      htmlDaTela = desenharTelaDeFotos();
+    } else if (estado.tela == "cronograma") {
+      htmlDaTela = desenharTelaDoCronograma();
+    } else if (estado.tela == "concretagem") {
+      htmlDaTela = desenharTelaDeConcretagem();
+    } else if (estado.tela == "solicitacoes-de-compra") {
+      htmlDaTela = desenharTelaDeSolicitacoesDeCompra();
+    } else if (estado.tela == "refeicoes") {
+      htmlDaTela = desenharTelaDeRefeicoes();
     } else if (estado.tela == "estoque") {
       htmlDaTela = desenharTelaDeEstoque();
     } else if (estado.tela == "entrada") {
@@ -168,6 +250,8 @@ function desenharTela() {
     botao.classList.toggle("ativa", botao.dataset.tela == estado.tela);
   });
   desenharSecaoDaDisciplina();
+  ultimaTelaDesenhada = estado.tela;
+  if (rolagemGuardada) devolverRolagemDaTela(rolagemGuardada);
 }
 
 function irParaTela(tela) {
@@ -212,12 +296,12 @@ function valorTotalDoItem(item) {
 
 // A moeda escolhida fica salva no aparelho; o padrão é o real
 var moedasDisponiveis = [
-  { codigo: "BRL", nome: "Real (R$)" },
-  { codigo: "USD", nome: "Dólar (US$)" },
-  { codigo: "EUR", nome: "Euro (€)" },
-  { codigo: "GBP", nome: "Libra (£)" },
-  { codigo: "ARS", nome: "Peso argentino ($)" },
-  { codigo: "PYG", nome: "Guarani (₲)" }
+  { codigo: "BRL", nome: "R$" },
+  { codigo: "USD", nome: "US$" },
+  { codigo: "EUR", nome: "€" },
+  { codigo: "GBP", nome: "£" },
+  { codigo: "ARS", nome: "$" },
+  { codigo: "PYG", nome: "₲" }
 ];
 
 function moedaEscolhida() {
@@ -1175,7 +1259,7 @@ function arrastarColuna(evento, alca) {
   var larguraInicial = coluna.getBoundingClientRect().width;
   var posicaoInicial = evento.clientX;
   function aoArrastar(eventoDoArrasto) {
-    var novaLargura = Math.max(60, larguraInicial + eventoDoArrasto.clientX - posicaoInicial);
+    var novaLargura = Math.min(600, Math.max(60, larguraInicial + eventoDoArrasto.clientX - posicaoInicial));
     coluna.style.width = novaLargura + "px";
   }
   function aoSoltar() {
@@ -1513,12 +1597,34 @@ function trocarPeriodoDoGrafico(periodo) {
   desenharTela();
 }
 
-// Larguras das colunas de uma tabela, com as salvas no aparelho
+// Larguras das colunas pelo nome, nunca pela posição na tabela
 function desenharColunasDaTabela(tabela, colunas, temColunaDeSelecao) {
-  var larguras = JSON.parse(localStorage.getItem("largurasDasColunas") || "{}");
+  var larguras = {};
+  try {
+    larguras = JSON.parse(localStorage.getItem("largurasDasColunas") || "{}");
+  } catch (erro) {
+    larguras = {};
+  }
+  var chavesAtuais = colunas.map(function (coluna) {
+    return tabela + "-" + (coluna.campoDaAlca || coluna.campo);
+  });
+  var mudou = false;
+  Object.keys(larguras).forEach(function (chave) {
+    var larguraSalva = Number(larguras[chave]);
+    // Coluna que saiu da tabela ou largura fora do legível é descartada
+    if ((chave.indexOf(tabela + "-") == 0 &&
+        chavesAtuais.indexOf(chave) == -1) ||
+        !isFinite(larguraSalva) || larguraSalva < 60 || larguraSalva > 600) {
+      delete larguras[chave];
+      mudou = true;
+    }
+  });
+  if (mudou) {
+    localStorage.setItem("largurasDasColunas", JSON.stringify(larguras));
+  }
   var html = "<colgroup>" + (temColunaDeSelecao ? '<col style="width:36px">' : "");
   colunas.forEach(function (coluna, posicao) {
-    var chaveDaLargura = tabela + "-" + (coluna.campoDaAlca || coluna.campo);
+    var chaveDaLargura = chavesAtuais[posicao];
     var larguraPadrao = Math.min(230, Math.max(posicao == 0 ? 170 : 120,
       String(coluna.nome || "").length * 9 + 44));
     html += '<col data-coluna="' + chaveDaLargura + '" style="width:' +
@@ -1592,14 +1698,39 @@ function dadosDaTabela(tabela) {
     asos: { titulo: "ASOs", chave: "asos", colunas: colunasDosAsos },
     treinamentos: { titulo: "Treinamentos", chave: "treinamentos", colunas: colunasDosTreinamentos },
     comunicacoesAcidente: { titulo: "CATs", chave: "comunicacoesDeAcidente", colunas: colunasDasComunicacoesDeAcidente },
-    documentosEmpresa: { titulo: "Documentos da empresa", chave: "documentosDaEmpresa", colunas: colunasDosDocumentosDaEmpresa }
+    documentosEmpresa: { titulo: "Documentos da empresa", chave: "documentosDaEmpresa", colunas: colunasDosDocumentosDaEmpresa },
+    caixaObra: { titulo: "Lançamentos do caixa", chave: "lancamentosDoCaixa", colunas: colunasDoCaixaDaObra },
+    orcamentoObra: { titulo: "Orçamento da obra", chave: "itensDoOrcamento", colunas: colunasDoOrcamento },
+    recibos: { titulo: "Recibos emitidos", chave: "recibosEmitidos", colunas: colunasDosRecibos },
+    medicoes: { titulo: "Medições", chave: "medicoesDaObra", colunas: colunasDasMedicoes },
+    limpezas: { titulo: "Controle de limpeza", chave: "limpezasRegistradas", colunas: colunasDasLimpezas, filtroExtra: limpezaPassaNoFiltroDeMesEAno },
+    cronogramaObra: { titulo: "Cronograma da obra", chave: "etapasDoCronograma", colunas: colunasDoCronograma },
+    concretagensObra: { titulo: "Rastreio de concretagem", chave: "concretagensRegistradas", colunas: colunasDaConcretagem },
+    solicitacoesCompra: { titulo: "Solicitações de compra", chave: "solicitacoesDeCompra", colunas: colunasDasSolicitacoesDeCompra },
+    rdosObra: { titulo: "RDOs registrados", chave: "relatoriosDiariosDaObra", colunas: colunasDoRdo }
   };
+  if (tabela == "chuvasObra" || tabela == "fotosObra") {
+    var registrosCalculados = tabela == "chuvasObra"
+      ? mesesDeChuvaDaObra() : fotosDaObra();
+    var colunasCalculadas = tabela == "chuvasObra"
+      ? colunasDaChuva() : colunasDasFotos();
+    return { titulo: tabela == "chuvasObra" ? "Chuva por mês" : "Lista de fotos",
+      colunas: colunasCalculadas,
+      linhas: filtrarEOrdenarLinhas(tabela,
+        registrosCalculados.map(function (registro, posicao) {
+          return { registro: registro, posicao: posicao };
+        }), colunasCalculadas) };
+  }
   if (tabelasDaSeguranca[tabela]) {
     var definicao = tabelasDaSeguranca[tabela];
     var colunasDaSeguranca = definicao.colunas();
     var linhasDaSeguranca = filtrarEOrdenarLinhas(tabela,
       carregarRegistrosDaSeguranca(definicao.chave).map(function (registro, posicao) {
         return { registro: registro, posicao: posicao };
+      }).filter(function (linha) {
+        return (!definicao.tipoDoLancamento ||
+          linha.registro.tipo == definicao.tipoDoLancamento) &&
+          (!definicao.filtroExtra || definicao.filtroExtra(linha.registro));
       }), colunasDaSeguranca);
     return { titulo: definicao.titulo, colunas: colunasDaSeguranca, linhas: linhasDaSeguranca };
   }
@@ -1619,7 +1750,7 @@ function exportarParaExcel(tabela) {
   dados.linhas.forEach(function (linha) {
     linhas.push(dados.colunas.map(function (coluna) {
       // Código é texto, para o Excel não comer os zeros da frente
-      return coluna.campo == "codigo" || coluna.campo == "notaFiscal" || coluna.campo == "matricula" || coluna.campo == "ca"
+      return coluna.campo == "codigo" || coluna.campo == "notaFiscal" || coluna.campo == "matricula" || coluna.campo == "ca" || coluna.campo == "documento" || coluna.campo == "numeroDoRecibo" || coluna.campo == "numeroDaMedicao" || coluna.campo == "numeroDaSolicitacao" || coluna.campo == "numeroNoSistema" || coluna.campo == "numeroDaNotaFiscal" || coluna.campo == "numeroDoLacre" || coluna.campo == "indice"
         ? { texto: coluna.valorDoFiltro(linha) }
         : coluna.valorDoFiltro(linha);
     }));
@@ -2015,12 +2146,100 @@ function removerObra() {
   redesenharMantendoFormulario();
 }
 
-// Sugestões de obras: vazio mostra todas, digitando filtra pelo começo
-function mostrarSugestoesDeObra(idDoCampo) {
+// Pares obra e cidade salvos nos registros, o mais recente vale
+function correspondenciasDeObraECidade() {
+  var correspondencias = [];
+  function juntar(obra, cidade) {
+    obra = String(obra || "").trim();
+    cidade = String(cidade || "").trim();
+    if (!obra || !cidade) return;
+    var existente = correspondencias.filter(function (item) {
+      return normalizarTextoDoColaborador(item.obra) ==
+        normalizarTextoDoColaborador(obra);
+    })[0];
+    if (existente) { existente.obra = obra; existente.cidade = cidade; }
+    else correspondencias.push({ obra: obra, cidade: cidade });
+  }
+  carregarRegistrosDaAdministracao("limpezasRegistradas").forEach(function (limpeza) {
+    juntar(limpeza.obra, limpeza.cidade);
+  });
+  carregarRegistrosDaAdministracao("recibosEmitidos").forEach(function (recibo) {
+    juntar(recibo.obra, recibo.cidade);
+  });
+  return correspondencias;
+}
+
+// Cidade conhecida de uma obra, pelo nome único dela
+function cidadeConhecidaDaObra(obra) {
+  var procurada = normalizarTextoDoColaborador(obra);
+  var achada = correspondenciasDeObraECidade().filter(function (item) {
+    return normalizarTextoDoColaborador(item.obra) == procurada;
+  })[0];
+  return achada ? achada.cidade : "";
+}
+
+// Obras conhecidas de uma cidade
+function obrasConhecidasDaCidade(cidade) {
+  var procurada = normalizarTextoDoColaborador(cidade);
+  return correspondenciasDeObraECidade().filter(function (item) {
+    return normalizarTextoDoColaborador(item.cidade) == procurada;
+  }).map(function (item) { return item.obra; });
+}
+
+// Preenche o campo parceiro só se estiver vazio ou veio do PROCX
+function preencherPeloProcxDeObraECidade(campo, valor) {
+  if (!campo || !valor) return false;
+  var atual = campo.value.trim();
+  var veioDoProcx = campo.dataset &&
+    campo.dataset.preenchidoPeloProcx == atual && atual;
+  if (atual && !veioDoProcx) return false;
+  campo.value = valor;
+  if (campo.dataset) campo.dataset.preenchidoPeloProcx = valor;
+  return true;
+}
+
+// Obra escolhida ou digitada por inteiro traz a cidade dela
+function preencherCidadePelaObra(idDoCampoDaObra, idDoCampoDaCidade) {
+  var campoDaObra = document.getElementById(idDoCampoDaObra);
+  var campoDaCidade = document.getElementById(idDoCampoDaCidade);
+  if (!campoDaObra || !campoDaCidade) return;
+  preencherPeloProcxDeObraECidade(campoDaCidade,
+    cidadeConhecidaDaObra(campoDaObra.value));
+}
+
+// Cidade conhecida traz a obra, se a cidade tiver uma obra só;
+// com várias, abre as sugestões da obra só com as daquela cidade
+function preencherObraPelaCidade(idDoCampoDaCidade, idDoCampoDaObra, mostrarObras) {
+  var campoDaCidade = document.getElementById(idDoCampoDaCidade);
+  var campoDaObra = document.getElementById(idDoCampoDaObra);
+  if (!campoDaCidade || !campoDaObra) return;
+  var obras = obrasConhecidasDaCidade(campoDaCidade.value);
+  if (obras.length == 1) {
+    preencherPeloProcxDeObraECidade(campoDaObra, obras[0]);
+  } else if (obras.length > 1 && mostrarObras && !campoDaObra.value.trim()) {
+    mostrarSugestoesDeObra(idDoCampoDaObra, idDoCampoDaCidade);
+  }
+}
+
+// Sugestões de obras: vazio mostra todas, digitando filtra pelo começo;
+// com cidade conhecida preenchida, só as obras daquela cidade
+function mostrarSugestoesDeObra(idDoCampo, idDoCampoDaCidade) {
   var campo = document.getElementById(idDoCampo);
   var lista = document.getElementById(idDoCampo + "-sugestoes");
   if (!campo || !lista) return;
   var obras = carregarObras();
+  correspondenciasDeObraECidade().forEach(function (item) {
+    if (!obras.some(function (obra) {
+      return normalizarTextoDoColaborador(obra) ==
+        normalizarTextoDoColaborador(item.obra);
+    })) obras.push(item.obra);
+  });
+  var campoDaCidade = idDoCampoDaCidade &&
+    document.getElementById(idDoCampoDaCidade);
+  if (campoDaCidade && campoDaCidade.value.trim()) {
+    var obrasDaCidade = obrasConhecidasDaCidade(campoDaCidade.value);
+    if (obrasDaCidade.length) obras = obrasDaCidade;
+  }
   if (obras.length == 0) {
     lista.innerHTML = '<div class="aviso-da-lista-de-obras">Nenhuma obra cadastrada ainda — ' +
       'digite o nome e use + Adicionar obra</div>';
@@ -2037,10 +2256,13 @@ function mostrarSugestoesDeObra(idDoCampo) {
     return;
   }
   lista.innerHTML = sugestoes.map(function (obra) {
+    var cidade = cidadeConhecidaDaObra(obra);
     return '<button type="button" onmousedown="event.preventDefault(); ' +
       "escolherSugestaoDeObra('" + idDoCampo + "', '" +
-      encodeURIComponent(obra).replace(/'/g, "%27") + '\')">' +
-      escaparTexto(obra) + "</button>";
+      encodeURIComponent(obra).replace(/'/g, "%27") + "', '" +
+      (idDoCampoDaCidade || "") + '\')">' +
+      escaparTexto(obra) + (cidade ? " — " + escaparTexto(cidade) : "") +
+      "</button>";
   }).join("");
   lista.classList.remove("escondido");
 }
@@ -2052,17 +2274,23 @@ function fecharSugestoesDeObra(idDoCampo) {
 }
 
 // Clicar na sugestão preenche o campo da obra e fecha a lista
-function escolherSugestaoDeObra(idDoCampo, obra) {
-  document.getElementById(idDoCampo).value = decodeURIComponent(obra);
+function escolherSugestaoDeObra(idDoCampo, obra, idDoCampoDaCidade) {
+  var campo = document.getElementById(idDoCampo);
+  campo.value = decodeURIComponent(obra);
+  if (campo.dataset) campo.dataset.preenchidoPeloProcx = "";
   fecharSugestoesDeObra(idDoCampo);
+  if (idDoCampoDaCidade) preencherCidadePelaObra(idDoCampo, idDoCampoDaCidade);
 }
 
 // Campo da obra com lista suspensa própria das obras cadastradas
-function campoDaObra(idDoCampo, rotulo, textoDeExemplo) {
-  return '<label class="campo-de-dois campo-da-obra">' + rotulo +
+function campoDaObra(idDoCampo, rotulo, textoDeExemplo, classeDoCampo, idDoCampoDaCidade) {
+  var cidade = idDoCampoDaCidade || "";
+  return '<label class="' + (classeDoCampo || "campo-de-dois") +
+    ' campo-da-obra">' + rotulo +
     '<input id="' + idDoCampo + '" autocomplete="off" placeholder="' + textoDeExemplo + '"' +
-    ' onfocus="mostrarSugestoesDeObra(\'' + idDoCampo + '\')"' +
-    ' oninput="mostrarSugestoesDeObra(\'' + idDoCampo + '\')"' +
+    ' onfocus="mostrarSugestoesDeObra(\'' + idDoCampo + "', '" + cidade + '\')"' +
+    ' oninput="mostrarSugestoesDeObra(\'' + idDoCampo + "', '" + cidade + '\')' +
+    (cidade ? '; preencherCidadePelaObra(\'' + idDoCampo + "', '" + cidade + '\')' : "") + '"' +
     ' onblur="fecharSugestoesDeObra(\'' + idDoCampo + '\')">' +
     '<div id="' + idDoCampo + '-sugestoes" class="lista-de-sugestoes escondido"></div></label>';
 }
@@ -3508,7 +3736,12 @@ var chavesDosDados = [
   "obrasCadastradas", "entregasDeFerramentas", "abastecimentos", "combustiveis",
   "requisicoesDeEpi", "entregasDeEpi", "ordensDeServico", "analisesDeRisco",
   "permissoesDeTrabalho", "dialogosDeSeguranca", "asos", "treinamentos",
-  "comunicacoesDeAcidente", "documentosDaEmpresa", "nomeDaEmpresa"
+  "comunicacoesDeAcidente", "documentosDaEmpresa", "nomeDaEmpresa",
+  "lancamentosDoCaixa", "notasForaDoCaixa", "itensDoOrcamento", "recibosEmitidos",
+  "medicoesDaObra", "refeicoesDosColaboradores", "limpezasRegistradas",
+  "colaboradoresDasRefeicoes", "precosDasRefeicoes", "tiposDeRecibo",
+  "etapasDoCronograma", "concretagensRegistradas", "solicitacoesDeCompra",
+  "relatoriosDiariosDaObra"
 ];
 
 // Salva todos os dados num arquivo, para levar a outro computador
@@ -3659,7 +3892,7 @@ function lancamentosNovosQueMexemNoSaldo(dadosAtuais, dadosDoArquivo) {
   return movimentosNovos.concat(entregasNovas);
 }
 
-// Número repetido de ordem ou APR nova ganha o próximo da sequência
+// Número repetido de ordem, APR ou RDO novo ganha o próximo
 function renumerarRegistrosNovos(atuais, novos, campoDoNumero) {
   var maiorNumero = atuais.reduce(function (maior, registro) {
     return Math.max(maior, Number(registro[campoDoNumero]) || 0);
@@ -3685,9 +3918,10 @@ function juntarDadosDoArquivo(dadosAtuais, dadosDoArquivo) {
   var chavesDeAjuste = ["moedaDoSistema", "larguraDaBarra",
     "nomeDaEmpresa", "modulosApagados"];
   var chavesDeListaSimples = ["tiposDeMaterial", "unidadesDeMedida",
-    "obrasCadastradas", "combustiveis"];
+    "obrasCadastradas", "combustiveis", "tiposDeRecibo"];
   var camposDeNumero = { ordensDeServico: "numeroDaOrdem",
-    analisesDeRisco: "numeroDaApr" };
+    analisesDeRisco: "numeroDaApr",
+    relatoriosDiariosDaObra: "numeroDoRdo" };
   var lancamentosNovos = lancamentosNovosQueMexemNoSaldo(
     dadosAtuais, dadosDoArquivo);
   var dadosJuntados = {};
@@ -3721,6 +3955,53 @@ function juntarDadosDoArquivo(dadosAtuais, dadosDoArquivo) {
     }
     var novos = registrosNovosDoArquivo(listaAtual, listaDoArquivo,
       camposDeNumero[chave]);
+    if (chave == "limpezasRegistradas") {
+      var identificadoresAtuais = {};
+      listaAtual.forEach(function (limpeza) {
+        if (limpeza.identificadorDaLimpeza) {
+          identificadoresAtuais[limpeza.identificadorDaLimpeza] = true;
+        }
+      });
+      novos = novos.filter(function (limpeza) {
+        return !limpeza.identificadorDaLimpeza ||
+          !identificadoresAtuais[limpeza.identificadorDaLimpeza];
+      });
+    }
+    if (chave == "solicitacoesDeCompra") {
+      var solicitacoesAtuais = {};
+      listaAtual.forEach(function (solicitacao) {
+        if (solicitacao.identificadorDaSolicitacao) {
+          solicitacoesAtuais[solicitacao.identificadorDaSolicitacao] = true;
+        }
+      });
+      novos = novos.filter(function (solicitacao) {
+        return !solicitacao.identificadorDaSolicitacao ||
+          !solicitacoesAtuais[solicitacao.identificadorDaSolicitacao];
+      });
+    }
+    if (chave == "recibosEmitidos") {
+      var limpezasComRecibo = {};
+      listaAtual.forEach(function (recibo) {
+        if (recibo.identificadorDaLimpeza) {
+          limpezasComRecibo[recibo.identificadorDaLimpeza] = true;
+        }
+      });
+      novos = novos.filter(function (recibo) {
+        return !recibo.identificadorDaLimpeza ||
+          !limpezasComRecibo[recibo.identificadorDaLimpeza];
+      });
+    }
+    if (chave == "lancamentosDoCaixa") {
+      var origensVinculadasAtuais = {};
+      listaAtual.forEach(function (lancamento) {
+        if (/^(Recibo nº |Limpeza )/.test(String(lancamento.origem || ""))) {
+          origensVinculadasAtuais[lancamento.origem] = true;
+        }
+      });
+      novos = novos.filter(function (lancamento) {
+        return !origensVinculadasAtuais[lancamento.origem];
+      });
+    }
     if (chavesDeListaSimples.indexOf(chave) != -1) {
       var conhecidos = {};
       listaAtual.forEach(function (valor) {
@@ -4241,7 +4522,7 @@ function celulaDeSelecaoDaSeguranca(registro, posicao, campo, opcoes, funcaoDeEd
 
 // Tabela da Segurança: filtros estilo Excel, seleção, exportar e apagar
 function desenharTabelaDaSeguranca(configuracao) {
-  var linhasBase = configuracao.registros.map(function (registro, posicao) {
+  var linhasBase = configuracao.linhasBase || configuracao.registros.map(function (registro, posicao) {
     return { registro: registro, posicao: posicao };
   });
   var linhas = filtrarEOrdenarLinhas(configuracao.tabela, linhasBase, configuracao.colunas);
@@ -4312,7 +4593,11 @@ function editarRegistroDaSeguranca(campoEditado, chave) {
   if (!registro) return;
   var campo = campoEditado.dataset.campo;
   var camposDeNumero = ["quantidade", "diasDeAfastamento", "cargaHoraria",
-    "numeroDaOrdem", "numeroDaApr"];
+    "numeroDaOrdem", "numeroDaApr", "valor", "valorUnitario",
+    "valorRealizado", "numeroDoRecibo", "numeroDaMedicao", "peso",
+    "progresso", "quantidadeDeCorposDeProva", "slump", "fck",
+    "resultado7Dias", "resultado14Dias", "resultado28Dias", "quantidade",
+    "chuvaMm", "volumePedido", "volumeAplicado", "quantidadePrevista"];
   if (camposDeNumero.indexOf(campo) != -1) {
     registro[campo] = parseFloat(campoEditado.value) || 0;
   } else if (campo == "presentes") {
@@ -4428,10 +4713,12 @@ function listaImpressaDaSeguranca(texto) {
 }
 
 // Janela de impressão em folha A4, com o visual do style.css
-function imprimirFolhasDaSeguranca(titulo, paginas) {
+function imprimirFolhasDaSeguranca(titulo, paginas, classeExtraDoCorpo) {
   var html = "<html><head><title>" + titulo + "</title>" +
     '<link rel="stylesheet" href="style.css"></head>' +
-    '<body class="impressao-de-folha">' + paginas.map(function (pagina) {
+    '<body class="impressao-de-folha' +
+    (classeExtraDoCorpo ? " " + classeExtraDoCorpo : "") + '">' +
+    paginas.map(function (pagina) {
       return '<div class="folha-impressa">' + pagina + "</div>";
     }).join("") + "</body></html>";
   var janela = window.open("", "_blank");
@@ -4581,7 +4868,8 @@ function normalizarTextoDoColaborador(texto) {
 // Colaboradores já registrados com nome e matrícula, o último vale
 function colaboradoresConhecidosDaSeguranca() {
   var chaves = ["entregasDeEpi", "requisicoesDeEpi", "ordensDeServico",
-    "asos", "treinamentos", "comunicacoesDeAcidente"];
+    "asos", "treinamentos", "comunicacoesDeAcidente",
+    "colaboradoresDasRefeicoes", "refeicoesDosColaboradores"];
   var conhecidos = [];
   chaves.forEach(function (chave) {
     carregarRegistrosDaSeguranca(chave).forEach(function (registro) {
@@ -7408,5 +7696,6341 @@ function desenharTabelaDeDocumentosDaEmpresa() {
         celulaDeTextoDaSeguranca(documento, posicao, "observacao", editar) +
         '<td class="' + situacao.classe + '">' + situacao.rotulo + "</td>";
     }
+  });
+}
+
+// ===== Administração: base comum dos módulos =====
+
+// Registros de um módulo da Administração, guardados no aparelho
+function carregarRegistrosDaAdministracao(chave) {
+  return carregarRegistrosDaSeguranca(chave);
+}
+
+function salvarRegistrosDaAdministracao(chave, registros) {
+  salvarRegistrosDaSeguranca(chave, registros);
+}
+
+// Número de um campo do formulário, aceitando vírgula decimal
+function numeroDoCampoDaAdministracao(idDoCampo) {
+  var campo = document.getElementById(idDoCampo);
+  if (!campo) return 0;
+  var texto = String(campo.value);
+  if (texto.indexOf(",") != -1) texto = texto.replace(/\./g, "").replace(",", ".");
+  return parseFloat(texto) || 0;
+}
+
+// Coluna de dinheiro: mostra na moeda do sistema, ordena pelo número
+function colunaDeDinheiroDaAdministracao(campo, nome, valorDoRegistro) {
+  function valorDaLinha(linha) {
+    return valorDoRegistro ? valorDoRegistro(linha.registro)
+      : Number(linha.registro[campo]) || 0;
+  }
+  return { campo: campo, nome: nome + " (" + simboloDaMoeda() + ")",
+    valorDoFiltro: function (linha) { return formatarDinheiro(valorDaLinha(linha)); },
+    valorDaOrdenacao: valorDaLinha };
+}
+
+// Célula de dinheiro editável, alinhada à esquerda como os valores
+function celulaDeDinheiroDaAdministracao(registro, posicao, campo, funcaoDeEditar) {
+  return '<td><input type="number" min="0" step="any" value="' +
+    (Number(registro[campo]) || 0) + '" data-posicao="' + posicao +
+    '" data-campo="' + campo + '" onchange="' + funcaoDeEditar + '"></td>';
+}
+
+// Célula de dinheiro calculada, sem edição direta
+function celulaCalculadaDaAdministracao(valor) {
+  return '<td class="celula-de-valor-calculado">' + formatarDinheiro(valor) + "</td>";
+}
+
+// Valores já usados numa fonte, sem repetir, para as sugestões
+function valoresConhecidosDaAdministracao(fonte) {
+  var valores = [];
+  function juntar(valor) {
+    var texto = String(valor || "").trim();
+    if (texto && !valores.some(function (existente) {
+      return normalizarTextoDoColaborador(existente) ==
+        normalizarTextoDoColaborador(texto);
+    })) valores.push(texto);
+  }
+  if (fonte == "descricoesDoCaixa") {
+    carregarRegistrosDaAdministracao("lancamentosDoCaixa").forEach(function (lancamento) {
+      juntar(lancamento.descricao);
+    });
+    carregarRegistrosDaAdministracao("itensDoOrcamento").forEach(function (item) {
+      juntar(item.descricao);
+    });
+  } else if (fonte == "etapasDoOrcamento") {
+    carregarRegistrosDaAdministracao("itensDoOrcamento").forEach(function (item) {
+      juntar(item.etapa);
+    });
+  } else if (fonte == "unidadesDeMedida") {
+    carregarUnidades().forEach(juntar);
+  } else if (fonte == "recebedores" || fonte == "nomesDaLimpeza") {
+    carregarRegistrosDaAdministracao("limpezasRegistradas").forEach(function (limpeza) {
+      juntar(limpeza.nome);
+    });
+    carregarRegistrosDaAdministracao("recibosEmitidos").forEach(function (recibo) {
+      juntar(recibo.recebedor);
+    });
+    colaboradoresConhecidosDaSeguranca().forEach(function (conhecido) {
+      juntar(conhecido.colaborador);
+    });
+  } else if (fonte == "locaisDaLimpeza") {
+    juntar("ALOJAMENTO ADMINISTRATIVO");
+    juntar("ALOJAMENTO OPERACIONAL");
+    carregarRegistrosDaAdministracao("limpezasRegistradas").forEach(function (limpeza) {
+      juntar(limpeza.local);
+    });
+    carregarRegistrosDaAdministracao("recibosEmitidos").forEach(function (recibo) {
+      juntar(recibo.local);
+    });
+  } else if (fonte == "documentosDasPessoas") {
+    carregarRegistrosDaAdministracao("limpezasRegistradas").forEach(function (limpeza) {
+      juntar(limpeza.documento);
+    });
+    carregarRegistrosDaAdministracao("recibosEmitidos").forEach(function (recibo) {
+      juntar(recibo.documento);
+    });
+  } else if (fonte == "cidadesDoRecibo") {
+    carregarRegistrosDaAdministracao("limpezasRegistradas").forEach(function (limpeza) {
+      juntar(limpeza.cidade);
+    });
+    carregarRegistrosDaAdministracao("recibosEmitidos").forEach(function (recibo) {
+      juntar(recibo.cidade);
+    });
+  } else if (fonte == "clientesDaMedicao") {
+    carregarRegistrosDaAdministracao("medicoesDaObra").forEach(function (medicao) {
+      juntar(medicao.cliente);
+    });
+  } else if (fonte == "atividadesDaMedicao") {
+    carregarRegistrosDaAdministracao("medicoesDaObra").forEach(function (medicao) {
+      juntar(medicao.descricao);
+    });
+  } else if (fonte == "tiposDeRecibo") {
+    carregarTiposDeRecibo().forEach(juntar);
+  } else if (fonte == "disciplinasDoCronograma") {
+    ["Civil", "Montagem", "Elétrica"].forEach(juntar);
+    carregarRegistrosDaAdministracao("etapasDoCronograma").forEach(function (etapa) {
+      juntar(etapa.disciplina);
+    });
+  } else if (fonte == "etapasDoCronograma") {
+    carregarRegistrosDaAdministracao("etapasDoCronograma").forEach(function (etapa) {
+      juntar(etapa.etapa);
+    });
+  } else if (fonte == "responsaveisDaEngenharia") {
+    ["etapasDoCronograma", "solicitacoesDeCompra"].forEach(function (chave) {
+      carregarRegistrosDaAdministracao(chave).forEach(function (registro) {
+        juntar(registro.responsavel);
+      });
+    });
+  } else if (fonte == "locaisDaConcretagem") {
+    carregarRegistrosDaAdministracao("concretagensRegistradas").forEach(function (concretagem) {
+      juntar(concretagem.local);
+    });
+  } else if (fonte == "indicesDaConcretagem") {
+    carregarRegistrosDaAdministracao("concretagensRegistradas").forEach(function (concretagem) {
+      juntar(concretagem.indice);
+    });
+  } else if (fonte == "betoneirasDaConcretagem") {
+    carregarRegistrosDaAdministracao("concretagensRegistradas").forEach(function (concretagem) {
+      juntar(concretagem.betoneira);
+    });
+  } else if (fonte == "setoresDaConcretagem") {
+    carregarRegistrosDaAdministracao("concretagensRegistradas").forEach(function (concretagem) {
+      juntar(concretagem.setor);
+    });
+  } else if (fonte == "descricoesDasSolicitacoes") {
+    descricoesPadraoDasSolicitacoes().forEach(juntar);
+    carregarRegistrosDaAdministracao("solicitacoesDeCompra").forEach(function (solicitacao) {
+      juntar(solicitacao.descricao);
+    });
+  } else if (fonte == "materiaisDasSolicitacoes") {
+    carregarItens().forEach(function (item) { juntar(item.descricao); });
+    carregarRegistrosDaAdministracao("solicitacoesDeCompra").forEach(function (solicitacao) {
+      juntar(solicitacao.material);
+    });
+  } else if (fonte == "clientesDoRdo" || fonte == "locaisDoRdo" ||
+      fonte == "obrasDoRdo" || fonte == "contratosDoRdo") {
+    var campoDoCabecalho = { clientesDoRdo: "cliente", locaisDoRdo: "local",
+      obrasDoRdo: "obra", contratosDoRdo: "contrato" }[fonte];
+    relatoriosDiariosDaObra().forEach(function (r) {
+      juntar(r[campoDoCabecalho]);
+    });
+    if (fonte == "obrasDoRdo") {
+      (JSON.parse(localStorage.getItem("obrasCadastradas") || "[]"))
+        .forEach(juntar);
+    }
+  } else if (fonte == "representantesDoRdo") {
+    relatoriosDiariosDaObra().forEach(function (r) {
+      [r.gestorContratual, r.engenheiroResidente, r.gestorCliente,
+        r.representantesCliente, r.responsavelContratada,
+        r.responsavelCliente, r.conferidoPor].forEach(juntar);
+    });
+  } else if (fonte == "frentesDoRdo") {
+    relatoriosDiariosDaObra().forEach(function (r) {
+      atividadesDoRdo(r).forEach(function (a) { juntar(a.frente); });
+    });
+    carregarRegistrosDaAdministracao("etapasDoCronograma")
+      .forEach(function (etapa) { juntar(etapa.disciplina); });
+  } else if (fonte == "servicosDoRdo") {
+    carregarRegistrosDaAdministracao("etapasDoCronograma")
+      .forEach(function (etapa) { juntar(etapa.etapa); });
+    relatoriosDiariosDaObra().forEach(function (r) {
+      atividadesDoRdo(r).forEach(function (a) { juntar(a.servico); });
+    });
+  } else if (fonte == "conferentesDoRdo") {
+    relatoriosDiariosDaObra().forEach(function (r) { juntar(r.conferidoPor); });
+    colaboradoresConhecidosDaSeguranca().forEach(function (conhecido) {
+      juntar(conhecido.colaborador);
+    });
+  } else if (fonte == "estruturasDoConcreto") {
+    carregarRegistrosDaAdministracao("concretagensRegistradas")
+      .forEach(function (c) { juntar(c.estrutura || c.local); });
+    relatoriosDiariosDaObra().forEach(function (r) { juntar(r.frente); });
+  } else if (fonte == "fornecedoresDoConcreto") {
+    carregarRegistrosDaAdministracao("concretagensRegistradas")
+      .forEach(function (c) { juntar(c.fornecedor); });
+  } else if (fonte == "locaisDosCorposDeProva") {
+    carregarRegistrosDaAdministracao("concretagensRegistradas")
+      .forEach(function (c) { juntar(c.ondeEstaoCorposDeProva); });
+  } else if (fonte == "funcoesDosColaboradores") {
+    carregarRegistrosDaAdministracao("colaboradoresDasRefeicoes").forEach(function (colaborador) {
+      juntar(colaborador.funcao);
+    });
+    carregarRegistrosDaSeguranca("ordensDeServico").forEach(function (ordem) {
+      juntar(funcaoDaOrdemDeServico(ordem));
+    });
+  }
+  return valores;
+}
+
+// Sugestões da Administração: digitando, só o que começa com o texto;
+// ao focar ou clicar na seta, a lista completa para escolher
+function mostrarSugestoesDaAdministracao(idDoCampo, fonte, mostrarTodas) {
+  var campo = document.getElementById(idDoCampo);
+  var lista = document.getElementById(idDoCampo + "-sugestoes");
+  if (!campo || !lista) return;
+  var texto = normalizarTextoDoColaborador(campo.value);
+  var sugestoes = mostrarTodas ? valoresConhecidosDaAdministracao(fonte)
+    : texto ? valoresConhecidosDaAdministracao(fonte)
+    .filter(function (valor) {
+      return normalizarTextoDoColaborador(valor).startsWith(texto);
+    }).slice(0, 10) : [];
+  if (sugestoes.length == 0) {
+    lista.innerHTML = "";
+    lista.classList.add("escondido");
+    return;
+  }
+  lista.innerHTML = sugestoes.map(function (valor) {
+    return '<button type="button" onmousedown="event.preventDefault(); ' +
+      "escolherSugestaoDaAdministracao('" + idDoCampo + "', '" +
+      encodeURIComponent(valor).replace(/'/g, "%27") + '\')">' +
+      escaparTexto(valor) + "</button>";
+  }).join("");
+  lista.classList.remove("escondido");
+}
+
+// Clicar na sugestão preenche o campo e fecha a lista
+function escolherSugestaoDaAdministracao(idDoCampo, valor) {
+  document.getElementById(idDoCampo).value = decodeURIComponent(valor);
+  fecharSugestoesDoColaborador(idDoCampo);
+  // Nome ou CPF escolhido acerta o outro campo pelo PROCX
+  var paresDeNomeEDocumento = {
+    "campo-nome-da-limpeza": ["campo-nome-da-limpeza", "campo-documento-da-limpeza"],
+    "campo-documento-da-limpeza": ["campo-nome-da-limpeza", "campo-documento-da-limpeza"],
+    "campo-recebedor-do-recibo": ["campo-recebedor-do-recibo", "campo-documento-do-recibo"],
+    "campo-documento-do-recibo": ["campo-recebedor-do-recibo", "campo-documento-do-recibo"]
+  };
+  if (idDoCampo == "campo-tipo-do-recibo") alternarCamposDoReciboDeLimpeza();
+  if (idDoCampo == "campo-obra-do-rdo") preencherCabecalhoDoRdoPelaObra();
+  if (idDoCampo == "campo-cidade-do-recibo") {
+    preencherObraPelaCidade(idDoCampo, "campo-obra-do-recibo", true);
+  }
+  var par = paresDeNomeEDocumento[idDoCampo];
+  if (par && idDoCampo.indexOf("documento") != -1) {
+    preencherNomePeloDocumento(par[0], par[1]);
+  } else if (par) {
+    preencherDocumentoPeloNome(par[0], par[1]);
+  }
+}
+
+// Seta lateral: abre a lista completa; clicar de novo fecha
+function alternarListaDeSugestoesDaAdministracao(idDoCampo, fonte) {
+  var campo = document.getElementById(idDoCampo);
+  var lista = document.getElementById(idDoCampo + "-sugestoes");
+  if (!campo || !lista) return;
+  if (!lista.classList.contains("escondido")) {
+    fecharSugestoesDoColaborador(idDoCampo);
+    return;
+  }
+  campo.focus();
+  mostrarSugestoesDaAdministracao(idDoCampo, fonte, true);
+}
+
+// Campo com sugestões ao digitar, no padrão do sistema; com seta
+// lateral, focar ou clicar na seta abre a lista completa
+function campoComSugestoesDaAdministracao(classeDoCampo, idDoCampo, rotulo, textoDeExemplo, fonte, funcaoAoMudar, valorInicial, comSetaLateral) {
+  return '<label class="' + classeDoCampo + ' campo-do-colaborador' +
+    (comSetaLateral ? " campo-com-seta-lateral" : "") + '">' + rotulo +
+    '<input id="' + idDoCampo + '" autocomplete="off" placeholder="' + textoDeExemplo + '"' +
+    (valorInicial ? ' value="' + escaparTexto(valorInicial).replace(/"/g, "&quot;") + '"' : "") +
+    (comSetaLateral ? ' onfocus="mostrarSugestoesDaAdministracao(\'' + idDoCampo +
+      "', '" + fonte + '\', true)"' : "") +
+    ' oninput="mostrarSugestoesDaAdministracao(\'' + idDoCampo + "', '" + fonte + '\')"' +
+    (funcaoAoMudar ? ' onchange="' + funcaoAoMudar + '"' : "") +
+    ' onblur="fecharSugestoesDoColaborador(\'' + idDoCampo + '\')">' +
+    (comSetaLateral ? '<button type="button" class="seta-lateral-do-campo"' +
+      ' title="Escolher da lista" aria-label="Escolher da lista"' +
+      ' onmousedown="event.preventDefault()"' +
+      ' onclick="event.preventDefault(); alternarListaDeSugestoesDaAdministracao(\'' +
+      idDoCampo + "', '" + fonte + '\')">▼</button>' : "") +
+    '<div id="' + idDoCampo + '-sugestoes" class="lista-de-sugestoes escondido"></div></label>';
+}
+
+// Soma registros agrupando por um campo, do maior para o menor
+function somarRegistrosDaAdministracao(registros, campo, valorDoRegistro) {
+  var somas = {};
+  registros.forEach(function (registro) {
+    var nome = String(registro[campo] || "").trim();
+    if (!nome) return;
+    somas[nome] = (somas[nome] || 0) + valorDoRegistro(registro);
+  });
+  return Object.keys(somas).map(function (nome) {
+    return { nome: nome, valor: somas[nome] };
+  }).filter(function (item) { return item.valor != 0; })
+    .sort(function (a, b) { return b.valor - a.valor; });
+}
+
+// Cartão de barras da Administração, com valores em dinheiro ou número
+function cartaoDeBarrasDaAdministracao(titulo, itens, classeDaBarra, mensagemVazia, ehDinheiro) {
+  var html = '<div class="cartao-do-painel"><h2>' + titulo + "</h2>";
+  if (!itens.length) return html + "<p>" + mensagemVazia + "</p></div>";
+  var maiorValor = Math.max.apply(null, itens.map(function (item) {
+    return Math.abs(item.valor);
+  }).concat([1]));
+  itens.slice(0, 8).forEach(function (item) {
+    html += linhaDoGrafico(escaparTexto(item.nome), Math.abs(item.valor),
+      maiorValor, classeDaBarra,
+      ehDinheiro ? formatarDinheiro(item.valor) : item.valor);
+  });
+  return html + "</div>";
+}
+
+// Agrupa valores no período escolhido, uma série por cor do gráfico
+function gruposPorPeriodoDaAdministracao(registros, campoDaData, chaveDoPeriodo, series) {
+  var periodos = [
+    { chave: "dia", nome: "Dia", dias: 1, agruparPor: "hora" },
+    { chave: "semana", nome: "Semana", dias: 7, agruparPor: "dia" },
+    { chave: "quinzena", nome: "Quinzena", dias: 15, agruparPor: "dia" },
+    { chave: "mes", nome: "Mês", dias: 31, agruparPor: "dia" },
+    { chave: "semestre", nome: "Semestre", dias: 182, agruparPor: "mes" },
+    { chave: "ano", nome: "Ano", dias: 365, agruparPor: "mes" }
+  ];
+  var periodo = periodos.filter(function (item) {
+    return item.chave == estado[chaveDoPeriodo];
+  })[0] || periodos[3];
+  var hoje = new Date();
+  hoje.setHours(23, 59, 59, 999);
+  var inicio = new Date(hoje);
+  if (periodo.chave == "dia") {
+    inicio.setHours(0, 0, 0, 0);
+  } else if (periodo.chave == "mes") {
+    inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    hoje = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0, 23, 59, 59, 999);
+  } else if (periodo.chave == "semestre") {
+    var primeiroMesDoSemestre = hoje.getMonth() < 6 ? 0 : 6;
+    inicio = new Date(hoje.getFullYear(), primeiroMesDoSemestre, 1);
+    hoje = new Date(hoje.getFullYear(), primeiroMesDoSemestre + 6, 0, 23, 59, 59, 999);
+  } else if (periodo.chave == "ano") {
+    inicio = new Date(hoje.getFullYear(), 0, 1);
+    hoje = new Date(hoje.getFullYear(), 12, 0, 23, 59, 59, 999);
+  } else {
+    inicio.setDate(inicio.getDate() - periodo.dias + 1);
+    inicio.setHours(0, 0, 0, 0);
+  }
+  var grupos = [];
+  var cursor = new Date(inicio);
+  if (periodo.agruparPor == "mes") cursor.setDate(1);
+  while (cursor <= hoje) {
+    var rotulo, proximo = new Date(cursor);
+    if (periodo.agruparPor == "hora") {
+      rotulo = cursor.getHours() % 3 == 0 ? cursor.getHours() + "h" : "";
+      proximo.setHours(proximo.getHours() + 1);
+    } else if (periodo.agruparPor == "dia") {
+      rotulo = periodo.chave == "mes"
+        ? String(cursor.getDate())
+        : cursor.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+      proximo.setDate(proximo.getDate() + 1);
+    } else {
+      rotulo = cursor.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
+      proximo.setMonth(proximo.getMonth() + 1);
+      proximo.setDate(1);
+    }
+    grupos.push({ rotulo: rotulo, inicio: new Date(cursor), fim: proximo,
+      valores: series.map(function () { return 0; }) });
+    cursor = proximo;
+  }
+  registros.forEach(function (registro) {
+    var data = String(registro[campoDaData] || "").slice(0, 10);
+    var quando = registro.dataEHora &&
+        String(registro.dataEHora).slice(0, 10) == data
+      ? new Date(registro.dataEHora)
+      : new Date(data + "T12:00:00");
+    if (isNaN(quando) || quando < inicio || quando > hoje) return;
+    var grupo = grupos.filter(function (item) {
+      return quando >= item.inicio && quando < item.fim;
+    })[0];
+    if (!grupo) return;
+    series.forEach(function (serie, posicao) {
+      grupo.valores[posicao] += serie.valorDoRegistro(registro);
+    });
+  });
+  var maiorValor = 1;
+  grupos.forEach(function (grupo) {
+    grupo.valores.forEach(function (valor) {
+      maiorValor = Math.max(maiorValor, Math.abs(valor));
+    });
+  });
+  return { periodos: periodos, periodo: periodo, grupos: grupos,
+    maiorValor: maiorValor, series: series };
+}
+
+// Gráfico de colunas por período, com os botões de período
+function desenharGraficoPorPeriodoDaAdministracao(titulo, dadosDoGrafico, chaveDoPeriodo, funcaoDeTrocar, ehDinheiro) {
+  var html = '<div class="cartao-do-painel cartao-do-grafico"><h2>' + titulo + "</h2>" +
+    '<div class="botoes-de-periodo">' +
+    dadosDoGrafico.periodos.map(function (item) {
+      return '<button class="' +
+        (item.chave == estado[chaveDoPeriodo] ? "ativo" : "") +
+        '" onclick="' + funcaoDeTrocar + "('" + item.chave + '\')">' +
+        item.nome + "</button>";
+    }).join("") + '</div><div class="grafico-de-colunas">';
+  dadosDoGrafico.grupos.forEach(function (grupo) {
+    html += '<div class="grupo-de-colunas"><div class="par-de-colunas">' +
+      dadosDoGrafico.series.map(function (serie, posicao) {
+        var valor = grupo.valores[posicao];
+        return '<div class="' + serie.classeDaColuna + '" title="' +
+          escaparTexto(serie.nome) + ": " +
+          (ehDinheiro ? formatarDinheiro(valor) : valor) +
+          '" style="height:' +
+          Math.round(Math.abs(valor) / dadosDoGrafico.maiorValor * 100) + '%"></div>';
+      }).join("") + '</div><span class="rotulo-da-coluna">' +
+      escaparTexto(grupo.rotulo) + "</span></div>";
+  });
+  return html + '</div><div class="legenda-do-grafico">' +
+    dadosDoGrafico.series.map(function (serie) {
+      return '<span><span class="quadradinho ' + serie.classeDaLegenda +
+        '"></span>' + escaparTexto(serie.nome) + "</span>";
+    }).join("") + "</div></div>";
+}
+
+// Dashboard da Administração em PDF, colorido como na tela
+function gerarDashboardDaAdministracaoEmPdf(configuracao) {
+  function barra(nome, valor, maiorValor, cor, ehDinheiro) {
+    var largura = Math.round(Math.abs(valor) / Math.max(maiorValor, 1) * 100);
+    return '<div class="linha"><span class="nome">' + escaparTexto(nome) + "</span>" +
+      '<div class="trilho"><div class="preenchimento" style="width:' + largura +
+      "%;background:" + cor + '"></div></div><b>' +
+      (ehDinheiro ? formatarDinheiro(valor) : valor) + "</b></div>";
+  }
+  function painel(painelConfigurado) {
+    if (!painelConfigurado.itens.length) return "";
+    var maiorValor = Math.max.apply(null, painelConfigurado.itens.map(function (item) {
+      return Math.abs(item.valor);
+    }).concat([1]));
+    return '<div class="painel"><h2>' + painelConfigurado.titulo + "</h2>" +
+      painelConfigurado.itens.slice(0, 8).map(function (item) {
+        return barra(item.nome, item.valor, maiorValor,
+          painelConfigurado.cor, configuracao.ehDinheiro);
+      }).join("") + "</div>";
+  }
+  var cartoes = configuracao.cartoes.map(function (cartao) {
+    return '<div class="cartao"><small>' + escaparTexto(cartao.rotulo) +
+      "</small><b>" + escaparTexto(cartao.valor) + "</b></div>";
+  }).join("");
+  var grafico = "";
+  if (configuracao.grafico) {
+    var dadosDoGrafico = configuracao.grafico.dados;
+    grafico = '<div class="painel painel-largo"><h2>' + configuracao.grafico.titulo +
+      " — " + escaparTexto(dadosDoGrafico.periodo.nome) +
+      '</h2><div class="grafico">' +
+      dadosDoGrafico.grupos.map(function (grupo) {
+        return '<div class="grupo"><div class="par">' +
+          dadosDoGrafico.series.map(function (serie, posicao) {
+            var valor = grupo.valores[posicao];
+            return '<div class="coluna" title="' + escaparTexto(serie.nome) +
+              ": " + (configuracao.ehDinheiro ? formatarDinheiro(valor) : valor) +
+              '" style="height:' +
+              Math.round(Math.abs(valor) / dadosDoGrafico.maiorValor * 100) +
+              "%;background:" + serie.cor + '"></div>';
+          }).join("") + '</div><span class="rotulo">' +
+          escaparTexto(grupo.rotulo) + "</span></div>";
+      }).join("") + '</div><div class="legenda">' +
+      dadosDoGrafico.series.map(function (serie) {
+        return '<span class="quadradinho" style="background:' + serie.cor +
+          '"></span>' + escaparTexto(serie.nome);
+      }).join("") + "</div></div>";
+  }
+  var html = "<html><head><title>" + configuracao.titulo + "</title><style>" +
+    "@page{size:landscape;margin:8mm}" +
+    "*{-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+    "body{font-family:Arial,sans-serif;margin:0;color:#111}" +
+    "h1{font-size:20px;margin:0 0 4px}h2{font-size:14px;margin:0 0 8px}" +
+    ".cabecalho{color:#444;font-size:12px;margin-bottom:12px}" +
+    ".cartoes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}" +
+    ".cartao{flex:1 1 150px;border:1px solid #999;border-radius:10px;padding:7px 10px}" +
+    ".cartao small{display:block;color:#555;text-align:center}" +
+    ".cartao b{display:block;text-align:center;font-size:16px;white-space:nowrap}" +
+    ".grade{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}" +
+    ".painel{flex:1 1 300px;border:1px solid #999;border-radius:10px;padding:9px}" +
+    ".painel-largo{flex-basis:100%}" +
+    ".linha{display:grid;grid-template-columns:minmax(80px,170px) 1fr auto;" +
+    "gap:8px;align-items:center;margin:6px 0;font-size:12px}" +
+    ".trilho{background:#eee;border-radius:6px;height:14px;overflow:hidden}" +
+    ".preenchimento{height:100%;border-radius:6px}" +
+    ".grafico{display:flex;gap:4px;align-items:end;height:110px}" +
+    ".grupo{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}" +
+    ".par{display:flex;gap:2px;align-items:end;height:80px;width:100%}" +
+    ".coluna{flex:1;min-height:1px;border-radius:3px 3px 0 0}" +
+    ".rotulo{font-size:10px;color:#444;margin-top:4px}" +
+    ".legenda{font-size:11px;color:#444;margin-top:8px}" +
+    ".quadradinho{display:inline-block;width:10px;height:10px;border-radius:3px;" +
+    "margin:0 4px 0 12px}" +
+    "table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}" +
+    "th,td{border:1px solid #999;padding:4px 7px;text-align:left;overflow-wrap:anywhere}" +
+    "th{background:#eee;text-align:center}" +
+    ".tabela-da-grade{font-size:8px;margin-bottom:14px}" +
+    ".tabela-da-grade th,.tabela-da-grade td{padding:3px 2px;text-align:center;" +
+    "overflow-wrap:normal;word-break:normal;hyphens:none;vertical-align:middle}" +
+    ".tabela-da-grade th{background:#e8eef5}" +
+    ".tabela-da-grade td.nome{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".tabela-da-grade td.funcao{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".tabela-da-grade .fim-de-semana{background:#eee}" +
+    ".tabela-da-grade .totais td{font-weight:bold}" +
+    ".titulo-da-grade{page-break-after:avoid}" +
+    ".bloco-da-grade{page-break-inside:avoid;break-inside:avoid}" +
+    ".painel,.cartao,tr{page-break-inside:avoid}" +
+    ".linha-do-total-do-caixa td{font-weight:bold;background:#f3f3f3}" +
+    ".rotulo-com-seta-grande{display:flex;align-items:center;gap:10px}" +
+    ".seta-grande-do-total{flex:1;height:0;border-top:2px solid #333;position:relative}" +
+    ".seta-grande-do-total::after{content:'';position:absolute;right:0;top:-6px;border-left:10px solid #333;border-top:5px solid transparent;border-bottom:5px solid transparent}" +
+    "</style></head><body>" +
+    "<h1>" + configuracao.titulo + " — Sistema de Gestão de Obra</h1>" +
+    '<div class="cabecalho">Gerado em ' +
+    new Date().toLocaleString("pt-BR") + "</div>" +
+    '<div class="cartoes">' + cartoes + "</div>" +
+    '<div class="grade">' +
+    configuracao.paineis.map(painel).join("") + grafico + "</div>" +
+    // Conteúdo final próprio, como as grades das refeições, troca a tabela
+    (configuracao.conteudoFinal ||
+      "<h2>" + configuracao.tituloDaTabela + "</h2><table><thead><tr>" +
+      configuracao.cabecalhosDaTabela.map(function (cabecalho) {
+        return "<th>" + escaparTexto(cabecalho) + "</th>";
+      }).join("") + "</tr></thead><tbody>" +
+      (configuracao.linhasDaTabela.join("") ||
+        '<tr><td colspan="' + configuracao.cabecalhosDaTabela.length +
+        '">Nenhum registro ainda.</td></tr>') +
+      "</tbody></table>") +
+    "</body></html>";
+  var janela = window.open("", "_blank");
+  janela.document.write(html);
+  janela.document.close();
+  janela.print();
+}
+
+// ===== Caixa da obra: dinheiro recebido e gastos =====
+
+// Colunas da tabela única de lançamentos do caixa
+function colunasDoCaixaDaObra() {
+  return [
+    colunaDeDataDaSeguranca("data", "Data"),
+    colunaDeTextoDaSeguranca("tipo", "Tipo"),
+    colunaDeTextoDaSeguranca("descricao", "Origem / Item"),
+    colunaDeTextoDaSeguranca("notaFiscal", "Nota Fiscal"),
+    colunaDeTextoDaSeguranca("obra", "Obra"),
+    colunaDeDinheiroDaAdministracao("valor", "Valor"),
+    colunaDeTextoDaSeguranca("responsavel", "Responsável"),
+    colunaDeTextoDaSeguranca("origem", "Origem do lançamento")
+  ];
+}
+
+
+// Totais do caixa: total de entradas, total de saídas e saldo atual
+function totaisDoCaixa(lancamentos) {
+  var entradas = 0, saidas = 0;
+  lancamentos.forEach(function (lancamento) {
+    if (lancamento.tipo == "Entrada") entradas += Number(lancamento.valor) || 0;
+    else saidas += Number(lancamento.valor) || 0;
+  });
+  return { entradas: entradas, saidas: saidas, saldo: entradas - saidas };
+}
+
+function dadosDoPainelDoCaixa() {
+  var lancamentos = carregarRegistrosDaAdministracao("lancamentosDoCaixa");
+  return {
+    lancamentos: lancamentos,
+    saidasPorDescricao: somarRegistrosDaAdministracao(
+      lancamentos.filter(function (lancamento) { return lancamento.tipo != "Entrada"; }),
+      "descricao", function (lancamento) { return Number(lancamento.valor) || 0; }),
+    entradasPorDescricao: somarRegistrosDaAdministracao(
+      lancamentos.filter(function (lancamento) { return lancamento.tipo == "Entrada"; }),
+      "descricao", function (lancamento) { return Number(lancamento.valor) || 0; }),
+    graficoPorPeriodo: gruposPorPeriodoDaAdministracao(
+      lancamentos, "data", "periodoDoGraficoDoCaixa", [
+        { nome: "Recebido", classeDaColuna: "coluna-de-entrada",
+          classeDaLegenda: "cor-entrada", cor: "#2f9e6e",
+          valorDoRegistro: function (lancamento) {
+            return lancamento.tipo == "Entrada" ? Number(lancamento.valor) || 0 : 0;
+          } },
+        { nome: "Gasto", classeDaColuna: "coluna-de-saida",
+          classeDaLegenda: "cor-saida", cor: "#d9552c",
+          valorDoRegistro: function (lancamento) {
+            return lancamento.tipo == "Entrada" ? 0 : Number(lancamento.valor) || 0;
+          } }
+      ])
+  };
+}
+
+function desenharPainelDoCaixa() {
+  var dados = dadosDoPainelDoCaixa();
+  if (!dados.lancamentos.length) {
+    return '<div class="estado-vazio">Nenhum lançamento no caixa ainda.</div>';
+  }
+  return '<div class="grade-do-painel">' +
+    cartaoDeBarrasDaAdministracao("Gastos por item",
+      dados.saidasPorDescricao, "barra-de-saida",
+      "Nenhuma saída registrada ainda.", true) +
+    cartaoDeBarrasDaAdministracao("Dinheiro recebido por origem",
+      dados.entradasPorDescricao, "barra-de-entrada",
+      "Nenhuma entrada registrada ainda.", true) +
+    desenharGraficoPorPeriodoDaAdministracao(
+      "Recebido x gasto por período", dados.graficoPorPeriodo,
+      "periodoDoGraficoDoCaixa", "trocarPeriodoDoGraficoDoCaixa", true) +
+    "</div>";
+}
+
+function trocarPeriodoDoGraficoDoCaixa(periodo) {
+  estado.periodoDoGraficoDoCaixa = periodo;
+  var painel = document.getElementById("painel-do-caixa");
+  if (painel) painel.innerHTML = desenharPainelDoCaixa();
+}
+
+// Linha do PDF: recebido sem nota fiscal, gasto com nota fiscal
+function linhaDoLancamentoDoCaixaParaImpressao(lancamento) {
+  var nota = lancamento.tipo == "Entrada" ? "" :
+    "<td>" + escaparTexto(lancamento.notaFiscal || "") + "</td>";
+  return "<tr><td>" + escaparTexto(formatarData(lancamento.data)) + "</td><td>" +
+    escaparTexto(lancamento.descricao || "") + "</td>" + nota + "<td>" +
+    escaparTexto(lancamento.obra || "") + "</td><td>" +
+    formatarDinheiro(Number(lancamento.valor) || 0) + "</td></tr>";
+}
+
+// Tabela simples do Dashboard em PDF, com título e total no fim
+function tabelaDoCaixaParaImpressao(titulo, cabecalhos, linhas, rotuloDoTotal, total) {
+  return "<h2>" + titulo + "</h2><table><thead><tr>" +
+    cabecalhos.map(function (cabecalho) {
+      return "<th>" + escaparTexto(cabecalho) + "</th>";
+    }).join("") + "</tr></thead><tbody>" +
+    (linhas.join("") ||
+      '<tr><td colspan="' + cabecalhos.length + '">Nenhum registro ainda.</td></tr>') +
+    '<tr class="linha-do-total-do-caixa"><td colspan="' + (cabecalhos.length - 1) +
+    '"><span class="rotulo-com-seta-grande">' + rotuloDoTotal +
+    '<span class="seta-grande-do-total"></span></span></td><td>' + formatarDinheiro(total) +
+    "</td></tr></tbody></table>";
+}
+
+function gerarDashboardDoCaixaEmPdf() {
+  var dados = dadosDoPainelDoCaixa();
+  var totais = totaisDoCaixa(dados.lancamentos);
+  var doMes = totaisDoCaixa(registrosDoMesDaSeguranca(dados.lancamentos, "data"));
+  var entradas = dados.lancamentos.filter(function (lancamento) {
+    return lancamento.tipo == "Entrada";
+  });
+  var saidas = dados.lancamentos.filter(function (lancamento) {
+    return lancamento.tipo != "Entrada";
+  });
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard do Caixa da obra",
+    ehDinheiro: true,
+    cartoes: [
+      { rotulo: "Total recebido", valor: formatarDinheiro(totais.entradas) },
+      { rotulo: "Total gasto", valor: formatarDinheiro(totais.saidas) },
+      { rotulo: "Saldo atual", valor: formatarDinheiro(totais.saldo) },
+      { rotulo: "Recebido no mês", valor: formatarDinheiro(doMes.entradas) },
+      { rotulo: "Gasto no mês", valor: formatarDinheiro(doMes.saidas) }
+    ],
+    paineis: [
+      { titulo: "Gastos por item", itens: dados.saidasPorDescricao, cor: "#d9552c" },
+      { titulo: "Dinheiro recebido por origem", itens: dados.entradasPorDescricao, cor: "#2f9e6e" }
+    ],
+    grafico: { titulo: "Recebido x gasto", dados: dados.graficoPorPeriodo },
+    // Entradas e saídas separadas, como na planilha de referência
+    conteudoFinal:
+      tabelaDoCaixaParaImpressao("Entradas — dinheiro recebido",
+        ["Data", "Origem do dinheiro", "Obra", "Valor recebido"],
+        entradas.map(linhaDoLancamentoDoCaixaParaImpressao),
+        "Total de Entradas:", totais.entradas) +
+      tabelaDoCaixaParaImpressao("Registro de saídas — gastos da obra",
+        ["Data", "Item", "Nota Fiscal", "Obra", "Valor gasto"],
+        saidas.map(linhaDoLancamentoDoCaixaParaImpressao),
+        "Total de Saídas:", totais.saidas)
+  });
+}
+
+// Ano mostrado na grade do caixa, começando pelo ano atual
+function anoSelecionadoDoCaixa() {
+  return estado.anoDoCaixa || new Date().getFullYear();
+}
+
+function trocarAnoDoCaixa(ano) {
+  estado.anoDoCaixa = parseInt(ano);
+  desenharTela();
+}
+
+// Seletor de ano próprio, com anos anteriores e futuros
+function seletorDeAnoDoCaixa() {
+  var anoAtual = new Date().getFullYear();
+  var anoEscolhido = anoSelecionadoDoCaixa();
+  var opcoes = "";
+  for (var ano = anoAtual - 5; ano <= anoAtual + 5; ano++) {
+    opcoes += '<option value="' + ano + '"' +
+      (ano == anoEscolhido ? " selected" : "") + ">" + ano + "</option>";
+  }
+  return '<div class="cabecalho-da-grade-do-caixa">' +
+    '<label>Ano da grade<select onchange="trocarAnoDoCaixa(this.value)">' +
+    opcoes + "</select></label></div>";
+}
+
+// Mês no formato da planilha: jan/25, fev/25...
+function rotuloDoMesDoCaixa(mes, ano) {
+  var nomes = ["jan", "fev", "mar", "abr", "mai", "jun",
+    "jul", "ago", "set", "out", "nov", "dez"];
+  return nomes[mes] + "/" + String(ano).slice(2);
+}
+
+// Valor formatado, ou R$ - quando o mês está vazio
+function valorDoMesDoCaixa(valor) {
+  return valor ? formatarDinheiro(valor) : simboloDaMoeda() + " -";
+}
+
+// Lançamentos de um tipo dentro do ano da grade, em ordem de data
+function lancamentosDoAnoDoCaixa(lancamentos, tipo, ano) {
+  return lancamentos.filter(function (lancamento) {
+    return lancamento.tipo == tipo &&
+      parseInt(String(lancamento.data || "").slice(0, 4)) == ano;
+  }).sort(function (primeiro, segundo) {
+    return String(primeiro.data).localeCompare(String(segundo.data));
+  });
+}
+
+// Totais de um tipo, mês a mês, dentro do ano da grade
+function totaisPorMesDoCaixa(lancamentos, tipo, ano) {
+  var totais = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  lancamentosDoAnoDoCaixa(lancamentos, tipo, ano).forEach(function (lancamento) {
+    var mes = parseInt(String(lancamento.data).slice(5, 7)) - 1;
+    if (mes >= 0 && mes < 12) totais[mes] += Number(lancamento.valor) || 0;
+  });
+  return totais;
+}
+
+// Células dos doze meses de um lançamento da grade
+function celulasDosMesesDoCaixa(lancamento) {
+  var mesDoLancamento = parseInt(String(lancamento.data).slice(5, 7)) - 1;
+  var celulas = "";
+  for (var mes = 0; mes < 12; mes++) {
+    celulas += '<td class="valor-do-mes-do-caixa">' +
+      valorDoMesDoCaixa(mes == mesDoLancamento
+        ? Number(lancamento.valor) || 0 : 0) + "</td>";
+  }
+  return celulas;
+}
+
+// Cabeçalho com os meses do ano nas colunas
+function cabecalhoDosMesesDoCaixa(ano) {
+  var cabecalho = "";
+  for (var mes = 0; mes < 12; mes++) {
+    cabecalho += '<th class="mes-do-caixa">' +
+      rotuloDoMesDoCaixa(mes, ano) + "</th>";
+  }
+  return cabecalho;
+}
+
+// Linha de total ou de saldo, mês a mês
+function linhaDeTotaisDoCaixa(rotulo, valores) {
+  return '<tr class="linha-de-totais-do-caixa">' +
+    '<td class="coluna-fixa-do-item-do-caixa rotulo-do-total-do-caixa" colspan="2">' +
+    '<span class="rotulo-com-seta-grande">' + rotulo +
+    '<span class="seta-grande-do-total"></span></span></td>' + valores.map(function (valor) {
+      return '<td class="valor-do-mes-do-caixa">' +
+        valorDoMesDoCaixa(valor) + "</td>";
+    }).join("") + "</tr>";
+}
+
+// Grade do caixa igual à planilha: entradas, saídas e saldo por mês
+function desenharGradeDoCaixa(lancamentos) {
+  var ano = anoSelecionadoDoCaixa();
+  var entradas = lancamentosDoAnoDoCaixa(lancamentos, "Entrada", ano);
+  var saidas = lancamentosDoAnoDoCaixa(lancamentos, "Saída", ano);
+  var totaisDasEntradas = totaisPorMesDoCaixa(lancamentos, "Entrada", ano);
+  var totaisDasSaidas = totaisPorMesDoCaixa(lancamentos, "Saída", ano);
+  var saldos = totaisDasEntradas.map(function (total, mes) {
+    return total - totaisDasSaidas[mes];
+  });
+  var linhasDasEntradas = entradas.map(function (lancamento) {
+    return '<tr><td class="coluna-fixa-do-item-do-caixa" colspan="2">' +
+      escaparTexto(lancamento.descricao || "") + "</td>" +
+      celulasDosMesesDoCaixa(lancamento) + "</tr>";
+  }).join("");
+  var linhasDasSaidas = saidas.map(function (lancamento) {
+    return '<tr><td class="coluna-fixa-do-item-do-caixa">' +
+      escaparTexto(lancamento.descricao || "") + "</td>" +
+      '<td class="coluna-fixa-da-nota-do-caixa">' +
+      escaparTexto(lancamento.notaFiscal || "") + "</td>" +
+      celulasDosMesesDoCaixa(lancamento) + "</tr>";
+  }).join("");
+  return seletorDeAnoDoCaixa() +
+    '<div class="caixa-da-grade-do-caixa"><table class="grade-do-caixa">' +
+    '<thead><tr><th class="faixa-do-caixa" colspan="14">ENTRADAS — dinheiro que a obra recebeu no mês</th></tr>' +
+    '<tr><th class="coluna-fixa-do-item-do-caixa nome-do-sistema-no-caixa" colspan="2">' +
+    "Origem do dinheiro</th>" + cabecalhoDosMesesDoCaixa(ano) +
+    "</tr></thead><tbody>" + linhasDasEntradas +
+    linhaDeTotaisDoCaixa("Total de Entradas:", totaisDasEntradas) +
+    '<tr><th class="faixa-do-caixa" colspan="14">REGISTRO DE SAÍDAS — quanto a obra gastou e em que gastou</th></tr>' +
+    '<tr><th class="coluna-fixa-do-item-do-caixa">Item</th>' +
+    '<th class="coluna-fixa-da-nota-do-caixa">Nota Fiscal</th>' +
+    cabecalhoDosMesesDoCaixa(ano) + "</tr>" + linhasDasSaidas +
+    linhaDeTotaisDoCaixa("Total de Saídas:", totaisDasSaidas) +
+    linhaDeTotaisDoCaixa("Saldo atual:", saldos) +
+    "</tbody></table></div>";
+}
+
+
+function desenharTelaDoCaixaDaObra() {
+  var lancamentos = carregarRegistrosDaAdministracao("lancamentosDoCaixa");
+  var totais = totaisDoCaixa(lancamentos);
+  var doMes = totaisDoCaixa(registrosDoMesDaSeguranca(lancamentos, "data"));
+  return '<div class="cabecalho-da-tela"><h1>Caixa da obra</h1>' +
+    '<div class="acoes-do-estoque">' + desenharSeletorDeMoeda() +
+    '<button class="botao-exportar" onclick="gerarDashboardDoCaixaEmPdf()">Dashboard em PDF</button>' +
+    "</div></div>" +
+    desenharResumoDaSeguranca([
+      { rotulo: "Total recebido", valor: formatarDinheiro(totais.entradas) },
+      { rotulo: "Total gasto", valor: formatarDinheiro(totais.saidas) },
+      { rotulo: "Saldo atual", valor: formatarDinheiro(totais.saldo) },
+      { rotulo: "Recebido no mês", valor: formatarDinheiro(doMes.entradas) },
+      { rotulo: "Gasto no mês", valor: formatarDinheiro(doMes.saidas) }
+    ]) +
+  '<div id="painel-do-caixa">' + desenharPainelDoCaixa() + "</div>" +
+  "<h2>Dinheiro recebido</h2>" +
+  "<p>Entrada é o dinheiro que a obra recebeu no mês, como medição " +
+  "paga ou repasse. Não é gasto, por isso não pede item nem nota fiscal.</p>" +
+  '<div class="formulario-de-entrada formulario-da-seguranca">' +
+    campoComSugestoesDaAdministracao("campo-descricao", "campo-origem-da-entrada-do-caixa",
+      "Origem do dinheiro", "De onde veio: medição, repasse, cliente", "descricoesDoCaixa") +
+    '<button class="botao-registrar" onclick="registrarEntradaDoCaixa()">Registrar dinheiro recebido</button>' +
+    '<label class="campo-de-dois">Valor recebido (' + simboloDaMoeda() + ')<input id="campo-valor-da-entrada-do-caixa" type="number" min="0" step="any" placeholder="Ex.: 250,00"></label>' +
+    '<label class="campo-de-dois">Data do recebimento<input id="campo-data-da-entrada-do-caixa" type="date" value="' + dataDeHoje() + '"></label>' +
+    campoDaObra("campo-obra-da-entrada-do-caixa", "Obra", "Obra que recebeu") +
+    campoDoResponsavelDaSeguranca("campo-inteiro", "campo-responsavel-da-entrada-do-caixa",
+      "Responsável", "Quem recebeu ou lançou") +
+  "</div>" +
+  "<h2>Gasto da obra</h2>" +
+  "<p>Saída é quanto a obra gastou e em que gastou, com o item e a " +
+  "nota fiscal do gasto. Recibos emitidos lançam aqui automaticamente.</p>" +
+  '<div class="formulario-de-entrada formulario-da-seguranca">' +
+    campoComSugestoesDaAdministracao("campo-descricao", "campo-item-da-saida-do-caixa",
+      "Item", "Em que a obra gastou: fornecedor, material, serviço", "descricoesDoCaixa") +
+    '<button class="botao-registrar" onclick="registrarSaidaDoCaixa()">Registrar gasto</button>' +
+    '<label class="campo-de-dois">Nota Fiscal<input id="campo-nota-da-saida-do-caixa" placeholder="Número da NF do gasto"></label>' +
+    '<label class="campo-de-dois">Valor gasto (' + simboloDaMoeda() + ')<input id="campo-valor-da-saida-do-caixa" type="number" min="0" step="any" placeholder="Ex.: 44,00"></label>' +
+    '<label class="campo-de-dois">Data do gasto<input id="campo-data-da-saida-do-caixa" type="date" value="' + dataDeHoje() + '"></label>' +
+    campoDaObra("campo-obra-da-saida-do-caixa", "Obra", "Obra que gastou",
+      "campo-de-tres") +
+    campoDoResponsavelDaSeguranca("campo-de-tres", "campo-responsavel-da-saida-do-caixa",
+      "Responsável", "Quem gastou, pagou ou lançou") +
+  "</div>" +
+  desenharGradeDoCaixa(lancamentos) +
+  desenharTabelaDeLancamentosDoCaixa();
+}
+
+// Guarda o lançamento e abre a grade já no ano dele
+function guardarLancamentoDoCaixa(lancamento) {
+  var lancamentos = carregarRegistrosDaAdministracao("lancamentosDoCaixa");
+  lancamentos.push(lancamento);
+  salvarRegistrosDaAdministracao("lancamentosDoCaixa", lancamentos);
+  estado.anoDoCaixa = parseInt(String(lancamento.data).slice(0, 4));
+  desenharTela();
+}
+
+// Entrada: dinheiro que a obra recebeu, sem item nem nota fiscal
+function registrarEntradaDoCaixa() {
+  var origemDoDinheiro = textoDoCampoDaSeguranca("campo-origem-da-entrada-do-caixa");
+  var valor = numeroDoCampoDaAdministracao("campo-valor-da-entrada-do-caixa");
+  if (!origemDoDinheiro) { alert("Informe de onde veio o dinheiro recebido."); return; }
+  if (!valor) { alert("Informe o valor recebido."); return; }
+  guardarLancamentoDoCaixa({
+    tipo: "Entrada",
+    descricao: origemDoDinheiro,
+    notaFiscal: "",
+    valor: valor,
+    data: document.getElementById("campo-data-da-entrada-do-caixa").value || dataDeHoje(),
+    obra: textoDoCampoDaSeguranca("campo-obra-da-entrada-do-caixa"),
+    responsavel: textoDoCampoDaSeguranca("campo-responsavel-da-entrada-do-caixa"),
+    origem: "Manual",
+    dataEHora: new Date().toISOString()
+  });
+}
+
+// Saída: gasto da obra, com o item e a nota fiscal
+function registrarSaidaDoCaixa() {
+  var item = textoDoCampoDaSeguranca("campo-item-da-saida-do-caixa");
+  var valor = numeroDoCampoDaAdministracao("campo-valor-da-saida-do-caixa");
+  if (!item) { alert("Informe em que a obra gastou."); return; }
+  if (!valor) { alert("Informe o valor gasto."); return; }
+  guardarLancamentoDoCaixa({
+    tipo: "Saída",
+    descricao: item,
+    notaFiscal: textoDoCampoDaSeguranca("campo-nota-da-saida-do-caixa"),
+    valor: valor,
+    data: document.getElementById("campo-data-da-saida-do-caixa").value || dataDeHoje(),
+    obra: textoDoCampoDaSeguranca("campo-obra-da-saida-do-caixa"),
+    responsavel: textoDoCampoDaSeguranca("campo-responsavel-da-saida-do-caixa"),
+    origem: "Manual",
+    dataEHora: new Date().toISOString()
+  });
+}
+
+// Células do lançamento: entrada é recebido, saída é gasto com nota
+function celulasDoLancamentoDoCaixa(lancamento, posicao) {
+  var editar = "editarLancamentoDoCaixa(this)";
+  var ehEntrada = lancamento.tipo == "Entrada";
+  var opcoesDoTipo = [
+    { valor: "Entrada", rotulo: "Entrada — dinheiro recebido" },
+    { valor: "Saída", rotulo: "Saída — gasto da obra" }
+  ];
+  var celulaDoTipo = '<td><select data-posicao="' + posicao +
+    '" data-campo="tipo" onchange="' + editar + '">' +
+    opcoesDoTipo.map(function (opcao) {
+      return '<option value="' + opcao.valor + '"' +
+        (opcao.valor == lancamento.tipo ? " selected" : "") + ">" +
+        opcao.rotulo + "</option>";
+    }).join("") + "</select></td>";
+  return celulaDeDataDaSeguranca(lancamento, posicao, "data", editar) +
+    celulaDoTipo +
+    celulaDeTextoDaSeguranca(lancamento, posicao, "descricao", editar) +
+    celulaDeTextoDaSeguranca(lancamento, posicao, "notaFiscal", editar, ehEntrada) +
+    celulaDeTextoDaSeguranca(lancamento, posicao, "obra", editar) +
+    celulaDeDinheiroDaAdministracao(lancamento, posicao, "valor", editar) +
+    celulaDeTextoDaSeguranca(lancamento, posicao, "responsavel", editar) +
+    celulaDeTextoDaSeguranca(lancamento, posicao, "origem", editar, true);
+}
+
+// Tabela única de lançamentos: entradas e saídas juntas
+function desenharTabelaDeLancamentosDoCaixa() {
+  var lancamentos = carregarRegistrosDaAdministracao("lancamentosDoCaixa");
+  return desenharTabelaDaSeguranca({
+    tabela: "caixaObra",
+    titulo: "Lançamentos do caixa — entradas e saídas",
+    registros: lancamentos,
+    colunas: colunasDoCaixaDaObra(),
+    classeDeSelecao: "lancamento-do-caixa-selecionado",
+    idDoBotaoGerar: "botao-gerar-lancamentos-do-caixa",
+    aoApagar: "apagarLancamentosDoCaixaSelecionados()",
+    aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDoCaixa()",
+    mensagemVazia: "Nenhum lançamento registrado ainda.",
+    celulas: celulasDoLancamentoDoCaixa
+  });
+}
+
+// Planilha em branco do caixa, igual à planilha dele: meses nas colunas
+function gerarPlanilhaEmBrancoDoCaixa() {
+  var ano = new Date().getFullYear();
+  var cabecalhoDosMeses = "";
+  for (var mes = 0; mes < 12; mes++) {
+    cabecalhoDosMeses += '<th class="mes-do-caixa-em-branco">' +
+      rotuloDoMesDoCaixa(mes, ano) + "</th>";
+  }
+  // Células dos meses em branco, só com o símbolo da moeda
+  function celulasDosMesesEmBranco() {
+    var celulas = "";
+    for (var mes = 0; mes < 12; mes++) {
+      celulas += '<td class="valor-do-caixa-em-branco">' +
+        simboloDaMoeda() + "</td>";
+    }
+    return celulas;
+  }
+  var linhasDasEntradas = "";
+  for (var linha = 0; linha < 4; linha++) {
+    linhasDasEntradas += '<tr><td class="origem-do-caixa-em-branco" colspan="2"></td>' +
+      celulasDosMesesEmBranco() + "</tr>";
+  }
+  var linhasDasSaidas = "";
+  for (var linhaDaSaida = 0; linhaDaSaida < 14; linhaDaSaida++) {
+    linhasDasSaidas += '<tr><td class="item-do-caixa-em-branco"></td>' +
+      '<td class="nota-do-caixa-em-branco"></td>' +
+      celulasDosMesesEmBranco() + "</tr>";
+  }
+  // Linha de total ou de saldo em branco, mês a mês
+  function linhaDeTotalEmBranco(rotulo) {
+    return '<tr class="totais-do-caixa-em-branco">' +
+      '<td class="rotulo-do-caixa-em-branco" colspan="2">' +
+      '<span class="rotulo-com-seta-grande">' + rotulo +
+      '<span class="seta-grande-do-total"></span></span></td>' +
+      celulasDosMesesEmBranco() + "</tr>";
+  }
+  imprimirFolhasDaSeguranca("Caixa da obra", [
+    '<div class="documento-do-caixa-em-branco">' +
+    '<table class="grade-do-caixa-em-branco"><colgroup>' +
+    '<col class="coluna-do-item-do-caixa-em-branco">' +
+    '<col class="coluna-da-nota-do-caixa-em-branco">' +
+    '<col span="12" class="coluna-do-mes-do-caixa-em-branco"></colgroup>' +
+    '<thead><tr><th class="faixa-do-caixa-em-branco" colspan="14">ENTRADAS</th></tr>' +
+    '<tr><th class="origem-do-caixa-em-branco" colspan="2">Origem do dinheiro</th>' +
+    cabecalhoDosMeses + "</tr></thead><tbody>" + linhasDasEntradas +
+    linhaDeTotalEmBranco("Total de Entradas:") +
+    '<tr><th class="faixa-do-caixa-em-branco" colspan="14">REGISTRO DE SAÍDAS</th></tr>' +
+    '<tr><th class="item-do-caixa-em-branco">Item</th>' +
+    '<th class="nota-do-caixa-em-branco">Nota Fiscal</th>' +
+    cabecalhoDosMeses + "</tr>" + linhasDasSaidas +
+    linhaDeTotalEmBranco("Total de Saídas:") +
+    linhaDeTotalEmBranco("Saldo atual:") +
+    "</tbody></table></div>"
+  ]);
+}
+
+// ===== Orçamento: custos previstos x realizados da obra =====
+
+// Valor previsto do item: quantidade vezes valor unitário
+function valorPrevistoDoItemDoOrcamento(item) {
+  return (Number(item.quantidade) || 0) * (Number(item.valorUnitario) || 0);
+}
+
+function colunasDoOrcamento() {
+  return [
+    colunaDeTextoDaSeguranca("descricao", "Descrição"),
+    colunaDeTextoDaSeguranca("etapa", "Etapa"),
+    colunaDeTextoDaSeguranca("unidade", "Unidade"),
+    colunaDeNumeroDaSeguranca("quantidade", "Quantidade"),
+    colunaDeDinheiroDaAdministracao("valorUnitario", "Valor unitário"),
+    colunaDeDinheiroDaAdministracao("valorPrevisto", "Previsto",
+      valorPrevistoDoItemDoOrcamento),
+    colunaDeDinheiroDaAdministracao("valorRealizado", "Realizado"),
+    colunaDeDinheiroDaAdministracao("diferenca", "Diferença", function (item) {
+      return valorPrevistoDoItemDoOrcamento(item) -
+        (Number(item.valorRealizado) || 0);
+    }),
+    colunaDeTextoDaSeguranca("obra", "Obra")
+  ];
+}
+
+function dadosDoPainelDoOrcamento() {
+  var itens = carregarRegistrosDaAdministracao("itensDoOrcamento");
+  var etapas = {};
+  itens.forEach(function (item) {
+    var etapa = String(item.etapa || "Sem etapa").trim() || "Sem etapa";
+    if (!etapas[etapa]) etapas[etapa] = { nome: etapa, previsto: 0, realizado: 0 };
+    etapas[etapa].previsto += valorPrevistoDoItemDoOrcamento(item);
+    etapas[etapa].realizado += Number(item.valorRealizado) || 0;
+  });
+  return {
+    itens: itens,
+    porEtapa: Object.keys(etapas).map(function (etapa) { return etapas[etapa]; })
+      .sort(function (a, b) { return b.previsto - a.previsto; }),
+    maioresItens: somarRegistrosDaAdministracao(itens, "descricao",
+      valorPrevistoDoItemDoOrcamento)
+  };
+}
+
+function desenharPainelDoOrcamento() {
+  var dados = dadosDoPainelDoOrcamento();
+  if (!dados.itens.length) {
+    return '<div class="estado-vazio">Nenhum item de orçamento ainda.</div>';
+  }
+  var maiorEtapa = Math.max.apply(null, dados.porEtapa.map(function (etapa) {
+    return Math.max(etapa.previsto, etapa.realizado);
+  }).concat([1]));
+  var html = '<div class="grade-do-painel"><div class="cartao-do-painel">' +
+    "<h2>Previsto x realizado por etapa</h2>";
+  dados.porEtapa.slice(0, 8).forEach(function (etapa) {
+    html += linhaDoGrafico(escaparTexto(etapa.nome) + " · previsto",
+      etapa.previsto, maiorEtapa, "barra-neutra",
+      formatarDinheiro(etapa.previsto)) +
+      linhaDoGrafico(escaparTexto(etapa.nome) + " · realizado",
+        etapa.realizado, maiorEtapa,
+        etapa.realizado > etapa.previsto ? "barra-de-saida" : "barra-de-entrada",
+        formatarDinheiro(etapa.realizado));
+  });
+  return html + "</div>" +
+    cartaoDeBarrasDaAdministracao("Itens de maior valor previsto",
+      dados.maioresItens, "barra-neutra",
+      "Nenhum item de orçamento ainda.", true) + "</div>";
+}
+
+function gerarDashboardDoOrcamentoEmPdf() {
+  var dados = dadosDoPainelDoOrcamento();
+  var previsto = dados.itens.reduce(function (total, item) {
+    return total + valorPrevistoDoItemDoOrcamento(item);
+  }, 0);
+  var realizado = dados.itens.reduce(function (total, item) {
+    return total + (Number(item.valorRealizado) || 0);
+  }, 0);
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard do Orçamento",
+    ehDinheiro: true,
+    cartoes: [
+      { rotulo: "Total previsto", valor: formatarDinheiro(previsto) },
+      { rotulo: "Total realizado", valor: formatarDinheiro(realizado) },
+      { rotulo: "Diferença", valor: formatarDinheiro(previsto - realizado) },
+      { rotulo: "Itens do orçamento", valor: String(dados.itens.length) }
+    ],
+    paineis: [
+      { titulo: "Previsto por etapa", cor: "#2f7df6",
+        itens: dados.porEtapa.map(function (etapa) {
+          return { nome: etapa.nome, valor: etapa.previsto };
+        }) },
+      { titulo: "Realizado por etapa", cor: "#2f9e6e",
+        itens: dados.porEtapa.map(function (etapa) {
+          return { nome: etapa.nome, valor: etapa.realizado };
+        }) },
+      { titulo: "Itens de maior valor previsto",
+        itens: dados.maioresItens, cor: "#8b5cf6" }
+    ],
+    tituloDaTabela: "Itens do orçamento",
+    cabecalhosDaTabela: ["Descrição", "Etapa", "Unidade", "Quantidade",
+      "Valor unitário", "Previsto", "Realizado", "Diferença"],
+    linhasDaTabela: dados.itens.map(function (item) {
+      return "<tr><td>" + escaparTexto(item.descricao || "") + "</td><td>" +
+        escaparTexto(item.etapa || "") + "</td><td>" +
+        escaparTexto(item.unidade || "") + "</td><td>" +
+        (Number(item.quantidade) || 0) + "</td><td>" +
+        formatarDinheiro(Number(item.valorUnitario) || 0) + "</td><td>" +
+        formatarDinheiro(valorPrevistoDoItemDoOrcamento(item)) + "</td><td>" +
+        formatarDinheiro(Number(item.valorRealizado) || 0) + "</td><td>" +
+        formatarDinheiro(valorPrevistoDoItemDoOrcamento(item) -
+          (Number(item.valorRealizado) || 0)) + "</td></tr>";
+    })
+  });
+}
+
+function desenharTelaDoOrcamento() {
+  var itens = carregarRegistrosDaAdministracao("itensDoOrcamento");
+  var previsto = itens.reduce(function (total, item) {
+    return total + valorPrevistoDoItemDoOrcamento(item);
+  }, 0);
+  var realizado = itens.reduce(function (total, item) {
+    return total + (Number(item.valorRealizado) || 0);
+  }, 0);
+  var percentual = previsto ? Math.round(realizado / previsto * 100) : 0;
+  return '<div class="cabecalho-da-tela"><h1>Orçamento</h1>' +
+    '<div class="acoes-do-estoque">' + desenharSeletorDeMoeda() +
+    '<button class="botao-exportar" onclick="gerarDashboardDoOrcamentoEmPdf()">Dashboard em PDF</button>' +
+    "</div></div>" +
+    desenharResumoDaSeguranca([
+      { rotulo: "Total previsto", valor: formatarDinheiro(previsto) },
+      { rotulo: "Total realizado", valor: formatarDinheiro(realizado) },
+      { rotulo: "Diferença", valor: formatarDinheiro(previsto - realizado) },
+      { rotulo: "Realizado do previsto", valor: percentual + "%" }
+    ]) +
+  '<div id="painel-do-orcamento">' + desenharPainelDoOrcamento() + "</div>" +
+  '<div class="formulario-de-entrada formulario-da-seguranca">' +
+    campoComSugestoesDaAdministracao("campo-descricao", "campo-descricao-do-orcamento",
+      "Descrição", "Item ou serviço do orçamento", "descricoesDoCaixa") +
+    '<button class="botao-registrar" onclick="registrarItemDoOrcamento()">Registrar item</button>' +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-etapa-do-orcamento",
+      "Etapa", "Ex.: Fundação, Estrutura, Acabamento", "etapasDoOrcamento") +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-unidade-do-orcamento",
+      "Unidade", "Ex.: UN, MT, M2, VB", "unidadesDeMedida") +
+    '<label class="campo-de-dois">Quantidade<input id="campo-quantidade-do-orcamento" type="number" min="0" step="any" placeholder="Ex.: 10"></label>' +
+    '<label class="campo-de-dois">Valor unitário (' + simboloDaMoeda() + ')<input id="campo-valor-unitario-do-orcamento" type="number" min="0" step="any" placeholder="Ex.: 150,00"></label>' +
+    '<label class="campo-de-dois">Valor realizado (' + simboloDaMoeda() + ')<input id="campo-valor-realizado-do-orcamento" type="number" min="0" step="any" placeholder="Quanto já foi gasto"></label>' +
+    campoDaObra("campo-obra-do-orcamento", "Obra", "Obra do orçamento") +
+  "</div>" +
+  "<p>Custos previstos da obra por item e etapa. O previsto é a quantidade " +
+  "vezes o valor unitário; o realizado você lança conforme o gasto acontece.</p>" +
+  desenharTabelaDoOrcamento();
+}
+
+function registrarItemDoOrcamento() {
+  var descricao = textoDoCampoDaSeguranca("campo-descricao-do-orcamento");
+  if (!descricao) { alert("Informe a descrição do item do orçamento."); return; }
+  var itens = carregarRegistrosDaAdministracao("itensDoOrcamento");
+  itens.push({
+    descricao: descricao,
+    etapa: textoDoCampoDaSeguranca("campo-etapa-do-orcamento"),
+    unidade: textoDoCampoDaSeguranca("campo-unidade-do-orcamento"),
+    quantidade: numeroDoCampoDaAdministracao("campo-quantidade-do-orcamento"),
+    valorUnitario: numeroDoCampoDaAdministracao("campo-valor-unitario-do-orcamento"),
+    valorRealizado: numeroDoCampoDaAdministracao("campo-valor-realizado-do-orcamento"),
+    obra: textoDoCampoDaSeguranca("campo-obra-do-orcamento"),
+    data: dataDeHoje(),
+    dataEHora: new Date().toISOString()
+  });
+  salvarRegistrosDaAdministracao("itensDoOrcamento", itens);
+  desenharTela();
+}
+
+function desenharTabelaDoOrcamento() {
+  var editar = "editarRegistroDaSeguranca(this, 'itensDoOrcamento')";
+  return desenharTabelaDaSeguranca({
+    tabela: "orcamentoObra",
+    titulo: "Itens do orçamento",
+    registros: carregarRegistrosDaAdministracao("itensDoOrcamento"),
+    colunas: colunasDoOrcamento(),
+    classeDeSelecao: "item-do-orcamento-selecionado",
+    idDoBotaoGerar: "botao-gerar-orcamento",
+    aoApagar: "apagarRegistrosDaSeguranca('item-do-orcamento-selecionado', 'itensDoOrcamento', 'um item', 'itens')",
+    aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDaSeguranca('Orçamento da obra', ['Descrição', 'Etapa', 'Unidade', 'Quantidade', 'Valor unitário', 'Previsto', 'Realizado'], [3, 1.6, 1, 1.2, 1.4, 1.4, 1.4])",
+    mensagemVazia: "Nenhum item de orçamento ainda.",
+    celulas: function (item, posicao) {
+      return celulaDeTextoDaSeguranca(item, posicao, "descricao", editar) +
+        celulaDeTextoDaSeguranca(item, posicao, "etapa", editar) +
+        celulaDeTextoDaSeguranca(item, posicao, "unidade", editar) +
+        celulaDeNumeroDaSeguranca(item, posicao, "quantidade", editar) +
+        celulaDeDinheiroDaAdministracao(item, posicao, "valorUnitario", editar) +
+        celulaCalculadaDaAdministracao(valorPrevistoDoItemDoOrcamento(item)) +
+        celulaDeDinheiroDaAdministracao(item, posicao, "valorRealizado", editar) +
+        celulaCalculadaDaAdministracao(valorPrevistoDoItemDoOrcamento(item) -
+          (Number(item.valorRealizado) || 0)) +
+        celulaDeTextoDaSeguranca(item, posicao, "obra", editar);
+    }
+  });
+}
+
+// ===== Recibos: emissão para assinar e saída no caixa =====
+
+// Tipos de recibo cadastráveis, salvos no aparelho
+var tiposDeReciboPadrao = ["Recibo geral", "Recibo de limpeza"];
+
+function carregarTiposDeRecibo() {
+  var guardados = localStorage.getItem("tiposDeRecibo");
+  if (!guardados) return tiposDeReciboPadrao.slice();
+  try {
+    var tipos = JSON.parse(guardados).filter(function (tipo) {
+      return String(tipo || "").trim();
+    });
+    return tipos.length ? tipos : tiposDeReciboPadrao.slice();
+  } catch (erro) {
+    return tiposDeReciboPadrao.slice();
+  }
+}
+
+function salvarTiposDeRecibo(tipos) {
+  localStorage.setItem("tiposDeRecibo", JSON.stringify(tipos));
+}
+
+// Acha o tipo cadastrado pelo nome digitado, sem caixa nem acento
+function tipoDeReciboCadastrado(nome) {
+  var procurado = normalizarTextoDoColaborador(nome);
+  return carregarTiposDeRecibo().filter(function (tipo) {
+    return normalizarTextoDoColaborador(tipo) == procurado;
+  })[0] || "";
+}
+
+// Nome do tipo como aparece na tabela, também nos recibos antigos
+function nomeDoTipoDeRecibo(recibo) {
+  if (recibo.tipoDoRecibo == "limpeza") return "Recibo de limpeza";
+  if (!recibo.tipoDoRecibo || recibo.tipoDoRecibo == "geral") {
+    return "Recibo geral";
+  }
+  return recibo.tipoDoRecibo;
+}
+
+// Limpeza guarda o código conhecido; tipo novo guarda o próprio nome
+function codigoDoTipoDeRecibo(nome) {
+  var normalizado = normalizarTextoDoColaborador(nome);
+  if (normalizado == "recibo de limpeza") return "limpeza";
+  if (normalizado == "recibo geral") return "geral";
+  return nome;
+}
+
+// Cadastra o tipo digitado sem redesenhar nem apagar o formulário
+function adicionarTipoDeRecibo() {
+  var campo = document.getElementById("campo-tipo-do-recibo");
+  var nome = (campo.value || "").trim() || prompt("Nome do novo tipo de recibo:");
+  if (!nome) return;
+  nome = nome.trim();
+  if (tipoDeReciboCadastrado(nome)) {
+    alert("Esse tipo de recibo já está na lista.");
+    return;
+  }
+  var tipos = carregarTiposDeRecibo();
+  tipos.push(nome);
+  salvarTiposDeRecibo(tipos);
+  campo.value = nome;
+  alternarCamposDoReciboDeLimpeza();
+  alert(nome + " entrou na lista.");
+}
+
+// Apaga o tipo digitado da lista, sem apagar recibos já emitidos
+function removerTipoDeRecibo() {
+  var campo = document.getElementById("campo-tipo-do-recibo");
+  var nome = tipoDeReciboCadastrado((campo.value || "").trim());
+  if (!nome) {
+    alert("Digite ou escolha um tipo cadastrado para remover.");
+    return;
+  }
+  var tipos = carregarTiposDeRecibo();
+  if (tipos.length == 1) {
+    alert("Precisa ficar pelo menos um tipo de recibo.");
+    return;
+  }
+  if (!confirm("Remover " + nome + " da lista de tipos de recibo?")) return;
+  tipos = tipos.filter(function (tipo) { return tipo != nome; });
+  salvarTiposDeRecibo(tipos);
+  campo.value = tipos[0];
+  alternarCamposDoReciboDeLimpeza();
+}
+
+function colunasDosRecibos() {
+  return [
+    colunaDeNumeroDaSeguranca("numeroDoRecibo", "Nº do recibo"),
+    colunaDeDataDaSeguranca("data", "Data"),
+    { campo: "tipoDoRecibo", nome: "Tipo",
+      valorDoFiltro: function (linha) {
+        return nomeDoTipoDeRecibo(linha.registro);
+      },
+      valorDaOrdenacao: function (linha) {
+        return nomeDoTipoDeRecibo(linha.registro);
+      } },
+    colunaDeTextoDaSeguranca("recebedor", "Recebedor"),
+    colunaDeTextoDaSeguranca("documento", "CPF/CNPJ"),
+    colunaDeTextoDaSeguranca("referenteA", "Referente a"),
+    colunaDeDinheiroDaAdministracao("valor", "Valor"),
+    colunaDeTextoDaSeguranca("formaDePagamento", "Forma de pagamento"),
+    colunaDeTextoDaSeguranca("pagador", "Pagador"),
+    colunaDeTextoDaSeguranca("cidade", "Cidade"),
+    colunaDeTextoDaSeguranca("obra", "Obra"),
+    colunaDeTextoDaSeguranca("observacao", "Observação")
+  ];
+}
+
+// Próximo número da sequência de recibos
+function proximoNumeroDoRecibo() {
+  return carregarRegistrosDaAdministracao("recibosEmitidos").reduce(
+    function (maior, recibo) {
+      return Math.max(maior, Number(recibo.numeroDoRecibo) || 0);
+    }, 0) + 1;
+}
+
+// Recibo de limpeza: quem manda no caixa é o controle de limpeza
+function lancarReciboNoCaixa(recibo) {
+  if (recibo.identificadorDaLimpeza &&
+      reconciliarCaixaDaLimpezaPorRecibo(recibo)) return;
+  lancarReciboGeralNoCaixa(recibo);
+}
+
+// Recibo lançado no caixa como saída, uma vez só por recibo
+function lancarReciboGeralNoCaixa(recibo) {
+  var lancamentos = carregarRegistrosDaAdministracao("lancamentosDoCaixa");
+  var existente = lancamentos.filter(function (lancamento) {
+    return lancamento.origem == "Recibo nº " + recibo.numeroDoRecibo;
+  })[0];
+  var dados = {
+    tipo: "Saída",
+    descricao: "Recibo nº " + recibo.numeroDoRecibo + " — " + recibo.recebedor,
+    notaFiscal: "",
+    valor: Number(recibo.valor) || 0,
+    data: recibo.data,
+    obra: recibo.obra || "",
+    responsavel: recibo.pagador || "",
+    origem: "Recibo nº " + recibo.numeroDoRecibo,
+    dataEHora: recibo.dataEHora || new Date().toISOString()
+  };
+  if (existente) Object.assign(existente, dados);
+  else lancamentos.push(dados);
+  salvarRegistrosDaAdministracao("lancamentosDoCaixa", lancamentos);
+}
+
+function desenharTelaDeRecibos() {
+  var recibos = carregarRegistrosDaAdministracao("recibosEmitidos");
+  var doMes = registrosDoMesDaSeguranca(recibos, "data");
+  var totalDoMes = doMes.reduce(function (total, recibo) {
+    return total + (Number(recibo.valor) || 0);
+  }, 0);
+  var totalGeral = recibos.reduce(function (total, recibo) {
+    return total + (Number(recibo.valor) || 0);
+  }, 0);
+  var deLimpeza = recibos.filter(function (recibo) {
+    return recibo.tipoDoRecibo == "limpeza";
+  }).length;
+  return '<div class="cabecalho-da-tela"><h1>Recibos</h1>' +
+    '<div class="acoes-do-estoque">' + desenharSeletorDeMoeda() + "</div></div>" +
+    desenharResumoDaSeguranca([
+      { rotulo: "Próximo recibo", valor: "Nº " + proximoNumeroDoRecibo() },
+      { rotulo: "Emitidos no mês", valor: doMes.length },
+      { rotulo: "Valor do mês", valor: formatarDinheiro(totalDoMes) },
+      { rotulo: "Recibos de limpeza", valor: deLimpeza },
+      { rotulo: "Valor total emitido", valor: formatarDinheiro(totalGeral) }
+    ]) +
+  '<div class="formulario-de-entrada formulario-da-seguranca formulario-de-recibos">' +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-recebedor-do-recibo",
+      "Recebedor", "Quem recebe o pagamento", "recebedores",
+      "preencherDocumentoPeloNome('campo-recebedor-do-recibo', 'campo-documento-do-recibo')") +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-tipo-do-recibo",
+      "Tipo de recibo", "Digite ou escolha o tipo", "tiposDeRecibo",
+      "alternarCamposDoReciboDeLimpeza()", carregarTiposDeRecibo()[0], true)
+      .replace('oninput="mostrarSugestoesDaAdministracao',
+        'oninput="alternarCamposDoReciboDeLimpeza(); mostrarSugestoesDaAdministracao') +
+    '<button class="botao-oval botao-do-tipo-de-recibo" onclick="adicionarTipoDeRecibo()">＋ Adicionar tipo</button>' +
+    '<button class="botao-oval botao-do-tipo-de-recibo" onclick="removerTipoDeRecibo()">－ Remover tipo</button>' +
+    '<label class="campo-descricao">Referente a<input id="campo-referente-do-recibo" placeholder="Ex.: Pagamento de diária, compra de material"></label>' +
+    '<label class="campo-de-dois">Forma de pagamento<select id="campo-forma-do-recibo">' +
+      "<option>Dinheiro</option><option>Pix</option><option>Transferência</option>" +
+      "<option>Cheque</option><option>Cartão</option></select></label>" +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-documento-do-recibo",
+      "CPF/CNPJ do recebedor", "Documento de quem recebe", "documentosDasPessoas",
+      "preencherNomePeloDocumento('campo-recebedor-do-recibo', 'campo-documento-do-recibo')") +
+    '<label class="campo-de-dois">Valor (' + simboloDaMoeda() + ')<input id="campo-valor-do-recibo" type="number" min="0" step="any" placeholder="Ex.: 500,00"></label>' +
+    '<label class="campo-de-dois">Data<input id="campo-data-do-recibo" type="date" value="' + dataDeHoje() + '"></label>' +
+    '<label class="campo-descricao">Pagador<input id="campo-pagador-do-recibo" placeholder="Quem paga" value="' +
+      escaparTexto(nomeDaEmpresaSalvo()).replace(/"/g, "&quot;") + '"></label>' +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-cidade-do-recibo",
+      "Cidade", "Cidade da assinatura", "cidadesDoRecibo",
+      "preencherObraPelaCidade('campo-cidade-do-recibo', 'campo-obra-do-recibo', true)",
+      ultimaCidadeDoRecibo())
+      .replace('oninput="mostrarSugestoesDaAdministracao',
+        'oninput="aoDigitarCidadeDoRecibo(); mostrarSugestoesDaAdministracao')
+      .replace('id="campo-cidade-do-recibo"',
+        'id="campo-cidade-do-recibo" data-preenchido-pelo-procx="' +
+        escaparTexto(ultimaCidadeDoRecibo()).replace(/"/g, "&quot;") + '"') +
+    campoDaObra("campo-obra-do-recibo", "Obra", "Obra do pagamento",
+      "campo-inteiro", "campo-cidade-do-recibo") +
+    '<label class="campo-inteiro">Observação<input id="campo-observacao-do-recibo" placeholder="Observação do recibo"></label>' +
+    '<div id="campos-do-recibo-de-limpeza" class="campos-do-recibo-de-limpeza' +
+      (codigoDoTipoDeRecibo(carregarTiposDeRecibo()[0]) == "limpeza" ? "" : " escondido") + '">' +
+      campoComSugestoesDaAdministracao("campo-descricao", "campo-local-do-recibo",
+        "Correspondente a (local da limpeza)",
+        "Ex.: ALOJAMENTO ADMINISTRATIVO", "locaisDaLimpeza") +
+      camposDosItensDoServico("do-recibo") +
+    "</div>" +
+    '<button class="botao-registrar botao-registrar-no-fim" onclick="registrarRecibo()">Registrar recibo</button>' +
+  "</div>" +
+  "<p>Registrar o recibo já lança a saída no Caixa da obra. Selecione " +
+  "recibos na tabela para gerar o documento para assinar.</p>" +
+  desenharTabelaDeRecibos();
+}
+
+// Digitar a cidade procura a obra dela, sem apagar obra manual
+function aoDigitarCidadeDoRecibo() {
+  var campo = document.getElementById("campo-cidade-do-recibo");
+  if (campo && campo.dataset &&
+      campo.dataset.preenchidoPeloProcx != campo.value.trim()) {
+    campo.dataset.preenchidoPeloProcx = "";
+  }
+  preencherObraPelaCidade("campo-cidade-do-recibo", "campo-obra-do-recibo");
+}
+
+// Mostra os campos de limpeza só no recibo de limpeza
+function alternarCamposDoReciboDeLimpeza() {
+  var tipo = document.getElementById("campo-tipo-do-recibo");
+  var campos = document.getElementById("campos-do-recibo-de-limpeza");
+  if (tipo && campos) {
+    campos.classList.toggle("escondido",
+      codigoDoTipoDeRecibo(tipo.value.trim()) != "limpeza");
+  }
+}
+
+function registrarRecibo() {
+  var recebedor = textoDoCampoDaSeguranca("campo-recebedor-do-recibo");
+  var valor = numeroDoCampoDaAdministracao("campo-valor-do-recibo");
+  if (!recebedor) { alert("Informe quem recebe o pagamento."); return; }
+  if (!valor) { alert("Informe o valor do recibo."); return; }
+  var pagador = textoDoCampoDaSeguranca("campo-pagador-do-recibo");
+  salvarNomeDaEmpresa(pagador);
+  var nomeDoTipo = document.getElementById("campo-tipo-do-recibo").value.trim();
+  if (!nomeDoTipo) { alert("Informe o tipo de recibo."); return; }
+  if (!tipoDeReciboCadastrado(nomeDoTipo)) {
+    var tipos = carregarTiposDeRecibo();
+    tipos.push(nomeDoTipo);
+    salvarTiposDeRecibo(tipos);
+  }
+  var tipoDoRecibo = codigoDoTipoDeRecibo(nomeDoTipo);
+  var data = document.getElementById("campo-data-do-recibo").value || dataDeHoje();
+  var documento = textoDoCampoDaSeguranca("campo-documento-do-recibo") ||
+    buscarDocumentoPeloNome(recebedor);
+  if (tipoDoRecibo == "limpeza") {
+    var local = textoDoCampoDaSeguranca("campo-local-do-recibo");
+    if (!local) { alert("Informe o local da limpeza."); return; }
+    var itensDoServico = lerItensDoServicoDoFormulario("do-recibo");
+    // Recibo de limpeza nasce junto com o registro no controle
+    var limpeza = {
+      identificadorDaLimpeza: novoIdentificadorDaLimpeza(),
+      data: data, local: local, nome: recebedor, documento: documento,
+      valor: valor,
+      observacao: textoDoCampoDaSeguranca("campo-observacao-do-recibo"),
+      pagador: pagador,
+      cidade: textoDoCampoDaSeguranca("campo-cidade-do-recibo"),
+      obra: textoDoCampoDaSeguranca("campo-obra-do-recibo"),
+      itensDoServico: itensDoServico,
+      numeroDoRecibo: "",
+      lancarSaidaNoCaixa: true,
+      dataEHora: new Date().toISOString()
+    };
+    var limpezas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+    limpezas.push(limpeza);
+    salvarRegistrosDaAdministracao("limpezasRegistradas", limpezas);
+    garantirReciboDaLimpeza(limpeza);
+    preencherDocumentosEmBranco(recebedor, documento);
+    mostrarMesDaLimpezaNoFiltro(data);
+    desenharTela();
+    return;
+  }
+  var recibo = {
+    numeroDoRecibo: proximoNumeroDoRecibo(),
+    tipoDoRecibo: tipoDoRecibo,
+    recebedor: recebedor,
+    documento: documento,
+    valor: valor,
+    referenteA: textoDoCampoDaSeguranca("campo-referente-do-recibo"),
+    local: "",
+    itensDoServico: [],
+    observacao: textoDoCampoDaSeguranca("campo-observacao-do-recibo"),
+    formaDePagamento: document.getElementById("campo-forma-do-recibo").value,
+    pagador: pagador,
+    cidade: textoDoCampoDaSeguranca("campo-cidade-do-recibo"),
+    data: data,
+    obra: textoDoCampoDaSeguranca("campo-obra-do-recibo"),
+    dataEHora: new Date().toISOString()
+  };
+  var recibos = carregarRegistrosDaAdministracao("recibosEmitidos");
+  recibos.push(recibo);
+  salvarRegistrosDaAdministracao("recibosEmitidos", recibos);
+  preencherDocumentosEmBranco(recebedor, documento);
+  lancarReciboNoCaixa(recibo);
+  desenharTela();
+}
+
+// Editar recibo acerta também a limpeza e a saída no caixa
+function editarRecibo(campoEditado) {
+  editarRegistroDaSeguranca(campoEditado, "recibosEmitidos");
+  var recibos = carregarRegistrosDaAdministracao("recibosEmitidos");
+  var recibo = recibos[parseInt(campoEditado.dataset.posicao)];
+  if (!recibo) return;
+  if (campoEditado.dataset.campo == "itensDoServicoTexto") {
+    recibo.itensDoServico = itensDoServicoAPartirDoTexto(recibo.itensDoServicoTexto);
+    delete recibo.itensDoServicoTexto;
+    salvarRegistrosDaAdministracao("recibosEmitidos", recibos);
+  }
+  if (campoEditado.dataset.campo == "recebedor" && !recibo.documento) {
+    recibo.documento = buscarDocumentoPeloNome(recibo.recebedor);
+    salvarRegistrosDaAdministracao("recibosEmitidos", recibos);
+  }
+  preencherDocumentosEmBranco(recibo.recebedor, recibo.documento);
+  sincronizarLimpezaDoRecibo(recibo);
+  lancarReciboNoCaixa(recibo);
+  desenharTela();
+}
+
+// Apagar recibo remove a saída do caixa; a limpeza fica no controle
+function apagarRecibosSelecionados() {
+  var selecionados = Array.from(
+    document.querySelectorAll(".recibo-selecionado:checked"))
+    .map(function (caixa) { return parseInt(caixa.value); });
+  if (selecionados.length == 0) {
+    alert("Selecione pelo menos uma linha para apagar.");
+    return;
+  }
+  if (!confirm(selecionados.length == 1
+      ? "Apagar um recibo? A saída dele sai do caixa também. Se for de limpeza, a limpeza fica no controle, sem recibo e sem lançamento."
+      : "Apagar " + selecionados.length +
+        " recibos? As saídas deles saem do caixa também. Limpezas deles ficam no controle, sem recibo e sem lançamento.")) return;
+  var recibos = carregarRegistrosDaAdministracao("recibosEmitidos");
+  var apagados = selecionados.map(function (posicao) {
+    return recibos[posicao];
+  }).filter(function (recibo) { return recibo; });
+  var origens = apagados.map(function (recibo) {
+    return "Recibo nº " + recibo.numeroDoRecibo;
+  });
+  salvarRegistrosDaAdministracao("recibosEmitidos",
+    recibos.filter(function (recibo, posicao) {
+      return selecionados.indexOf(posicao) == -1;
+    }));
+  var limpezas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  var mudouLimpeza = false;
+  limpezas.forEach(function (limpeza) {
+    var eraDesteRecibo = apagados.some(function (recibo) {
+      return recibo.identificadorDaLimpeza &&
+        recibo.identificadorDaLimpeza == limpeza.identificadorDaLimpeza;
+    });
+    if (eraDesteRecibo) {
+      limpeza.numeroDoRecibo = "";
+      limpeza.lancarSaidaNoCaixa = false;
+      mudouLimpeza = true;
+      origens.push("Limpeza " + limpeza.identificadorDaLimpeza);
+    }
+  });
+  if (mudouLimpeza) {
+    salvarRegistrosDaAdministracao("limpezasRegistradas", limpezas);
+  }
+  salvarRegistrosDaAdministracao("lancamentosDoCaixa",
+    carregarRegistrosDaAdministracao("lancamentosDoCaixa")
+      .filter(function (lancamento) {
+        return origens.indexOf(lancamento.origem) == -1;
+      }));
+  desenharTela();
+}
+
+function desenharTabelaDeRecibos() {
+  var editar = "editarRecibo(this)";
+  return desenharTabelaDaSeguranca({
+    tabela: "recibos",
+    titulo: "Recibos emitidos",
+    registros: carregarRegistrosDaAdministracao("recibosEmitidos"),
+    colunas: colunasDosRecibos(),
+    classeDeSelecao: "recibo-selecionado",
+    idDoBotaoGerar: "botao-gerar-recibo",
+    rotuloDoBotaoGerar: "Gerar recibo",
+    aoGerar: "gerarRecibosSelecionados()",
+    aoApagar: "apagarRecibosSelecionados()",
+    aoGerarPlanilhaEmBranco: "gerarReciboEmBranco()",
+    mensagemVazia: "Nenhum recibo emitido ainda.",
+    celulas: function (recibo, posicao) {
+      return celulaDeNumeroDaSeguranca(recibo, posicao, "numeroDoRecibo", editar, true) +
+        celulaDeDataDaSeguranca(recibo, posicao, "data", editar) +
+        '<td><input value="' + escaparTexto(nomeDoTipoDeRecibo(recibo)).replace(/"/g, "&quot;") + '" disabled></td>' +
+        celulaDeTextoDaSeguranca(recibo, posicao, "recebedor", editar) +
+        celulaDeTextoDaSeguranca(recibo, posicao, "documento", editar) +
+        celulaDeTextoDaSeguranca(recibo, posicao, "referenteA", editar) +
+        celulaDeDinheiroDaAdministracao(recibo, posicao, "valor", editar) +
+        celulaDeSelecaoDaSeguranca(recibo, posicao, "formaDePagamento",
+          ["Dinheiro", "Pix", "Transferência", "Cheque", "Cartão"], editar) +
+        celulaDeTextoDaSeguranca(recibo, posicao, "pagador", editar) +
+        celulaDeTextoDaSeguranca(recibo, posicao, "cidade", editar) +
+        celulaDeTextoDaSeguranca(recibo, posicao, "obra", editar) +
+        celulaDeTextoDaSeguranca(recibo, posicao, "observacao", editar);
+    }
+  });
+}
+
+// Data do recibo por extenso, para a linha da cidade
+function dataDoReciboPorExtenso(recibo) {
+  var data = new Date(String(recibo.data || dataDeHoje()).slice(0, 10) + "T12:00:00");
+  if (isNaN(data)) data = new Date();
+  return data.toLocaleDateString("pt-BR",
+    { day: "numeric", month: "long", year: "numeric" });
+}
+
+// Assinatura do recibo, com nome e CPF/CNPJ embaixo da linha
+function assinaturaDoRecibo(recibo) {
+  return '<div class="assinatura-do-recibo">' +
+    '<div class="linha-da-assinatura-do-recibo">Assinatura</div>' +
+    '<p><b>NOME:</b><span class="valor-da-assinatura-do-recibo">' +
+    escaparTexto(recibo.recebedor || "") +
+    '</span></p><p><b>CPF/CNPJ:</b>' +
+    '<span class="valor-da-assinatura-do-recibo">' +
+    escaparTexto(recibo.documento || "") +
+    "</span></p></div>";
+}
+
+// Linha pontilhada para preencher à mão no recibo em branco
+function linhaPontilhadaDoRecibo(tamanho) {
+  return '<span class="linha-pontilhada-do-recibo linha-pontilhada-' +
+    tamanho + '"></span>';
+}
+
+// Bloco do texto em branco: só linhas pontilhadas para escrever
+function espacosPontilhadosDoRecibo() {
+  var linhas = "";
+  for (var linha = 0; linha < 4; linha++) {
+    linhas += '<p class="linha-pontilhada-inteira-do-recibo"></p>';
+  }
+  return '<div class="espacos-pontilhados-do-recibo">' + linhas + "</div>";
+}
+
+// Cidade e data em branco: uma linha pontilhada inteira
+function cidadeEDataPontilhadasDoRecibo() {
+  return '<p class="cidade-e-data-do-recibo">' +
+    '<span class="linha-pontilhada-inteira-do-recibo"></span></p>';
+}
+
+// Valor do recibo: em branco, só o símbolo e espaço para escrever
+function valorDoReciboParaImpressao(recibo) {
+  if (recibo.emBranco) {
+    return escaparTexto(simboloDaMoeda()) + " " +
+      linhaPontilhadaDoRecibo("media");
+  }
+  return formatarDinheiro(Number(recibo.valor) || 0);
+}
+
+// Documento do recibo de limpeza, igual ao modelo da planilha
+function documentoDoReciboDeLimpeza(recibo) {
+  var itens = recibo.emBranco
+    ? itensDoServicoPadrao()
+    : normalizarItensDoServico(recibo.itensDoServico);
+  return '<div class="documento-do-recibo documento-do-recibo-de-limpeza' +
+    (recibo.emBranco ? " recibo-em-branco" : "") + '">' +
+    '<div class="cabecalho-do-recibo"><h1>RECIBO' +
+    (recibo.numeroDoRecibo ? " Nº " + Number(recibo.numeroDoRecibo) : "") +
+    '</h1><div class="valor-do-recibo"><small>VALOR</small><b>' +
+    valorDoReciboParaImpressao(recibo) + "</b></div></div>" +
+    (recibo.emBranco
+      ? espacosPontilhadosDoRecibo()
+      : '<p class="texto-do-recibo">Recebi(emos) de <b>' +
+        escaparTexto(recibo.pagador || "____________________") +
+        "</b> a importância de <b>" +
+        formatarDinheiro(Number(recibo.valor) || 0) + " (" +
+        linhaPontilhadaDoRecibo("longa") + ")</b></p>" +
+        '<p class="texto-do-recibo">correspondente a <b>' +
+        escaparTexto(recibo.local || recibo.referenteA || "____________________") +
+        "</b></p>") +
+    (itens.length
+      ? '<h2 class="titulo-da-descricao-do-servico">DESCRIÇÃO DO SERVIÇO</h2>' +
+        '<ul class="itens-do-servico-impressos">' +
+        itens.map(function (item) {
+          return "<li>" + (item.marcado ? "☑" : "☐") + " " +
+            escaparTexto(item.descricao) + "</li>";
+        }).join("") + "</ul>"
+      : "") +
+    (recibo.observacao
+      ? '<p class="texto-do-recibo">Observação: ' +
+        escaparTexto(recibo.observacao) + "</p>" : "") +
+    (recibo.emBranco
+      ? cidadeEDataPontilhadasDoRecibo()
+      : '<p class="texto-do-recibo">E para clareza firmo(amos) o presente.</p>' +
+        '<p class="cidade-e-data-do-recibo">' +
+        escaparTexto(recibo.cidade || "____________________") + ", " +
+        escaparTexto(dataDoReciboPorExtenso(recibo)) + ".</p>") +
+    assinaturaDoRecibo(recibo) + "</div>";
+}
+
+// Documento do recibo para imprimir e assinar
+function documentoDoRecibo(recibo) {
+  if (recibo.tipoDoRecibo == "limpeza" || recibo.identificadorDaLimpeza) {
+    return documentoDoReciboDeLimpeza(recibo);
+  }
+  return '<div class="documento-do-recibo' +
+    (recibo.emBranco ? " recibo-em-branco" : "") + '">' +
+    '<div class="cabecalho-do-recibo"><h1>RECIBO Nº ' +
+    (Number(recibo.numeroDoRecibo) || "") +
+    '</h1><div class="valor-do-recibo"><small>VALOR</small><b>' +
+    valorDoReciboParaImpressao(recibo) + "</b></div></div>" +
+    (recibo.emBranco
+      ? espacosPontilhadosDoRecibo()
+      : '<p class="texto-do-recibo">Recebi(emos) de <b>' +
+        escaparTexto(recibo.pagador || "____________________") +
+        "</b> a importância de <b>" +
+        formatarDinheiro(Number(recibo.valor) || 0) + " (" +
+        linhaPontilhadaDoRecibo("longa") + ")</b>" +
+        (recibo.referenteA
+          ? ", correspondente a " + escaparTexto(recibo.referenteA) : "") +
+        ", paga em " + escaparTexto((recibo.formaDePagamento || "dinheiro").toLowerCase()) +
+        (recibo.obra ? ", na obra " + escaparTexto(recibo.obra) : "") + ".</p>") +
+    (recibo.emBranco
+      ? cidadeEDataPontilhadasDoRecibo()
+      : '<p class="texto-do-recibo">E para clareza firmo(amos) o presente.</p>' +
+        '<p class="cidade-e-data-do-recibo">' +
+        (recibo.cidade ? escaparTexto(recibo.cidade) + ", " : "") +
+        escaparTexto(dataDoReciboPorExtenso(recibo)) + ".</p>") +
+    assinaturaDoRecibo(recibo) + "</div>";
+}
+
+function gerarRecibosSelecionados() {
+  var selecionados = selecionadosDaSeguranca("recibo-selecionado", "recibosEmitidos");
+  if (selecionados.length == 0) return;
+  imprimirFolhasDaSeguranca("Recibo",
+    selecionados.map(documentoDoRecibo), "impressao-de-recibo");
+}
+
+// Recibos em branco para preencher à mão: geral e de limpeza
+function gerarReciboEmBranco() {
+  imprimirFolhasDaSeguranca("Recibo em branco", [
+    documentoDoRecibo({ numeroDoRecibo: "", tipoDoRecibo: "geral",
+      emBranco: true, recebedor: "", documento: "", valor: "",
+      referenteA: "", formaDePagamento: "", pagador: "",
+      cidade: "", data: dataDeHoje(), obra: "" }),
+    documentoDoReciboDeLimpeza({ numeroDoRecibo: "", tipoDoRecibo: "limpeza",
+      emBranco: true, recebedor: "", documento: "", valor: "", local: "",
+      itensDoServico: itensDoServicoPadrao().map(function (item) {
+        return { descricao: item.descricao, marcado: false };
+      }),
+      observacao: "", pagador: "", cidade: "", data: dataDeHoje() })
+  ], "impressao-de-recibo");
+}
+
+// ===== Controle de limpeza: alojamentos, recibo e caixa juntos =====
+
+// Itens da descrição do serviço, iguais aos do modelo da planilha
+function itensDoServicoPadrao() {
+  return [
+    { descricao: "Limpeza dos cômodos", marcado: false },
+    { descricao: "Limpeza da louça", marcado: false },
+    { descricao: "Esvaziar lixeiras", marcado: false }
+  ];
+}
+
+// Itens guardados sempre no mesmo formato: descrição e marcado
+function normalizarItensDoServico(itens) {
+  var lista = Array.isArray(itens) ? itens : [];
+  return lista.map(function (item) {
+    if (typeof item == "string") return { descricao: item, marcado: true };
+    return { descricao: String(item.descricao || "").trim(),
+      marcado: item.marcado === true };
+  }).filter(function (item) { return item.descricao; });
+}
+
+// Itens marcados em texto, separados por ponto e vírgula
+function textoDosItensMarcados(itens) {
+  return normalizarItensDoServico(itens)
+    .filter(function (item) { return item.marcado; })
+    .map(function (item) { return item.descricao; }).join("; ");
+}
+
+// Texto da tabela vira itens marcados, um por ponto e vírgula
+function itensDoServicoAPartirDoTexto(texto) {
+  var descricoes = String(texto || "").split(";")
+    .map(function (descricao) { return descricao.trim(); })
+    .filter(function (descricao) { return descricao; });
+  if (descricoes.length == 0) return [];
+  return descricoes.map(function (descricao) {
+    return { descricao: descricao, marcado: true };
+  });
+}
+
+// Caixinhas dos itens do serviço, com outros editáveis no fim
+function camposDosItensDoServico(sufixoDoFormulario) {
+  var itens = itensDoServicoPadrao().map(function (item) {
+    return '<label class="item-do-servico"><input type="checkbox" class="item-do-servico-' +
+      sufixoDoFormulario + '" value="' +
+      escaparTexto(item.descricao).replace(/"/g, "&quot;") + '">' +
+      escaparTexto(item.descricao) + "</label>";
+  }).join("");
+  return '<fieldset class="itens-do-servico"><legend>Descrição do serviço</legend>' +
+    '<div class="grade-dos-itens-do-servico">' + itens +
+    '<label class="outro-item-do-servico">Outro serviço' +
+    '<input class="outro-item-' + sufixoDoFormulario +
+    '" placeholder="Outro serviço feito"></label>' +
+    '<label class="outro-item-do-servico">Outro serviço' +
+    '<input class="outro-item-' + sufixoDoFormulario +
+    '" placeholder="Outro serviço feito"></label>' +
+    "</div></fieldset>";
+}
+
+// Lê as caixinhas e os outros serviços digitados no formulário
+function lerItensDoServicoDoFormulario(sufixoDoFormulario) {
+  var itens = Array.from(document.querySelectorAll(
+    ".item-do-servico-" + sufixoDoFormulario)).map(function (caixinha) {
+      return { descricao: caixinha.value, marcado: caixinha.checked };
+    });
+  document.querySelectorAll(".outro-item-" + sufixoDoFormulario)
+    .forEach(function (campo) {
+      var descricao = campo.value.trim();
+      if (descricao) itens.push({ descricao: descricao, marcado: true });
+    });
+  return itens.filter(function (item) { return item.marcado; });
+}
+
+// Identificador único da limpeza, ligando recibo e caixa a ela
+function novoIdentificadorDaLimpeza() {
+  var existentes = carregarRegistrosDaAdministracao("limpezasRegistradas")
+    .map(function (limpeza) { return limpeza.identificadorDaLimpeza; });
+  var identificador = "";
+  do {
+    identificador = "limpeza-" + Date.now().toString(36) + "-" +
+      Math.floor(Math.random() * 1000000).toString(36);
+  } while (existentes.indexOf(identificador) != -1);
+  return identificador;
+}
+
+// Pessoas já registradas com nome e CPF, o último lançamento vale
+function pessoasConhecidasDaLimpeza() {
+  var pessoas = [];
+  function juntar(nome, documento) {
+    nome = String(nome || "").trim();
+    documento = String(documento || "").trim();
+    if (!nome) return;
+    var existente = pessoas.filter(function (pessoa) {
+      return normalizarTextoDoColaborador(pessoa.nome) ==
+        normalizarTextoDoColaborador(nome);
+    })[0];
+    if (existente) {
+      existente.nome = nome;
+      if (documento) existente.documento = documento;
+    } else {
+      pessoas.push({ nome: nome, documento: documento });
+    }
+  }
+  carregarRegistrosDaAdministracao("limpezasRegistradas").forEach(function (limpeza) {
+    juntar(limpeza.nome, limpeza.documento);
+  });
+  carregarRegistrosDaAdministracao("recibosEmitidos").forEach(function (recibo) {
+    juntar(recibo.recebedor, recibo.documento);
+  });
+  colaboradoresConhecidosDaSeguranca().forEach(function (conhecido) {
+    juntar(conhecido.colaborador, "");
+  });
+  return pessoas;
+}
+
+// PROCX do nome: CPF da última vez que a pessoa apareceu
+function buscarDocumentoPeloNome(nome) {
+  var procurado = normalizarTextoDoColaborador(nome);
+  if (!procurado) return "";
+  var pessoa = pessoasConhecidasDaLimpeza().filter(function (conhecida) {
+    return normalizarTextoDoColaborador(conhecida.nome) == procurado;
+  })[0];
+  return pessoa ? pessoa.documento : "";
+}
+
+// PROCX inverso: nome da pessoa dona desse CPF
+function buscarNomePeloDocumento(documento) {
+  var procurado = String(documento || "").replace(/\D/g, "");
+  if (!procurado) return "";
+  var pessoa = pessoasConhecidasDaLimpeza().filter(function (conhecida) {
+    return String(conhecida.documento || "").replace(/\D/g, "") == procurado;
+  })[0];
+  return pessoa ? pessoa.nome : "";
+}
+
+// Nome conhecido preenche o CPF, sem apagar o que foi digitado
+function preencherDocumentoPeloNome(idDoNome, idDoDocumento) {
+  var campoDoNome = document.getElementById(idDoNome);
+  var campoDoDocumento = document.getElementById(idDoDocumento);
+  if (!campoDoNome || !campoDoDocumento) return;
+  var documento = buscarDocumentoPeloNome(campoDoNome.value);
+  if (documento) campoDoDocumento.value = documento;
+}
+
+// CPF conhecido preenche o nome, sem apagar o que foi digitado
+function preencherNomePeloDocumento(idDoNome, idDoDocumento) {
+  var campoDoNome = document.getElementById(idDoNome);
+  var campoDoDocumento = document.getElementById(idDoDocumento);
+  if (!campoDoNome || !campoDoDocumento) return;
+  var nome = buscarNomePeloDocumento(campoDoDocumento.value);
+  if (nome) campoDoNome.value = nome;
+}
+
+// CPF novo preenche as linhas anteriores da pessoa em branco
+function preencherDocumentosEmBranco(nome, documento) {
+  if (!nome || !documento) return;
+  var procurado = normalizarTextoDoColaborador(nome);
+  [["limpezasRegistradas", "nome"], ["recibosEmitidos", "recebedor"]]
+    .forEach(function (fonte) {
+      var registros = carregarRegistrosDaAdministracao(fonte[0]);
+      var mudou = false;
+      registros.forEach(function (registro) {
+        if (!String(registro.documento || "").trim() &&
+            normalizarTextoDoColaborador(registro[fonte[1]]) == procurado) {
+          registro.documento = documento;
+          mudou = true;
+        }
+      });
+      if (mudou) salvarRegistrosDaAdministracao(fonte[0], registros);
+    });
+}
+
+// Última cidade usada num recibo ou limpeza, para reaproveitar
+function ultimaCidadeDoRecibo() {
+  var cidades = carregarRegistrosDaAdministracao("limpezasRegistradas")
+    .concat(carregarRegistrosDaAdministracao("recibosEmitidos"))
+    .map(function (registro) { return String(registro.cidade || "").trim(); })
+    .filter(function (cidade) { return cidade; });
+  return cidades.length ? cidades[cidades.length - 1] : "";
+}
+
+// Mês do filtro da limpeza: começa no mês atual, zero é todos
+function mesSelecionadoDaLimpeza() {
+  return estado.mesDaLimpeza === null
+    ? new Date().getMonth() + 1 : estado.mesDaLimpeza;
+}
+
+// Ano do filtro da limpeza: começa no ano atual, zero é todos
+function anoSelecionadoDaLimpeza() {
+  return estado.anoDaLimpeza === null
+    ? new Date().getFullYear() : estado.anoDaLimpeza;
+}
+
+// A limpeza passa no filtro de mês e ano escolhido na tela
+function limpezaPassaNoFiltroDeMesEAno(limpeza) {
+  var data = String(limpeza.data || "").slice(0, 10);
+  var mes = mesSelecionadoDaLimpeza();
+  var ano = anoSelecionadoDaLimpeza();
+  if (mes && parseInt(data.slice(5, 7)) != mes) return false;
+  if (ano && parseInt(data.slice(0, 4)) != ano) return false;
+  return true;
+}
+
+// Registro novo abre o filtro já no mês dele, para aparecer na tabela
+function mostrarMesDaLimpezaNoFiltro(data) {
+  estado.mesDaLimpeza = parseInt(String(data || "").slice(5, 7)) || 0;
+  estado.anoDaLimpeza = parseInt(String(data || "").slice(0, 4)) || 0;
+}
+
+// Seletores próprios de mês e ano, com a opção de todos
+function seletoresDeMesEAnoDaLimpeza() {
+  var nomesDosMeses = ["janeiro", "fevereiro", "março", "abril", "maio",
+    "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var mesEscolhido = mesSelecionadoDaLimpeza();
+  var anoEscolhido = anoSelecionadoDaLimpeza();
+  var opcoesDosMeses = '<option value="0"' +
+    (mesEscolhido == 0 ? " selected" : "") + ">Todos os meses</option>" +
+    nomesDosMeses.map(function (nomeDoMes, posicao) {
+      var numeroDoMes = posicao + 1;
+      return '<option value="' + numeroDoMes + '"' +
+        (numeroDoMes == mesEscolhido ? " selected" : "") + ">" +
+        nomeDoMes + "</option>";
+    }).join("");
+  var anos = {};
+  var anoAtual = new Date().getFullYear();
+  for (var ano = anoAtual - 5; ano <= anoAtual + 5; ano++) anos[ano] = true;
+  carregarRegistrosDaAdministracao("limpezasRegistradas").forEach(function (limpeza) {
+    var anoDaLimpeza = parseInt(String(limpeza.data || "").slice(0, 4));
+    if (anoDaLimpeza) anos[anoDaLimpeza] = true;
+  });
+  if (anoEscolhido) anos[anoEscolhido] = true;
+  var opcoesDosAnos = '<option value="0"' +
+    (anoEscolhido == 0 ? " selected" : "") + ">Todos os anos</option>" +
+    Object.keys(anos).sort().map(function (ano) {
+      return '<option value="' + ano + '"' +
+        (Number(ano) == anoEscolhido ? " selected" : "") + ">" + ano + "</option>";
+    }).join("");
+  return '<div class="filtros-da-limpeza">' +
+    '<label>Mês<select id="campo-mes-da-limpeza" onchange="trocarMesEAnoDaLimpeza()">' +
+    opcoesDosMeses + "</select></label>" +
+    '<label>Ano<select id="campo-ano-da-limpeza" onchange="trocarMesEAnoDaLimpeza()">' +
+    opcoesDosAnos + "</select></label></div>";
+}
+
+// Troca o período do controle juntando mês e ano escolhidos
+function trocarMesEAnoDaLimpeza() {
+  estado.mesDaLimpeza =
+    parseInt(document.getElementById("campo-mes-da-limpeza").value) || 0;
+  estado.anoDaLimpeza =
+    parseInt(document.getElementById("campo-ano-da-limpeza").value) || 0;
+  desenharTela();
+}
+
+// Nome do período escolhido, para os cartões e o dashboard
+function rotuloDoPeriodoDaLimpeza() {
+  var nomesDosMeses = ["janeiro", "fevereiro", "março", "abril", "maio",
+    "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var mes = mesSelecionadoDaLimpeza();
+  var ano = anoSelecionadoDaLimpeza();
+  if (mes && ano) return nomesDosMeses[mes - 1] + " de " + ano;
+  if (mes) return nomesDosMeses[mes - 1] + " de todos os anos";
+  if (ano) return "ano de " + ano;
+  return "todos os períodos";
+}
+
+// Limpezas do período escolhido nos seletores de mês e ano
+function limpezasDoPeriodoSelecionado() {
+  return carregarRegistrosDaAdministracao("limpezasRegistradas")
+    .filter(limpezaPassaNoFiltroDeMesEAno);
+}
+
+// Soma dos valores de uma lista de limpezas
+function totalDasLimpezas(limpezas) {
+  return limpezas.reduce(function (total, limpeza) {
+    return total + (Number(limpeza.valor) || 0);
+  }, 0);
+}
+
+function colunasDasLimpezas() {
+  return [
+    colunaDeDataDaSeguranca("data", "Data"),
+    colunaDeTextoDaSeguranca("local", "Local"),
+    colunaDeTextoDaSeguranca("nome", "Nome"),
+    colunaDeTextoDaSeguranca("documento", "CPF"),
+    colunaDeDinheiroDaAdministracao("valor", "Valor"),
+    colunaDeTextoDaSeguranca("observacao", "Observação"),
+    { campo: "numeroDoRecibo", nome: "Recibo",
+      valorDoFiltro: function (linha) {
+        return linha.registro.numeroDoRecibo
+          ? "Nº " + linha.registro.numeroDoRecibo : "Sem recibo";
+      },
+      valorDaOrdenacao: function (linha) {
+        return Number(linha.registro.numeroDoRecibo) || 0;
+      } },
+    { campo: "lancarSaidaNoCaixaTexto", nome: "Saída no caixa",
+      valorDoFiltro: function (linha) {
+        return linha.registro.lancarSaidaNoCaixa ? "Lançada" : "Não lançada";
+      },
+      valorDaOrdenacao: function (linha) {
+        return linha.registro.lancarSaidaNoCaixa ? "Lançada" : "Não lançada";
+      } },
+    { campo: "itensDoServicoTexto", nome: "Itens do serviço",
+      valorDoFiltro: function (linha) {
+        return textoDosItensMarcados(linha.registro.itensDoServico);
+      },
+      valorDaOrdenacao: function (linha) {
+        return textoDosItensMarcados(linha.registro.itensDoServico);
+      } },
+    colunaDeTextoDaSeguranca("pagador", "Pagador"),
+    colunaDeTextoDaSeguranca("cidade", "Cidade")
+  ];
+}
+
+// Recibo da limpeza já existe? Devolve ele; senão cria e liga os dois
+function garantirReciboDaLimpeza(limpeza) {
+  var recibos = carregarRegistrosDaAdministracao("recibosEmitidos");
+  var recibo = recibos.filter(function (existente) {
+    return existente.identificadorDaLimpeza == limpeza.identificadorDaLimpeza;
+  })[0];
+  if (!recibo) {
+    recibo = {
+      numeroDoRecibo: proximoNumeroDoRecibo(),
+      tipoDoRecibo: "limpeza",
+      identificadorDaLimpeza: limpeza.identificadorDaLimpeza,
+      recebedor: limpeza.nome,
+      documento: limpeza.documento || "",
+      valor: Number(limpeza.valor) || 0,
+      referenteA: "Limpeza — " + limpeza.local,
+      local: limpeza.local,
+      itensDoServico: normalizarItensDoServico(limpeza.itensDoServico),
+      observacao: limpeza.observacao || "",
+      formaDePagamento: limpeza.formaDePagamento || "Dinheiro",
+      pagador: limpeza.pagador || "",
+      cidade: limpeza.cidade || "",
+      data: limpeza.data,
+      obra: limpeza.obra || "",
+      dataEHora: limpeza.dataEHora || new Date().toISOString()
+    };
+    recibos.push(recibo);
+    salvarRegistrosDaAdministracao("recibosEmitidos", recibos);
+  } else {
+    sincronizarReciboDaLimpeza(limpeza);
+    recibo = carregarRegistrosDaAdministracao("recibosEmitidos")
+      .filter(function (existente) {
+        return existente.identificadorDaLimpeza == limpeza.identificadorDaLimpeza;
+      })[0];
+  }
+  var limpezas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  limpezas.forEach(function (registrada) {
+    if (registrada.identificadorDaLimpeza == limpeza.identificadorDaLimpeza) {
+      registrada.numeroDoRecibo = recibo.numeroDoRecibo;
+      limpeza.numeroDoRecibo = recibo.numeroDoRecibo;
+    }
+  });
+  salvarRegistrosDaAdministracao("limpezasRegistradas", limpezas);
+  reconciliarCaixaDaLimpeza(limpeza);
+  return recibo;
+}
+
+// Editar a limpeza acerta o recibo dela, sem criar outro
+function sincronizarReciboDaLimpeza(limpeza) {
+  var recibos = carregarRegistrosDaAdministracao("recibosEmitidos");
+  var recibo = recibos.filter(function (existente) {
+    return existente.identificadorDaLimpeza == limpeza.identificadorDaLimpeza;
+  })[0];
+  if (!recibo) return null;
+  recibo.tipoDoRecibo = "limpeza";
+  recibo.recebedor = limpeza.nome;
+  recibo.documento = limpeza.documento || "";
+  recibo.valor = Number(limpeza.valor) || 0;
+  recibo.local = limpeza.local;
+  recibo.referenteA = "Limpeza — " + limpeza.local;
+  recibo.itensDoServico = normalizarItensDoServico(limpeza.itensDoServico);
+  recibo.observacao = limpeza.observacao || "";
+  recibo.pagador = limpeza.pagador || "";
+  recibo.cidade = limpeza.cidade || "";
+  recibo.data = limpeza.data;
+  if (limpeza.obra) recibo.obra = limpeza.obra;
+  salvarRegistrosDaAdministracao("recibosEmitidos", recibos);
+  return recibo;
+}
+
+// Editar o recibo de limpeza acerta o registro no controle
+function sincronizarLimpezaDoRecibo(recibo) {
+  if (!recibo.identificadorDaLimpeza) return null;
+  var limpezas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  var limpeza = limpezas.filter(function (registrada) {
+    return registrada.identificadorDaLimpeza == recibo.identificadorDaLimpeza;
+  })[0];
+  if (!limpeza) return null;
+  limpeza.nome = recibo.recebedor;
+  limpeza.documento = recibo.documento || "";
+  limpeza.valor = Number(recibo.valor) || 0;
+  if (recibo.local) limpeza.local = recibo.local;
+  limpeza.itensDoServico = normalizarItensDoServico(recibo.itensDoServico);
+  limpeza.observacao = recibo.observacao || "";
+  limpeza.pagador = recibo.pagador || "";
+  limpeza.cidade = recibo.cidade || "";
+  limpeza.data = recibo.data;
+  limpeza.obra = recibo.obra || "";
+  limpeza.formaDePagamento = recibo.formaDePagamento || "Dinheiro";
+  limpeza.numeroDoRecibo = recibo.numeroDoRecibo;
+  salvarRegistrosDaAdministracao("limpezasRegistradas", limpezas);
+  return limpeza;
+}
+
+// Uma saída só no caixa por limpeza, pelo recibo ou direto dela
+function reconciliarCaixaDaLimpeza(limpeza) {
+  var origensVinculadas = ["Limpeza " + limpeza.identificadorDaLimpeza];
+  if (limpeza.numeroDoRecibo) {
+    origensVinculadas.push("Recibo nº " + limpeza.numeroDoRecibo);
+  }
+  var lancamentos = carregarRegistrosDaAdministracao("lancamentosDoCaixa");
+  var vinculados = lancamentos.filter(function (lancamento) {
+    return origensVinculadas.indexOf(lancamento.origem) != -1;
+  });
+  if (!limpeza.lancarSaidaNoCaixa) {
+    if (vinculados.length) {
+      salvarRegistrosDaAdministracao("lancamentosDoCaixa",
+        lancamentos.filter(function (lancamento) {
+          return origensVinculadas.indexOf(lancamento.origem) == -1;
+        }));
+    }
+    return true;
+  }
+  var dados = {
+    tipo: "Saída",
+    descricao: limpeza.numeroDoRecibo
+      ? "Recibo nº " + limpeza.numeroDoRecibo + " — " + limpeza.nome +
+        " (limpeza: " + limpeza.local + ")"
+      : "Limpeza — " + limpeza.local + " — " + limpeza.nome,
+    notaFiscal: "",
+    valor: Number(limpeza.valor) || 0,
+    data: limpeza.data,
+    obra: limpeza.obra || "",
+    responsavel: limpeza.pagador || "",
+    origem: limpeza.numeroDoRecibo
+      ? "Recibo nº " + limpeza.numeroDoRecibo
+      : "Limpeza " + limpeza.identificadorDaLimpeza,
+    dataEHora: limpeza.dataEHora || new Date().toISOString()
+  };
+  if (vinculados.length) {
+    Object.assign(vinculados[0], dados);
+    var sobras = vinculados.slice(1);
+    lancamentos = lancamentos.filter(function (lancamento) {
+      return sobras.indexOf(lancamento) == -1;
+    });
+  } else {
+    lancamentos.push(dados);
+  }
+  salvarRegistrosDaAdministracao("lancamentosDoCaixa", lancamentos);
+  return true;
+}
+
+// Recibo de limpeza chamando o caixa: a limpeza decide se lança
+function reconciliarCaixaDaLimpezaPorRecibo(recibo) {
+  var limpeza = carregarRegistrosDaAdministracao("limpezasRegistradas")
+    .filter(function (registrada) {
+      return registrada.identificadorDaLimpeza == recibo.identificadorDaLimpeza;
+    })[0];
+  if (!limpeza) return false;
+  limpeza.numeroDoRecibo = recibo.numeroDoRecibo;
+  return reconciliarCaixaDaLimpeza(limpeza);
+}
+
+// Barras do dashboard: gasto por local e por pessoa no período
+function desenharPainelDaLimpeza() {
+  var doPeriodo = limpezasDoPeriodoSelecionado();
+  if (!doPeriodo.length) {
+    return '<div class="estado-vazio">Nenhuma limpeza em ' +
+      escaparTexto(rotuloDoPeriodoDaLimpeza()) + " ainda.</div>";
+  }
+  function valorDaLimpeza(limpeza) { return Number(limpeza.valor) || 0; }
+  return '<div class="grade-do-painel">' +
+    cartaoDeBarrasDaAdministracao("Gasto por local",
+      somarRegistrosDaAdministracao(doPeriodo, "local", valorDaLimpeza),
+      "barra-de-entrada", "Nenhum local ainda.", true) +
+    cartaoDeBarrasDaAdministracao("Gasto por pessoa",
+      somarRegistrosDaAdministracao(doPeriodo, "nome", valorDaLimpeza),
+      "barra-de-saida", "Nenhuma pessoa ainda.", true) +
+    "</div>";
+}
+
+// Dashboard da limpeza em PDF, colorido como na tela
+function gerarDashboardDaLimpezaEmPdf() {
+  var doPeriodo = limpezasDoPeriodoSelecionado().slice().sort(function (a, b) {
+    return String(b.data).localeCompare(String(a.data));
+  });
+  var todas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  function valorDaLimpeza(limpeza) { return Number(limpeza.valor) || 0; }
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard do Controle de limpeza — " + rotuloDoPeriodoDaLimpeza(),
+    ehDinheiro: true,
+    cartoes: [
+      { rotulo: "Total do período", valor: formatarDinheiro(totalDasLimpezas(doPeriodo)) },
+      { rotulo: "Limpezas no período", valor: doPeriodo.length },
+      { rotulo: "Total geral", valor: formatarDinheiro(totalDasLimpezas(todas)) }
+    ],
+    paineis: [
+      { titulo: "Gasto por local",
+        itens: somarRegistrosDaAdministracao(doPeriodo, "local", valorDaLimpeza),
+        cor: "#2f9e6e" },
+      { titulo: "Gasto por pessoa",
+        itens: somarRegistrosDaAdministracao(doPeriodo, "nome", valorDaLimpeza),
+        cor: "#d9552c" }
+    ],
+    tituloDaTabela: "Limpezas do período",
+    cabecalhosDaTabela: ["Data", "Local", "Nome", "Valor (" + simboloDaMoeda() + ")",
+      "Observação", "Recibo"],
+    linhasDaTabela: doPeriodo.map(function (limpeza) {
+      return "<tr><td>" + escaparTexto(formatarData(limpeza.data)) + "</td><td>" +
+        escaparTexto(limpeza.local || "") + "</td><td>" +
+        escaparTexto(limpeza.nome || "") + "</td><td>" +
+        formatarDinheiro(Number(limpeza.valor) || 0) + "</td><td>" +
+        escaparTexto(limpeza.observacao || "") + "</td><td>" +
+        (limpeza.numeroDoRecibo ? "Nº " + limpeza.numeroDoRecibo : "—") +
+        "</td></tr>";
+    })
+  });
+}
+
+function desenharTelaDeControleDeLimpeza() {
+  var todas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  var doPeriodo = limpezasDoPeriodoSelecionado();
+  var doMesAtual = registrosDoMesDaSeguranca(todas, "data");
+  var totalDoPeriodo = totalDasLimpezas(doPeriodo);
+  return '<div class="cabecalho-da-tela"><h1>Controle de limpeza</h1>' +
+    '<div class="acoes-do-estoque">' + desenharSeletorDeMoeda() +
+    '<button class="botao-exportar" onclick="gerarDashboardDaLimpezaEmPdf()">Dashboard em PDF</button>' +
+    "</div></div>" +
+    desenharResumoDaSeguranca([
+      { rotulo: "Total do período", valor: formatarDinheiro(totalDoPeriodo) },
+      { rotulo: "Limpezas no período", valor: doPeriodo.length },
+      { rotulo: "Total do mês atual", valor: formatarDinheiro(totalDasLimpezas(doMesAtual)) },
+      { rotulo: "Média por limpeza", valor: formatarDinheiro(
+        doPeriodo.length ? totalDoPeriodo / doPeriodo.length : 0) },
+      { rotulo: "Total geral", valor: formatarDinheiro(totalDasLimpezas(todas)) }
+    ]) +
+    '<div id="painel-da-limpeza">' + desenharPainelDaLimpeza() + "</div>" +
+    "<h2>Registrar limpeza</h2>" +
+    '<div class="formulario-de-entrada formulario-da-seguranca">' +
+      campoComSugestoesDaAdministracao("campo-descricao", "campo-local-da-limpeza",
+        "Local", "Ex.: ALOJAMENTO ADMINISTRATIVO", "locaisDaLimpeza") +
+      '<label class="campo-de-dois">Data<input id="campo-data-da-limpeza" type="date" value="' +
+        dataDeHoje() + '"></label>' +
+      campoComSugestoesDaAdministracao("campo-de-tres", "campo-nome-da-limpeza",
+        "Nome de quem limpou", "Quem fez a limpeza", "nomesDaLimpeza",
+        "preencherDocumentoPeloNome('campo-nome-da-limpeza', 'campo-documento-da-limpeza')") +
+      campoComSugestoesDaAdministracao("campo-de-tres", "campo-documento-da-limpeza",
+        "CPF", "CPF de quem limpou", "documentosDasPessoas",
+        "preencherNomePeloDocumento('campo-nome-da-limpeza', 'campo-documento-da-limpeza')") +
+      '<label class="campo-de-dois">Valor (' + simboloDaMoeda() +
+        ')<input id="campo-valor-da-limpeza" type="number" min="0" step="any" placeholder="Ex.: 150,00"></label>' +
+      '<label class="campo-descricao">Pagador<input id="campo-pagador-da-limpeza" placeholder="Quem paga" value="' +
+        escaparTexto(nomeDaEmpresaSalvo()).replace(/"/g, "&quot;") + '"></label>' +
+      campoComSugestoesDaAdministracao("campo-de-dois", "campo-cidade-da-limpeza",
+        "Cidade", "Cidade da assinatura", "cidadesDoRecibo", "", ultimaCidadeDoRecibo()) +
+      '<label class="campo-descricao">Observação<input id="campo-observacao-da-limpeza" placeholder="Observação da limpeza"></label>' +
+      camposDosItensDoServico("da-limpeza") +
+      '<label class="campo-de-tres opcao-de-registro"><input type="checkbox" id="campo-gerar-recibo-da-limpeza" checked> Gerar o recibo desta limpeza</label>' +
+      '<label class="campo-de-tres opcao-de-registro"><input type="checkbox" id="campo-lancar-caixa-da-limpeza" checked> Lançar a saída no Caixa da obra</label>' +
+      '<button class="botao-registrar botao-registrar-no-fim" onclick="registrarLimpeza()">Registrar limpeza</button>' +
+    "</div>" +
+    "<p>Com o recibo gerado, selecione a limpeza na tabela para imprimir " +
+    "o recibo para assinar. A saída no caixa é uma só, mesmo com recibo.</p>" +
+    seletoresDeMesEAnoDaLimpeza() +
+    desenharTabelaDeLimpezas() +
+    '<p class="total-do-periodo-da-limpeza">Total de ' +
+    escaparTexto(rotuloDoPeriodoDaLimpeza()) + ": <b>" +
+    formatarDinheiro(totalDoPeriodo) + "</b></p>";
+}
+
+function registrarLimpeza() {
+  var local = textoDoCampoDaSeguranca("campo-local-da-limpeza");
+  var nome = textoDoCampoDaSeguranca("campo-nome-da-limpeza");
+  var valor = numeroDoCampoDaAdministracao("campo-valor-da-limpeza");
+  if (!local) { alert("Informe o local da limpeza."); return; }
+  if (!nome) { alert("Informe o nome de quem limpou."); return; }
+  if (!valor) { alert("Informe o valor da limpeza."); return; }
+  var itensDoServico = lerItensDoServicoDoFormulario("da-limpeza");
+  var pagador = textoDoCampoDaSeguranca("campo-pagador-da-limpeza");
+  salvarNomeDaEmpresa(pagador);
+  var documento = textoDoCampoDaSeguranca("campo-documento-da-limpeza") ||
+    buscarDocumentoPeloNome(nome);
+  var limpeza = {
+    identificadorDaLimpeza: novoIdentificadorDaLimpeza(),
+    data: document.getElementById("campo-data-da-limpeza").value || dataDeHoje(),
+    local: local, nome: nome, documento: documento, valor: valor,
+    observacao: textoDoCampoDaSeguranca("campo-observacao-da-limpeza"),
+    pagador: pagador,
+    cidade: textoDoCampoDaSeguranca("campo-cidade-da-limpeza"),
+    obra: "",
+    itensDoServico: itensDoServico,
+    numeroDoRecibo: "",
+    lancarSaidaNoCaixa:
+      document.getElementById("campo-lancar-caixa-da-limpeza").checked,
+    dataEHora: new Date().toISOString()
+  };
+  var limpezas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  limpezas.push(limpeza);
+  salvarRegistrosDaAdministracao("limpezasRegistradas", limpezas);
+  preencherDocumentosEmBranco(nome, documento);
+  if (document.getElementById("campo-gerar-recibo-da-limpeza").checked) {
+    garantirReciboDaLimpeza(limpeza);
+  } else {
+    reconciliarCaixaDaLimpeza(limpeza);
+  }
+  mostrarMesDaLimpezaNoFiltro(limpeza.data);
+  desenharTela();
+}
+
+// Editar a limpeza acerta o recibo e a saída no caixa dela
+function editarLimpeza(campoEditado) {
+  editarRegistroDaSeguranca(campoEditado, "limpezasRegistradas");
+  var limpezas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  var limpeza = limpezas[parseInt(campoEditado.dataset.posicao)];
+  if (!limpeza) return;
+  if (campoEditado.dataset.campo == "itensDoServicoTexto") {
+    limpeza.itensDoServico =
+      itensDoServicoAPartirDoTexto(limpeza.itensDoServicoTexto);
+    delete limpeza.itensDoServicoTexto;
+  }
+  if (campoEditado.dataset.campo == "lancarSaidaNoCaixaTexto") {
+    limpeza.lancarSaidaNoCaixa = limpeza.lancarSaidaNoCaixaTexto == "Sim";
+    delete limpeza.lancarSaidaNoCaixaTexto;
+  }
+  if (campoEditado.dataset.campo == "nome") {
+    limpeza.documento = buscarDocumentoPeloNome(limpeza.nome) || limpeza.documento;
+  }
+  salvarRegistrosDaAdministracao("limpezasRegistradas", limpezas);
+  preencherDocumentosEmBranco(limpeza.nome, limpeza.documento);
+  sincronizarReciboDaLimpeza(limpeza);
+  reconciliarCaixaDaLimpeza(limpeza);
+  desenharTela();
+}
+
+// Apagar a limpeza apaga também o recibo e a saída dela no caixa
+function apagarLimpezasSelecionadas() {
+  var selecionados = Array.from(
+    document.querySelectorAll(".limpeza-selecionada:checked"))
+    .map(function (caixa) { return parseInt(caixa.value); });
+  if (selecionados.length == 0) {
+    alert("Selecione pelo menos uma linha para apagar.");
+    return;
+  }
+  if (!confirm(selecionados.length == 1
+      ? "Apagar uma limpeza? O recibo dela e a saída no caixa saem também."
+      : "Apagar " + selecionados.length +
+        " limpezas? Os recibos delas e as saídas no caixa saem também.")) return;
+  var limpezas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  var apagadas = selecionados.map(function (posicao) {
+    return limpezas[posicao];
+  }).filter(function (limpeza) { return limpeza; });
+  var identificadores = apagadas.map(function (limpeza) {
+    return limpeza.identificadorDaLimpeza;
+  });
+  var origens = [];
+  apagadas.forEach(function (limpeza) {
+    origens.push("Limpeza " + limpeza.identificadorDaLimpeza);
+    if (limpeza.numeroDoRecibo) origens.push("Recibo nº " + limpeza.numeroDoRecibo);
+  });
+  salvarRegistrosDaAdministracao("limpezasRegistradas",
+    limpezas.filter(function (limpeza, posicao) {
+      return selecionados.indexOf(posicao) == -1;
+    }));
+  salvarRegistrosDaAdministracao("recibosEmitidos",
+    carregarRegistrosDaAdministracao("recibosEmitidos")
+      .filter(function (recibo) {
+        return identificadores.indexOf(recibo.identificadorDaLimpeza) == -1;
+      }));
+  salvarRegistrosDaAdministracao("lancamentosDoCaixa",
+    carregarRegistrosDaAdministracao("lancamentosDoCaixa")
+      .filter(function (lancamento) {
+        return origens.indexOf(lancamento.origem) == -1;
+      }));
+  desenharTela();
+}
+
+function desenharTabelaDeLimpezas() {
+  var editar = "editarLimpeza(this)";
+  var limpezas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  return desenharTabelaDaSeguranca({
+    tabela: "limpezas",
+    titulo: "Limpezas registradas — " + rotuloDoPeriodoDaLimpeza(),
+    registros: limpezas,
+    linhasBase: limpezas.map(function (limpeza, posicao) {
+      return { registro: limpeza, posicao: posicao };
+    }).filter(function (linha) {
+      return limpezaPassaNoFiltroDeMesEAno(linha.registro);
+    }),
+    colunas: colunasDasLimpezas(),
+    classeDeSelecao: "limpeza-selecionada",
+    idDoBotaoGerar: "botao-gerar-recibo-da-limpeza",
+    rotuloDoBotaoGerar: "Gerar recibo de limpeza",
+    aoGerar: "gerarRecibosDeLimpezaSelecionados()",
+    aoApagar: "apagarLimpezasSelecionadas()",
+    aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDaLimpeza()",
+    mensagemVazia: "Nenhuma limpeza em " + rotuloDoPeriodoDaLimpeza() + " ainda.",
+    celulas: function (limpeza, posicao) {
+      var itens = { itensDoServicoTexto: textoDosItensMarcados(limpeza.itensDoServico) };
+      var caixa = { lancarSaidaNoCaixaTexto: limpeza.lancarSaidaNoCaixa ? "Sim" : "Não" };
+      return celulaDeDataDaSeguranca(limpeza, posicao, "data", editar) +
+        celulaDeTextoDaSeguranca(limpeza, posicao, "local", editar) +
+        celulaDeTextoDaSeguranca(limpeza, posicao, "nome", editar) +
+        celulaDeTextoDaSeguranca(limpeza, posicao, "documento", editar) +
+        celulaDeDinheiroDaAdministracao(limpeza, posicao, "valor", editar) +
+        celulaDeTextoDaSeguranca(limpeza, posicao, "observacao", editar) +
+        '<td><input value="' +
+        (limpeza.numeroDoRecibo ? "Nº " + limpeza.numeroDoRecibo : "Sem recibo") +
+        '" disabled></td>' +
+        celulaDeSelecaoDaSeguranca(caixa, posicao, "lancarSaidaNoCaixaTexto",
+          ["Sim", "Não"], editar) +
+        celulaDeTextoDaSeguranca(itens, posicao, "itensDoServicoTexto", editar) +
+        celulaDeTextoDaSeguranca(limpeza, posicao, "pagador", editar) +
+        celulaDeTextoDaSeguranca(limpeza, posicao, "cidade", editar);
+    }
+  });
+}
+
+// Gerar recibo das limpezas marcadas, criando o que ainda não tem
+function gerarRecibosDeLimpezaSelecionados() {
+  var selecionados = Array.from(
+    document.querySelectorAll(".limpeza-selecionada:checked"))
+    .map(function (caixa) { return parseInt(caixa.value); });
+  if (selecionados.length == 0) return;
+  var documentos = selecionados.map(function (posicao) {
+    var limpeza = carregarRegistrosDaAdministracao("limpezasRegistradas")[posicao];
+    return limpeza ? documentoDoReciboDeLimpeza(garantirReciboDaLimpeza(limpeza)) : "";
+  }).filter(function (documento) { return documento; });
+  imprimirFolhasDaSeguranca("Recibo de limpeza", documentos, "impressao-de-recibo");
+  desenharTela();
+}
+
+// Planilha em branco do controle, para preencher à mão
+function gerarPlanilhaEmBrancoDaLimpeza() {
+  gerarPlanilhaEmBrancoDaSeguranca("Controle de limpeza",
+    ["Data", "Local", "Nome", "CPF", "Valor (" + simboloDaMoeda() + ")",
+      "Observação", "Assinatura"],
+    [12, 26, 24, 16, 12, 24, 20]);
+}
+
+// Editar saída vinculada no caixa acerta recibo e limpeza juntos
+function editarLancamentoDoCaixa(campoEditado) {
+  var posicao = parseInt(campoEditado.dataset.posicao);
+  var antes = carregarRegistrosDaAdministracao("lancamentosDoCaixa")[posicao];
+  editarRegistroDaSeguranca(campoEditado, "lancamentosDoCaixa");
+  var depois = carregarRegistrosDaAdministracao("lancamentosDoCaixa")[posicao];
+  if (!antes || !depois) return;
+  var origem = String(depois.origem || "");
+  var ehDeLimpeza = origem.indexOf("Limpeza ") == 0;
+  var ehDeRecibo = origem.indexOf("Recibo nº ") == 0;
+  if (!ehDeLimpeza && !ehDeRecibo) return;
+  var campo = campoEditado.dataset.campo;
+  if (["valor", "data", "tipo"].indexOf(campo) == -1) return;
+  var recibos = carregarRegistrosDaAdministracao("recibosEmitidos");
+  var recibo = ehDeRecibo ? recibos.filter(function (existente) {
+    return "Recibo nº " + existente.numeroDoRecibo == origem;
+  })[0] : null;
+  var limpezas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  var limpeza = limpezas.filter(function (registrada) {
+    return ehDeLimpeza
+      ? "Limpeza " + registrada.identificadorDaLimpeza == origem
+      : recibo && registrada.identificadorDaLimpeza ==
+          recibo.identificadorDaLimpeza;
+  })[0];
+  if (depois.tipo != "Saída") {
+    if (limpeza) {
+      limpeza.lancarSaidaNoCaixa = false;
+      salvarRegistrosDaAdministracao("limpezasRegistradas", limpezas);
+    }
+    desenharTela();
+    return;
+  }
+  if (recibo) {
+    recibo.valor = Number(depois.valor) || 0;
+    recibo.data = depois.data;
+    salvarRegistrosDaAdministracao("recibosEmitidos", recibos);
+  }
+  if (limpeza) {
+    limpeza.valor = Number(depois.valor) || 0;
+    limpeza.data = depois.data;
+    salvarRegistrosDaAdministracao("limpezasRegistradas", limpezas);
+    sincronizarReciboDaLimpeza(limpeza);
+    reconciliarCaixaDaLimpeza(limpeza);
+  }
+  desenharTela();
+}
+
+// Apagar saída vinculada desliga o lançamento, sem apagar a limpeza
+function apagarLancamentosDoCaixaSelecionados() {
+  var selecionados = Array.from(
+    document.querySelectorAll(".lancamento-do-caixa-selecionado:checked"))
+    .map(function (caixa) { return parseInt(caixa.value); });
+  if (selecionados.length == 0) {
+    alert("Selecione pelo menos uma linha para apagar.");
+    return;
+  }
+  if (!confirm(selecionados.length == 1
+      ? "Apagar um lançamento?"
+      : "Apagar " + selecionados.length + " lançamentos?")) return;
+  var lancamentos = carregarRegistrosDaAdministracao("lancamentosDoCaixa");
+  var origensApagadas = selecionados.map(function (posicao) {
+    return lancamentos[posicao] ? lancamentos[posicao].origem : "";
+  });
+  salvarRegistrosDaAdministracao("lancamentosDoCaixa",
+    lancamentos.filter(function (lancamento, posicao) {
+      return selecionados.indexOf(posicao) == -1;
+    }));
+  var limpezas = carregarRegistrosDaAdministracao("limpezasRegistradas");
+  var mudou = false;
+  limpezas.forEach(function (limpeza) {
+    var origensDaLimpeza = ["Limpeza " + limpeza.identificadorDaLimpeza];
+    if (limpeza.numeroDoRecibo) {
+      origensDaLimpeza.push("Recibo nº " + limpeza.numeroDoRecibo);
+    }
+    if (origensDaLimpeza.some(function (origem) {
+      return origensApagadas.indexOf(origem) != -1;
+    })) {
+      limpeza.lancarSaidaNoCaixa = false;
+      mudou = true;
+    }
+  });
+  if (mudou) salvarRegistrosDaAdministracao("limpezasRegistradas", limpezas);
+  desenharTela();
+}
+
+// ===== Medição: relatório de serviços medidos e cobrança =====
+
+function colunasDasMedicoes() {
+  return [
+    colunaDeNumeroDaSeguranca("numeroDaMedicao", "Nº da medição"),
+    colunaDeDataDaSeguranca("data", "Data"),
+    colunaDeTextoDaSeguranca("cliente", "Cobrança para"),
+    colunaDeTextoDaSeguranca("descricao", "Atividade"),
+    colunaDeNumeroDaSeguranca("quantidade", "Quantidade"),
+    colunaDeDinheiroDaAdministracao("valorUnitario", "Valor unitário"),
+    colunaDeDinheiroDaAdministracao("valor", "Valor", function (medicao) {
+      return valorDaMedicao(medicao);
+    }),
+    colunaDeTextoDaSeguranca("situacao", "Situação"),
+    colunaDeTextoDaSeguranca("obra", "Obra")
+  ];
+}
+
+// Valor da medição: quantidade vezes valor unitário, ou o valor direto
+function valorDaMedicao(medicao) {
+  var calculado = (Number(medicao.quantidade) || 0) *
+    (Number(medicao.valorUnitario) || 0);
+  return calculado || Number(medicao.valor) || 0;
+}
+
+function proximoNumeroDaMedicao() {
+  return carregarRegistrosDaAdministracao("medicoesDaObra").reduce(
+    function (maior, medicao) {
+      return Math.max(maior, Number(medicao.numeroDaMedicao) || 0);
+    }, 0) + 1;
+}
+
+// Medição paga lança a entrada no caixa, uma vez só por medição
+function lancarMedicaoNoCaixa(medicao) {
+  var lancamentos = carregarRegistrosDaAdministracao("lancamentosDoCaixa");
+  var origem = "Medição nº " + medicao.numeroDaMedicao;
+  var existente = lancamentos.filter(function (lancamento) {
+    return lancamento.origem == origem;
+  })[0];
+  if (medicao.situacao != "Paga") {
+    if (existente) {
+      salvarRegistrosDaAdministracao("lancamentosDoCaixa",
+        lancamentos.filter(function (lancamento) {
+          return lancamento.origem != origem;
+        }));
+    }
+    return;
+  }
+  var dados = {
+    tipo: "Entrada",
+    descricao: "Medição nº " + medicao.numeroDaMedicao + " — " + medicao.cliente,
+    notaFiscal: "",
+    valor: valorDaMedicao(medicao),
+    data: medicao.data,
+    obra: medicao.obra || "",
+    responsavel: medicao.empresa || "",
+    origem: origem,
+    dataEHora: medicao.dataEHora || new Date().toISOString()
+  };
+  if (existente) Object.assign(existente, dados);
+  else lancamentos.push(dados);
+  salvarRegistrosDaAdministracao("lancamentosDoCaixa", lancamentos);
+}
+
+function dadosDoPainelDasMedicoes() {
+  var medicoes = carregarRegistrosDaAdministracao("medicoesDaObra");
+  return {
+    medicoes: medicoes,
+    porCliente: somarRegistrosDaAdministracao(medicoes, "cliente", valorDaMedicao),
+    porSituacao: ["Aberta", "Enviada", "Paga"].map(function (situacao) {
+      return { nome: situacao, valor: medicoes.filter(function (medicao) {
+        return (medicao.situacao || "Aberta") == situacao;
+      }).reduce(function (total, medicao) {
+        return total + valorDaMedicao(medicao);
+      }, 0) };
+    }),
+    graficoPorPeriodo: gruposPorPeriodoDaAdministracao(
+      medicoes, "data", "periodoDoGraficoDasMedicoes", [
+        { nome: "Medido", classeDaColuna: "coluna-de-transferencia",
+          classeDaLegenda: "cor-transferencia", cor: "#2f7df6",
+          valorDoRegistro: valorDaMedicao },
+        { nome: "Recebido", classeDaColuna: "coluna-de-entrada",
+          classeDaLegenda: "cor-entrada", cor: "#2f9e6e",
+          valorDoRegistro: function (medicao) {
+            return medicao.situacao == "Paga" ? valorDaMedicao(medicao) : 0;
+          } }
+      ])
+  };
+}
+
+function desenharPainelDasMedicoes() {
+  var dados = dadosDoPainelDasMedicoes();
+  if (!dados.medicoes.length) {
+    return '<div class="estado-vazio">Nenhuma medição registrada ainda.</div>';
+  }
+  var classesDasSituacoes = ["barra-de-saida", "barra-neutra", "barra-de-entrada"];
+  var maiorSituacao = Math.max.apply(null, dados.porSituacao.map(function (item) {
+    return item.valor;
+  }).concat([1]));
+  return '<div class="grade-do-painel">' +
+    '<div class="cartao-do-painel"><h2>Valor por situação</h2>' +
+    dados.porSituacao.map(function (item, posicao) {
+      return linhaDoGrafico(escaparTexto(item.nome), item.valor, maiorSituacao,
+        classesDasSituacoes[posicao], formatarDinheiro(item.valor));
+    }).join("") + "</div>" +
+    cartaoDeBarrasDaAdministracao("Medido por cliente",
+      dados.porCliente, "barra-neutra",
+      "Nenhuma medição registrada ainda.", true) +
+    desenharGraficoPorPeriodoDaAdministracao(
+      "Medido x recebido por período", dados.graficoPorPeriodo,
+      "periodoDoGraficoDasMedicoes", "trocarPeriodoDoGraficoDasMedicoes", true) +
+    "</div>";
+}
+
+function trocarPeriodoDoGraficoDasMedicoes(periodo) {
+  estado.periodoDoGraficoDasMedicoes = periodo;
+  var painel = document.getElementById("painel-das-medicoes");
+  if (painel) painel.innerHTML = desenharPainelDasMedicoes();
+}
+
+function gerarDashboardDasMedicoesEmPdf() {
+  var dados = dadosDoPainelDasMedicoes();
+  var totalMedido = dados.medicoes.reduce(function (total, medicao) {
+    return total + valorDaMedicao(medicao);
+  }, 0);
+  var totalRecebido = dados.medicoes.filter(function (medicao) {
+    return medicao.situacao == "Paga";
+  }).reduce(function (total, medicao) {
+    return total + valorDaMedicao(medicao);
+  }, 0);
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard das Medições",
+    ehDinheiro: true,
+    cartoes: [
+      { rotulo: "Total medido", valor: formatarDinheiro(totalMedido) },
+      { rotulo: "Total recebido", valor: formatarDinheiro(totalRecebido) },
+      { rotulo: "A receber", valor: formatarDinheiro(totalMedido - totalRecebido) },
+      { rotulo: "Medições", valor: String(dados.medicoes.length) }
+    ],
+    paineis: [
+      { titulo: "Valor por situação", itens: dados.porSituacao, cor: "#2f7df6" },
+      { titulo: "Medido por cliente", itens: dados.porCliente, cor: "#8b5cf6" }
+    ],
+    grafico: { titulo: "Medido x recebido", dados: dados.graficoPorPeriodo },
+    tituloDaTabela: "Medições registradas",
+    cabecalhosDaTabela: ["Nº", "Data", "Cobrança para", "Atividade",
+      "Quantidade", "Valor", "Situação"],
+    linhasDaTabela: dados.medicoes.map(function (medicao) {
+      return "<tr><td>" + (Number(medicao.numeroDaMedicao) || "") + "</td><td>" +
+        escaparTexto(formatarData(medicao.data)) + "</td><td>" +
+        escaparTexto(medicao.cliente || "") + "</td><td>" +
+        escaparTexto(medicao.descricao || "") + "</td><td>" +
+        (Number(medicao.quantidade) || 0) + "</td><td>" +
+        formatarDinheiro(valorDaMedicao(medicao)) + "</td><td>" +
+        escaparTexto(medicao.situacao || "") + "</td></tr>";
+    })
+  });
+}
+
+function desenharTelaDeMedicao() {
+  var medicoes = carregarRegistrosDaAdministracao("medicoesDaObra");
+  var totalMedido = medicoes.reduce(function (total, medicao) {
+    return total + valorDaMedicao(medicao);
+  }, 0);
+  var totalRecebido = medicoes.filter(function (medicao) {
+    return medicao.situacao == "Paga";
+  }).reduce(function (total, medicao) {
+    return total + valorDaMedicao(medicao);
+  }, 0);
+  var doMes = registrosDoMesDaSeguranca(medicoes, "data")
+    .reduce(function (total, medicao) {
+      return total + valorDaMedicao(medicao);
+    }, 0);
+  return '<div class="cabecalho-da-tela"><h1>Medição</h1>' +
+    '<div class="acoes-do-estoque">' + desenharSeletorDeMoeda() +
+    '<button class="botao-exportar" onclick="gerarDashboardDasMedicoesEmPdf()">Dashboard em PDF</button>' +
+    "</div></div>" +
+    desenharResumoDaSeguranca([
+      { rotulo: "Próxima medição", valor: "Nº " + proximoNumeroDaMedicao() },
+      { rotulo: "Medido no mês", valor: formatarDinheiro(doMes) },
+      { rotulo: "Total recebido", valor: formatarDinheiro(totalRecebido) },
+      { rotulo: "A receber", valor: formatarDinheiro(totalMedido - totalRecebido) }
+    ]) +
+  '<div id="painel-das-medicoes">' + desenharPainelDasMedicoes() + "</div>" +
+  '<div class="formulario-de-entrada formulario-da-seguranca">' +
+    campoComSugestoesDaAdministracao("campo-descricao", "campo-descricao-da-medicao",
+      "Atividade", "Serviço medido", "atividadesDaMedicao") +
+    '<button class="botao-registrar" onclick="registrarMedicao()">Registrar medição</button>' +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-cliente-da-medicao",
+      "Cobrança para", "Empresa que vai pagar", "clientesDaMedicao") +
+    '<label class="campo-de-dois">Quantidade<input id="campo-quantidade-da-medicao" type="number" min="0" step="any" placeholder="Ex.: 120"></label>' +
+    '<label class="campo-de-dois">Valor unitário (' + simboloDaMoeda() + ')<input id="campo-valor-unitario-da-medicao" type="number" min="0" step="any" placeholder="Ex.: 45,00"></label>' +
+    '<label class="campo-de-dois">Valor direto (' + simboloDaMoeda() + ')<input id="campo-valor-da-medicao" type="number" min="0" step="any" placeholder="Se não for por quantidade"></label>' +
+    '<label class="campo-de-dois">Situação<select id="campo-situacao-da-medicao">' +
+      "<option>Aberta</option><option>Enviada</option><option>Paga</option></select></label>" +
+    '<label class="campo-de-dois">Empresa<input id="campo-empresa-da-medicao" placeholder="Sua empresa" value="' +
+      escaparTexto(nomeDaEmpresaSalvo()).replace(/"/g, "&quot;") + '"></label>' +
+    '<label class="campo-de-dois">Data<input id="campo-data-da-medicao" type="date" value="' + dataDeHoje() + '"></label>' +
+    campoDaObra("campo-obra-da-medicao", "Obra", "Obra da medição") +
+    '<label class="campo-descricao">Formas de pagamento<textarea id="campo-pagamento-da-medicao" rows="2" placeholder="Conta, chave pix, prazo"></textarea></label>' +
+  "</div>" +
+  "<p>Relatório de medição dos serviços para cobrar do cliente. Medição " +
+  "marcada como paga lança a entrada no Caixa da obra. Selecione medições " +
+  "na tabela para gerar o relatório para enviar.</p>" +
+  desenharTabelaDeMedicoes();
+}
+
+function registrarMedicao() {
+  var descricao = textoDoCampoDaSeguranca("campo-descricao-da-medicao");
+  var cliente = textoDoCampoDaSeguranca("campo-cliente-da-medicao");
+  if (!descricao) { alert("Informe a atividade medida."); return; }
+  if (!cliente) { alert("Informe para quem é a cobrança."); return; }
+  var empresa = textoDoCampoDaSeguranca("campo-empresa-da-medicao");
+  salvarNomeDaEmpresa(empresa);
+  var medicao = {
+    numeroDaMedicao: proximoNumeroDaMedicao(),
+    cliente: cliente,
+    descricao: descricao,
+    quantidade: numeroDoCampoDaAdministracao("campo-quantidade-da-medicao"),
+    valorUnitario: numeroDoCampoDaAdministracao("campo-valor-unitario-da-medicao"),
+    valor: numeroDoCampoDaAdministracao("campo-valor-da-medicao"),
+    situacao: document.getElementById("campo-situacao-da-medicao").value,
+    empresa: empresa,
+    data: document.getElementById("campo-data-da-medicao").value || dataDeHoje(),
+    obra: textoDoCampoDaSeguranca("campo-obra-da-medicao"),
+    formaDePagamento: textoDoCampoDaSeguranca("campo-pagamento-da-medicao"),
+    dataEHora: new Date().toISOString()
+  };
+  if (!valorDaMedicao(medicao)) {
+    alert("Informe a quantidade e o valor unitário, ou o valor direto.");
+    return;
+  }
+  var medicoes = carregarRegistrosDaAdministracao("medicoesDaObra");
+  medicoes.push(medicao);
+  salvarRegistrosDaAdministracao("medicoesDaObra", medicoes);
+  lancarMedicaoNoCaixa(medicao);
+  desenharTela();
+}
+
+// Editar medição acerta também a entrada espelhada no caixa
+function editarMedicao(campoEditado) {
+  editarRegistroDaSeguranca(campoEditado, "medicoesDaObra");
+  var medicoes = carregarRegistrosDaAdministracao("medicoesDaObra");
+  var medicao = medicoes[parseInt(campoEditado.dataset.posicao)];
+  if (medicao) lancarMedicaoNoCaixa(medicao);
+  desenharTela();
+}
+
+// Apagar medição remove também a entrada espelhada no caixa
+function apagarMedicoesSelecionadas() {
+  var selecionados = Array.from(
+    document.querySelectorAll(".medicao-selecionada:checked"))
+    .map(function (caixa) { return parseInt(caixa.value); });
+  if (selecionados.length == 0) {
+    alert("Selecione pelo menos uma linha para apagar.");
+    return;
+  }
+  if (!confirm(selecionados.length == 1
+      ? "Apagar uma medição? A entrada dela sai do caixa também."
+      : "Apagar " + selecionados.length +
+        " medições? As entradas delas saem do caixa também.")) return;
+  var medicoes = carregarRegistrosDaAdministracao("medicoesDaObra");
+  var origens = selecionados.map(function (posicao) {
+    return medicoes[posicao]
+      ? "Medição nº " + medicoes[posicao].numeroDaMedicao : "";
+  });
+  salvarRegistrosDaAdministracao("medicoesDaObra",
+    medicoes.filter(function (medicao, posicao) {
+      return selecionados.indexOf(posicao) == -1;
+    }));
+  salvarRegistrosDaAdministracao("lancamentosDoCaixa",
+    carregarRegistrosDaAdministracao("lancamentosDoCaixa")
+      .filter(function (lancamento) {
+        return origens.indexOf(lancamento.origem) == -1;
+      }));
+  desenharTela();
+}
+
+function desenharTabelaDeMedicoes() {
+  var editar = "editarMedicao(this)";
+  return desenharTabelaDaSeguranca({
+    tabela: "medicoes",
+    titulo: "Medições registradas",
+    registros: carregarRegistrosDaAdministracao("medicoesDaObra"),
+    colunas: colunasDasMedicoes(),
+    classeDeSelecao: "medicao-selecionada",
+    idDoBotaoGerar: "botao-gerar-medicao",
+    rotuloDoBotaoGerar: "Gerar relatório",
+    aoGerar: "gerarRelatorioDasMedicoesSelecionadas()",
+    aoApagar: "apagarMedicoesSelecionadas()",
+    aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDaSeguranca('Relatório de medição', ['Quantidade', 'Descrição', 'Valor unitário', 'Valor'], [1.2, 4, 1.5, 1.5])",
+    mensagemVazia: "Nenhuma medição registrada ainda.",
+    celulas: function (medicao, posicao) {
+      return celulaDeNumeroDaSeguranca(medicao, posicao, "numeroDaMedicao", editar, true) +
+        celulaDeDataDaSeguranca(medicao, posicao, "data", editar) +
+        celulaDeTextoDaSeguranca(medicao, posicao, "cliente", editar) +
+        celulaDeTextoDaSeguranca(medicao, posicao, "descricao", editar) +
+        celulaDeNumeroDaSeguranca(medicao, posicao, "quantidade", editar) +
+        celulaDeDinheiroDaAdministracao(medicao, posicao, "valorUnitario", editar) +
+        celulaCalculadaDaAdministracao(valorDaMedicao(medicao)) +
+        celulaDeSelecaoDaSeguranca(medicao, posicao, "situacao",
+          ["Aberta", "Enviada", "Paga"], editar) +
+        celulaDeTextoDaSeguranca(medicao, posicao, "obra", editar);
+    }
+  });
+}
+
+// Relatório de medição das selecionadas, no modelo da planilha
+function gerarRelatorioDasMedicoesSelecionadas() {
+  var selecionadas = selecionadosDaSeguranca(
+    "medicao-selecionada", "medicoesDaObra");
+  if (selecionadas.length == 0) return;
+  var primeira = selecionadas[0];
+  var total = selecionadas.reduce(function (soma, medicao) {
+    return soma + valorDaMedicao(medicao);
+  }, 0);
+  var pagina = "<h1>RELATÓRIO DE MEDIÇÃO</h1>" +
+    camposImpressosDaSeguranca([
+      ["Empresa", primeira.empresa || nomeDaEmpresaSalvo()],
+      ["Cobrança para", primeira.cliente],
+      ["Obra", primeira.obra || ""],
+      ["Data", formatarData(primeira.data)]
+    ]) +
+    "<h2>Atividades</h2>" +
+    tabelaImpressaDaSeguranca(
+      ["Nº", "Quantidade", "Descrição", "Valor unitário", "Valor"],
+      selecionadas.map(function (medicao) {
+        return [medicao.numeroDaMedicao, Number(medicao.quantidade) || 0,
+          medicao.descricao,
+          formatarDinheiro(Number(medicao.valorUnitario) || 0),
+          formatarDinheiro(valorDaMedicao(medicao))];
+      }).concat([["", "", "TOTAL", "", formatarDinheiro(total)]])) +
+    (primeira.formaDePagamento
+      ? "<h2>Formas de pagamento</h2><p>" +
+        textoImpressoComQuebras(primeira.formaDePagamento) + "</p>" : "") +
+    assinaturasDaSeguranca([primeira.empresa || "Responsável"]);
+  imprimirDocumentoDaSeguranca("Relatório de medição", [pagina]);
+}
+
+// ===== Refeições: almoço e café diários por colaborador =====
+
+// Mês aberto na grade de refeições, no formato ano-mês
+function mesDasRefeicoes() {
+  if (!estado.mesDasRefeicoes) estado.mesDasRefeicoes = dataDeHoje().slice(0, 7);
+  return estado.mesDasRefeicoes;
+}
+
+// Preços do almoço e do café, guardados no aparelho
+function precosDasRefeicoes() {
+  var precos = carregarRegistrosDaAdministracao("precosDasRefeicoes")[0];
+  return precos || { almoco: 18, cafe: 10 };
+}
+
+// Colaboradores da grade: cadastrados, conhecidos e com marcação no mês
+function colaboradoresDaGradeDeRefeicoes() {
+  var colaboradores = [];
+  function juntar(nome, funcao, matricula) {
+    var texto = String(nome || "").trim();
+    if (!texto) return;
+    var existente = colaboradores.filter(function (colaborador) {
+      return normalizarTextoDoColaborador(colaborador.colaborador) ==
+        normalizarTextoDoColaborador(texto);
+    })[0];
+    if (existente) {
+      if (!existente.funcao && funcao) existente.funcao = funcao;
+      if (!existente.matricula && matricula) existente.matricula = matricula;
+      return;
+    }
+    colaboradores.push({ colaborador: texto, funcao: funcao || "",
+      matricula: matricula || "" });
+  }
+  carregarRegistrosDaAdministracao("colaboradoresDasRefeicoes")
+    .forEach(function (colaborador) {
+      juntar(colaborador.colaborador, colaborador.funcao, colaborador.matricula);
+    });
+  colaboradoresConhecidosDaSeguranca().forEach(function (conhecido) {
+    juntar(conhecido.colaborador, "", conhecido.matricula);
+  });
+  carregarRegistrosDaSeguranca("ordensDeServico").forEach(function (ordem) {
+    juntar(ordem.colaborador, funcaoDaOrdemDeServico(ordem), ordem.matricula);
+  });
+  carregarRegistrosDaAdministracao("refeicoesDosColaboradores")
+    .forEach(function (refeicao) {
+      juntar(refeicao.colaborador, refeicao.funcao, refeicao.matricula);
+    });
+  return colaboradores.sort(function (a, b) {
+    return a.colaborador.localeCompare(b.colaborador, "pt-BR");
+  });
+}
+
+// Marcações de um mês: mapa colaborador e data para almoço e café
+function marcacoesDoMesDasRefeicoes(mes) {
+  var marcacoes = {};
+  carregarRegistrosDaAdministracao("refeicoesDosColaboradores")
+    .forEach(function (refeicao) {
+      if (String(refeicao.data || "").slice(0, 7) != mes) return;
+      var chave = normalizarTextoDoColaborador(refeicao.colaborador) +
+        "|" + refeicao.data;
+      marcacoes[chave] = refeicao;
+    });
+  return marcacoes;
+}
+
+// Totais do mês: almoços, cafés e valor da medição das refeições
+function totaisDoMesDasRefeicoes(mes) {
+  var almocos = 0, cafes = 0;
+  carregarRegistrosDaAdministracao("refeicoesDosColaboradores")
+    .forEach(function (refeicao) {
+      if (String(refeicao.data || "").slice(0, 7) != mes) return;
+      if (refeicao.almoco) almocos += 1;
+      if (refeicao.cafe) cafes += 1;
+    });
+  var precos = precosDasRefeicoes();
+  return { almocos: almocos, cafes: cafes,
+    valor: almocos * (Number(precos.almoco) || 0) +
+      cafes * (Number(precos.cafe) || 0) };
+}
+
+function dadosDoPainelDasRefeicoes() {
+  var mes = mesDasRefeicoes();
+  var registrosDoMes = carregarRegistrosDaAdministracao(
+    "refeicoesDosColaboradores").filter(function (refeicao) {
+      return String(refeicao.data || "").slice(0, 7) == mes;
+    });
+  var ano = parseInt(mes.slice(0, 4)), numeroDoMes = parseInt(mes.slice(5, 7));
+  var diasNoMes = new Date(ano, numeroDoMes, 0).getDate();
+  var grupos = [];
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    var data = mes + "-" + String(dia).padStart(2, "0");
+    var doDia = registrosDoMes.filter(function (refeicao) {
+      return refeicao.data == data;
+    });
+    grupos.push({ rotulo: String(dia), valores: [
+      doDia.filter(function (refeicao) { return refeicao.almoco; }).length,
+      doDia.filter(function (refeicao) { return refeicao.cafe; }).length
+    ] });
+  }
+  var maiorValor = 1;
+  grupos.forEach(function (grupo) {
+    grupo.valores.forEach(function (valor) {
+      maiorValor = Math.max(maiorValor, valor);
+    });
+  });
+  return {
+    registrosDoMes: registrosDoMes,
+    almocosPorColaborador: somarRegistrosDaAdministracao(registrosDoMes,
+      "colaborador", function (refeicao) { return refeicao.almoco ? 1 : 0; }),
+    cafesPorColaborador: somarRegistrosDaAdministracao(registrosDoMes,
+      "colaborador", function (refeicao) { return refeicao.cafe ? 1 : 0; }),
+    graficoPorDia: {
+      periodos: [{ chave: "mes", nome: "Mês" }],
+      periodo: { chave: "mes", nome: "Mês" },
+      grupos: grupos, maiorValor: maiorValor,
+      series: [
+        { nome: "Almoço", classeDaColuna: "coluna-de-saida",
+          classeDaLegenda: "cor-saida", cor: "#d9552c" },
+        { nome: "Café", classeDaColuna: "coluna-de-transferencia",
+          classeDaLegenda: "cor-transferencia", cor: "#2f7df6" }
+      ]
+    }
+  };
+}
+
+function desenharPainelDasRefeicoes() {
+  var dados = dadosDoPainelDasRefeicoes();
+  if (!dados.registrosDoMes.length) {
+    return '<div class="estado-vazio">Nenhuma refeição marcada neste mês ainda.</div>';
+  }
+  var grafico = desenharGraficoPorPeriodoDaAdministracao(
+    "Almoço e café por dia do mês", dados.graficoPorDia,
+    "mesDasRefeicoes", "trocarMesDasRefeicoes", false)
+    .replace(/<div class="botoes-de-periodo">.*?<\/div>/, "");
+  return '<div class="grade-do-painel">' +
+    cartaoDeBarrasDaAdministracao("Almoços por colaborador no mês",
+      dados.almocosPorColaborador, "barra-de-saida",
+      "Nenhum almoço marcado neste mês.", false) +
+    cartaoDeBarrasDaAdministracao("Cafés por colaborador no mês",
+      dados.cafesPorColaborador, "barra-neutra",
+      "Nenhum café marcado neste mês.", false) +
+    grafico + "</div>";
+}
+
+// Grade do mês para imprimir, igual à da tela, com os dias marcados
+function tabelaDaGradeDeRefeicoesParaImpressao(titulo, tipo) {
+  var dados = dadosDaGradeDeRefeicoes(tipo);
+  var diasNoMes = dados.cabecalhos.length - 3;
+  var larguraDoDia = (65 / diasNoMes).toFixed(2);
+  var colunas = '<col style="width:18%"><col style="width:12%">' +
+    '<col style="width:5%">' + dados.finsDeSemana.map(function () {
+      return '<col style="width:' + larguraDoDia + '%">';
+    }).join("");
+  return '<div class="bloco-da-grade"><h2 class="titulo-da-grade">' + titulo + '</h2>' +
+    '<table class="tabela-da-grade"><colgroup>' + colunas +
+    "</colgroup><thead><tr>" +
+    dados.cabecalhos.map(function (cabecalho, posicao) {
+      var classe = posicao >= 3 && dados.finsDeSemana[posicao - 3]
+        ? ' class="fim-de-semana"' : "";
+      return "<th" + classe + ">" + escaparTexto(cabecalho) + "</th>";
+    }).join("") + "</tr></thead><tbody>" +
+    dados.linhas.map(function (linha, posicaoDaLinha) {
+      return "<tr" + (posicaoDaLinha == 0 ? ' class="totais"' : "") + ">" +
+        linha.map(function (valor, posicao) {
+          var classes = [];
+          if (posicao == 0) classes.push("nome");
+          if (posicao == 1) classes.push("funcao");
+          if (posicao >= 3 && dados.finsDeSemana[posicao - 3]) {
+            classes.push("fim-de-semana");
+          }
+          return "<td" + (classes.length ?
+            ' class="' + classes.join(" ") + '"' : "") + ">" +
+            escaparTexto(valor) + "</td>";
+        }).join("") + "</tr>";
+    }).join("") + "</tbody></table></div>";
+}
+
+function gerarDashboardDasRefeicoesEmPdf() {
+  var mes = mesDasRefeicoes();
+  var dados = dadosDoPainelDasRefeicoes();
+  var totais = totaisDoMesDasRefeicoes(mes);
+  var nomeDoMes = new Date(mes + "-15T12:00:00")
+    .toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard das Refeições — " + nomeDoMes,
+    ehDinheiro: false,
+    cartoes: [
+      { rotulo: "Almoços no mês", valor: String(totais.almocos) },
+      { rotulo: "Cafés no mês", valor: String(totais.cafes) },
+      { rotulo: "Medição do mês", valor: formatarDinheiro(totais.valor) },
+      { rotulo: "Colaboradores", valor: String(colaboradoresDaGradeDeRefeicoes().length) }
+    ],
+    paineis: [
+      { titulo: "Almoços por colaborador", itens: dados.almocosPorColaborador, cor: "#d9552c" },
+      { titulo: "Cafés por colaborador", itens: dados.cafesPorColaborador, cor: "#2f7df6" }
+    ],
+    grafico: { titulo: "Almoço e café por dia", dados: dados.graficoPorDia },
+    // No lugar da lista de marcações, as grades do mês como na tela
+    conteudoFinal:
+      tabelaDaGradeDeRefeicoesParaImpressao("Grade do mês — Almoço", "almoco") +
+      tabelaDaGradeDeRefeicoesParaImpressao("Grade do mês — Café", "cafe")
+  });
+}
+
+// Grade mensal de marcação, parecida com a planilha de refeições
+function desenharGradeDeRefeicoes() {
+  var mes = mesDasRefeicoes();
+  var ano = parseInt(mes.slice(0, 4)), numeroDoMes = parseInt(mes.slice(5, 7));
+  var diasNoMes = new Date(ano, numeroDoMes, 0).getDate();
+  var diasDaSemana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  var marcacoes = marcacoesDoMesDasRefeicoes(mes);
+  var tipo = estado.tipoDaRefeicaoNaGrade;
+  var cabecalhoDosDias = "";
+  var totaisDosDias = [];
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    var data = new Date(ano, numeroDoMes - 1, dia);
+    var fimDeSemana = data.getDay() == 0 || data.getDay() == 6;
+    cabecalhoDosDias += '<th class="' +
+      (fimDeSemana ? "fim-de-semana-das-refeicoes" : "") + '"><span>' +
+      diasDaSemana[data.getDay()] + "</span><b>" +
+      String(dia).padStart(2, "0") + "</b></th>";
+    totaisDosDias.push(0);
+  }
+  var linhas = colaboradoresDaGradeDeRefeicoes().map(function (colaborador) {
+    var totalDoColaborador = 0;
+    var celulas = "";
+    for (var diaDoMes = 1; diaDoMes <= diasNoMes; diaDoMes++) {
+      var dataDoDia = mes + "-" + String(diaDoMes).padStart(2, "0");
+      var marcacao = marcacoes[
+        normalizarTextoDoColaborador(colaborador.colaborador) + "|" + dataDoDia];
+      var marcado = marcacao && marcacao[tipo];
+      if (marcado) {
+        totalDoColaborador += 1;
+        totaisDosDias[diaDoMes - 1] += 1;
+      }
+      var dataDaCelula = new Date(ano, numeroDoMes - 1, diaDoMes);
+      var classe = dataDaCelula.getDay() == 0 || dataDaCelula.getDay() == 6
+        ? "fim-de-semana-das-refeicoes" : "";
+      celulas += '<td class="' + classe + '">' +
+        '<input type="checkbox" onmousedown="event.preventDefault()"' +
+        (marcado ? " checked" : "") + ' onchange="marcarRefeicao(\'' +
+        encodeURIComponent(colaborador.colaborador).replace(/'/g, "%27") + "', '" +
+        encodeURIComponent(colaborador.funcao).replace(/'/g, "%27") + "', '" +
+        encodeURIComponent(colaborador.matricula).replace(/'/g, "%27") + "', '" +
+        dataDoDia + "', this.checked, this)\"></td>";
+    }
+    return "<tr><td class=\"nome-do-colaborador-das-refeicoes coluna-fixa-do-nome-das-refeicoes\">" +
+      escaparTexto(colaborador.colaborador) + '</td><td class="coluna-fixa-da-funcao-das-refeicoes">' +
+      escaparTexto(colaborador.funcao) +
+      '</td><td class="total-do-colaborador-das-refeicoes coluna-fixa-do-total-das-refeicoes"><b>' +
+      totalDoColaborador + "</b></td>" + celulas + "</tr>";
+  }).join("");
+  var linhaDosTotais = '<tr class="totais-das-refeicoes"><td colspan="2" class="coluna-fixa-do-nome-e-da-funcao-das-refeicoes">' +
+    (tipo == "almoco" ? "Total de marmitas" : "Total de café") +
+    '</td><td class="total-geral-das-refeicoes coluna-fixa-do-total-das-refeicoes"><b>' +
+    totaisDosDias.reduce(function (total, valor) { return total + valor; }, 0) +
+    "</b></td>" + totaisDosDias.map(function (total, posicao) {
+      return '<td class="total-do-dia-das-refeicoes" data-dia="' +
+        (posicao + 1) + '">' + (total || "") + "</td>";
+    }).join("") + "</tr>";
+  return '<div class="acoes-da-tabela"><h2>Grade do mês — ' +
+    (tipo == "almoco" ? "Almoço" : "Café") + '</h2><div class="grupo-de-acoes">' +
+    '<button class="botao-exportar' + (tipo == "almoco" ? " ativo" : "") +
+    '" onclick="trocarTipoDaRefeicaoNaGrade(\'almoco\')">Almoço</button>' +
+    '<button class="botao-exportar' + (tipo == "cafe" ? " ativo" : "") +
+    '" onclick="trocarTipoDaRefeicaoNaGrade(\'cafe\')">Café</button>' +
+    '<button class="botao-exportar" onclick="exportarGradeDeRefeicoesParaExcel()">Exportar Excel</button>' +
+    '<button class="botao-exportar" onclick="exportarGradeDeRefeicoesParaPdf()">Exportar PDF</button>' +
+    "</div></div>" +
+    '<div class="rolagem-da-tabela" onmouseleave="atualizarPainelDasRefeicoes()"' +
+    ' onfocusout="sairDaGradeDeRefeicoes(event)">' +
+    '<table class="tabela-de-estoque grade-de-refeicoes">' +
+    "<thead><tr><th class=\"coluna-fixa-do-nome-das-refeicoes\">Nome</th>" +
+    '<th class="coluna-fixa-da-funcao-das-refeicoes">Função</th>' +
+    '<th class="coluna-fixa-do-total-das-refeicoes">Total</th>' +
+    cabecalhoDosDias + "</tr></thead><tbody>" + linhaDosTotais + linhas +
+    "</tbody></table></div>";
+}
+
+function trocarTipoDaRefeicaoNaGrade(tipo) {
+  estado.tipoDaRefeicaoNaGrade = tipo;
+  desenharTela();
+}
+
+
+// Seletores próprios de mês e ano, com anos futuros também
+function seletoresDoMesDaGradeDeRefeicoes(mes) {
+  var nomesDosMeses = ["janeiro", "fevereiro", "março", "abril", "maio",
+    "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var anoEscolhido = Number(mes.slice(0, 4));
+  var mesEscolhido = Number(mes.slice(5, 7));
+  var opcoesDosMeses = nomesDosMeses.map(function (nomeDoMes, posicao) {
+    var numeroDoMes = posicao + 1;
+    return '<option value="' + numeroDoMes + '"' +
+      (numeroDoMes == mesEscolhido ? " selected" : "") + ">" +
+      nomeDoMes + "</option>";
+  }).join("");
+  var anoAtual = new Date().getFullYear();
+  var opcoesDosAnos = "";
+  for (var ano = anoAtual - 5; ano <= anoAtual + 5; ano++) {
+    opcoesDosAnos += '<option value="' + ano + '"' +
+      (ano == anoEscolhido ? " selected" : "") + ">" + ano + "</option>";
+  }
+  return '<label class="campo-de-dois">Mês da grade' +
+    '<span class="seletores-do-mes-da-grade">' +
+    '<select id="campo-mes-da-grade" onchange="trocarMesEAnoDasRefeicoes()">' +
+    opcoesDosMeses + "</select>" +
+    '<select id="campo-ano-da-grade" onchange="trocarMesEAnoDasRefeicoes()">' +
+    opcoesDosAnos + "</select></span></label>";
+}
+
+// Troca o mês da grade juntando mês e ano escolhidos
+function trocarMesEAnoDasRefeicoes() {
+  var mes = document.getElementById("campo-mes-da-grade").value;
+  var ano = document.getElementById("campo-ano-da-grade").value;
+  estado.mesDasRefeicoes = ano + "-" + String(mes).padStart(2, "0");
+  desenharTela();
+}
+
+function trocarMesDasRefeicoes(mes) {
+  if (mes) estado.mesDasRefeicoes = mes;
+  desenharTela();
+}
+
+// Atualiza totais, cartões e gráficos sem redesenhar a tela
+function atualizarTotaisDasRefeicoesNoLugar(caixinha, data, diferenca) {
+  if (!diferenca) return;
+  var linha = caixinha ? caixinha.closest("tr") : null;
+  var totalDoColaborador = linha ?
+    linha.querySelector(".total-do-colaborador-das-refeicoes b") : null;
+  if (totalDoColaborador) {
+    totalDoColaborador.textContent =
+      (parseInt(totalDoColaborador.textContent, 10) || 0) + diferenca;
+  }
+  var dia = parseInt(String(data).slice(8, 10), 10);
+  var totalDoDia = document.querySelector(
+    '.total-do-dia-das-refeicoes[data-dia="' + dia + '"]');
+  if (totalDoDia) {
+    var novoTotalDoDia =
+      (parseInt(totalDoDia.textContent, 10) || 0) + diferenca;
+    totalDoDia.textContent = novoTotalDoDia || "";
+  }
+  var totalGeral = document.querySelector(".total-geral-das-refeicoes b");
+  if (totalGeral) {
+    totalGeral.textContent =
+      (parseInt(totalGeral.textContent, 10) || 0) + diferenca;
+  }
+  var totais = totaisDoMesDasRefeicoes(mesDasRefeicoes());
+  var valoresDosCartoes = document.querySelectorAll(
+    "#resumo-das-refeicoes .cartao-de-resumo b");
+  if (valoresDosCartoes.length >= 3) {
+    valoresDosCartoes[0].textContent = totais.almocos;
+    valoresDosCartoes[1].textContent = totais.cafes;
+    valoresDosCartoes[2].textContent = formatarDinheiro(totais.valor);
+  }
+  // Gráficos ficam para depois: redesenhar agora rolaria a tela
+  estado.painelDasRefeicoesDesatualizado = true;
+}
+
+// Atualiza os gráficos só quando o usuário sai da grade
+function atualizarPainelDasRefeicoes() {
+  if (!estado.painelDasRefeicoesDesatualizado) return;
+  estado.painelDasRefeicoesDesatualizado = false;
+  var painel = document.getElementById("painel-das-refeicoes");
+  if (painel) painel.innerHTML = desenharPainelDasRefeicoes();
+}
+
+// Foco saindo da grade também libera a atualização dos gráficos
+function sairDaGradeDeRefeicoes(evento) {
+  if (!evento.currentTarget.contains(evento.relatedTarget)) {
+    atualizarPainelDasRefeicoes();
+  }
+}
+
+// Marca ou desmarca a refeição do dia, guardando na hora
+function marcarRefeicao(nome, funcao, matricula, data, marcado, caixinha) {
+  var colaborador = decodeURIComponent(nome);
+  var tipo = estado.tipoDaRefeicaoNaGrade;
+  var refeicoes = carregarRegistrosDaAdministracao("refeicoesDosColaboradores");
+  var existente = refeicoes.filter(function (refeicao) {
+    return normalizarTextoDoColaborador(refeicao.colaborador) ==
+      normalizarTextoDoColaborador(colaborador) && refeicao.data == data;
+  })[0];
+  if (!existente) {
+    existente = { colaborador: colaborador,
+      funcao: decodeURIComponent(funcao),
+      matricula: decodeURIComponent(matricula),
+      data: data, almoco: false, cafe: false,
+      dataEHora: new Date().toISOString() };
+    refeicoes.push(existente);
+  }
+  var diferenca = (marcado ? 1 : 0) - (existente[tipo] ? 1 : 0);
+  existente[tipo] = marcado;
+  if (!existente.almoco && !existente.cafe) {
+    refeicoes = refeicoes.filter(function (refeicao) {
+      return refeicao !== existente;
+    });
+  }
+  salvarRegistrosDaAdministracao("refeicoesDosColaboradores", refeicoes);
+  atualizarTotaisDasRefeicoesNoLugar(caixinha, data, diferenca);
+}
+
+// Cadastra colaborador na grade, com função pelo PROCX quando houver
+function registrarColaboradorDasRefeicoes() {
+  var nome = textoDoCampoDaSeguranca("campo-colaborador-das-refeicoes");
+  if (!nome) { alert("Informe o nome do colaborador."); return; }
+  var funcao = textoDoCampoDaSeguranca("campo-funcao-das-refeicoes");
+  if (!funcao) {
+    var ordem = carregarRegistrosDaSeguranca("ordensDeServico")
+      .filter(function (registro) {
+        return normalizarTextoDoColaborador(registro.colaborador) ==
+          normalizarTextoDoColaborador(nome);
+      }).pop();
+    if (ordem) funcao = funcaoDaOrdemDeServico(ordem);
+  }
+  var colaboradores = carregarRegistrosDaAdministracao("colaboradoresDasRefeicoes");
+  var existente = colaboradores.filter(function (colaborador) {
+    return normalizarTextoDoColaborador(colaborador.colaborador) ==
+      normalizarTextoDoColaborador(nome);
+  })[0];
+  var dados = { colaborador: nome, funcao: funcao,
+    matricula: textoDoCampoDaSeguranca("campo-matricula-das-refeicoes") };
+  if (existente) Object.assign(existente, dados);
+  else colaboradores.push(dados);
+  salvarRegistrosDaAdministracao("colaboradoresDasRefeicoes", colaboradores);
+  desenharTela();
+}
+
+// Guarda os preços do almoço e do café para a medição mensal
+function salvarPrecosDasRefeicoes() {
+  salvarRegistrosDaAdministracao("precosDasRefeicoes", [{
+    almoco: numeroDoCampoDaAdministracao("campo-preco-do-almoco"),
+    cafe: numeroDoCampoDaAdministracao("campo-preco-do-cafe")
+  }]);
+  desenharTela();
+}
+
+// Dados da grade do mês para exportar, com almoço ou café
+function dadosDaGradeDeRefeicoes(tipo) {
+  var mes = mesDasRefeicoes();
+  var ano = parseInt(mes.slice(0, 4)), numeroDoMes = parseInt(mes.slice(5, 7));
+  var diasNoMes = new Date(ano, numeroDoMes, 0).getDate();
+  var diasDaSemana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  var marcacoes = marcacoesDoMesDasRefeicoes(mes);
+  var cabecalhos = ["Nome", "Função", "Total"];
+  var finsDeSemana = [];
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    var dataDoCabecalho = new Date(ano, numeroDoMes - 1, dia);
+    cabecalhos.push(diasDaSemana[dataDoCabecalho.getDay()] + " " +
+      String(dia).padStart(2, "0"));
+    finsDeSemana.push(dataDoCabecalho.getDay() == 0 ||
+      dataDoCabecalho.getDay() == 6);
+  }
+  var totaisDosDias = Array(diasNoMes).fill(0);
+  var linhas = colaboradoresDaGradeDeRefeicoes().map(function (colaborador) {
+    var totalDoColaborador = 0;
+    var diasMarcados = [];
+    for (var diaDoMes = 1; diaDoMes <= diasNoMes; diaDoMes++) {
+      var data = mes + "-" + String(diaDoMes).padStart(2, "0");
+      var marcacao = marcacoes[
+        normalizarTextoDoColaborador(colaborador.colaborador) + "|" + data];
+      var marcado = !!(marcacao && marcacao[tipo]);
+      diasMarcados.push(marcado ? "X" : "");
+      if (marcado) {
+        totalDoColaborador += 1;
+        totaisDosDias[diaDoMes - 1] += 1;
+      }
+    }
+    return [colaborador.colaborador, colaborador.funcao,
+      totalDoColaborador].concat(diasMarcados);
+  });
+  var totalGeral = totaisDosDias.reduce(function (total, valor) {
+    return total + valor;
+  }, 0);
+  linhas.unshift([tipo == "almoco" ? "Total de marmitas" : "Total de café",
+    "", totalGeral].concat(totaisDosDias.map(function (total) {
+      return total || "";
+    })));
+  return { cabecalhos: cabecalhos, linhas: linhas,
+    finsDeSemana: finsDeSemana };
+}
+
+// Exporta a grade do mês em Excel, com uma aba para almoço e outra para café
+function exportarGradeDeRefeicoesParaExcel() {
+  var mes = mesDasRefeicoes();
+  var planilhas = [
+    { nome: "Almoço", dados: dadosDaGradeDeRefeicoes("almoco") },
+    { nome: "Café", dados: dadosDaGradeDeRefeicoes("cafe") }
+  ].map(function (planilha) {
+    return { nome: planilha.nome,
+      linhas: [planilha.dados.cabecalhos].concat(planilha.dados.linhas) };
+  });
+  var arquivo = montarArquivoExcel(planilhas);
+  var ligacao = document.createElement("a");
+  ligacao.href = URL.createObjectURL(arquivo);
+  ligacao.download = "refeicoes-" + mes + ".xlsx";
+  ligacao.click();
+  URL.revokeObjectURL(ligacao.href);
+}
+
+// Exporta a grade do mês em PDF, com almoço e café na mesma folha
+function exportarGradeDeRefeicoesParaPdf() {
+  var mes = mesDasRefeicoes();
+  var nomeDoMes = new Date(mes + "-15T12:00:00")
+    .toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  var html = "<html><head><title>Refeições — " + nomeDoMes +
+    "</title><style>" +
+    "@page{size:A4 landscape;margin:6mm}" +
+    "*{-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+    "body{font-family:Arial,sans-serif;margin:0;color:#111}" +
+    "h1{font-size:18px;margin:0 0 10px}h2{font-size:14px;margin:12px 0 5px}" +
+    "table{width:100%;border-collapse:collapse;table-layout:fixed}" +
+    ".tabela-da-grade{font-size:8px;margin-bottom:14px}" +
+    ".tabela-da-grade th,.tabela-da-grade td{border:1px solid #999;" +
+    "padding:3px 2px;text-align:center;overflow-wrap:normal;" +
+    "word-break:normal;hyphens:none;vertical-align:middle}" +
+    ".tabela-da-grade th{background:#e8eef5}" +
+    ".tabela-da-grade td.nome{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".tabela-da-grade td.funcao{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".tabela-da-grade .fim-de-semana{background:#eee}" +
+    ".tabela-da-grade .totais td{font-weight:bold}" +
+    ".titulo-da-grade{page-break-after:avoid}" +
+    ".bloco-da-grade{page-break-inside:avoid;break-inside:avoid}" +
+    "</style></head><body><h1>Refeições — " + nomeDoMes + "</h1>" +
+    tabelaDaGradeDeRefeicoesParaImpressao("Almoço", "almoco") +
+    tabelaDaGradeDeRefeicoesParaImpressao("Café", "cafe") +
+    "</body></html>";
+  var janela = window.open("", "_blank");
+  janela.document.write(html);
+  janela.document.close();
+  janela.print();
+}
+
+function desenharTelaDeRefeicoes() {
+  var mes = mesDasRefeicoes();
+  var totais = totaisDoMesDasRefeicoes(mes);
+  var precos = precosDasRefeicoes();
+  var nomeDoMes = new Date(mes + "-15T12:00:00")
+    .toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  return '<div class="cabecalho-da-tela"><h1>Refeições</h1>' +
+    '<div class="acoes-do-estoque">' + desenharSeletorDeMoeda() +
+    '<button class="botao-exportar" onclick="gerarDashboardDasRefeicoesEmPdf()">Dashboard em PDF</button>' +
+    "</div></div>" +
+    '<div id="resumo-das-refeicoes">' + desenharResumoDaSeguranca([
+      { rotulo: "Almoços em " + nomeDoMes, valor: totais.almocos },
+      { rotulo: "Cafés em " + nomeDoMes, valor: totais.cafes },
+      { rotulo: "Medição do mês", valor: formatarDinheiro(totais.valor) },
+      { rotulo: "Colaboradores na grade",
+        valor: colaboradoresDaGradeDeRefeicoes().length }
+    ]) + "</div>" +
+  '<div id="painel-das-refeicoes">' + desenharPainelDasRefeicoes() + "</div>" +
+  '<div class="formulario-de-entrada formulario-da-seguranca">' +
+    campoDoNomeDoColaborador("campo-descricao", "campo-colaborador-das-refeicoes",
+      "campo-matricula-das-refeicoes", "Colaborador para a grade") +
+    '<button class="botao-registrar" onclick="registrarColaboradorDasRefeicoes()">Adicionar à grade</button>' +
+    campoDaMatriculaDoColaborador("campo-colaborador-das-refeicoes",
+      "campo-matricula-das-refeicoes") +
+    campoComSugestoesDaAdministracao("campo-descricao", "campo-funcao-das-refeicoes",
+      "Função", "Ex.: Pedreiro, Carpinteiro", "funcoesDosColaboradores") +
+    seletoresDoMesDaGradeDeRefeicoes(mes) +
+    '<label class="campo-de-dois">Preço do almoço (' + simboloDaMoeda() +
+      ')<input id="campo-preco-do-almoco" type="number" min="0" step="any" value="' +
+      (Number(precos.almoco) || 0) + '" onchange="salvarPrecosDasRefeicoes()"></label>' +
+    '<label class="campo-de-dois">Preço do café (' + simboloDaMoeda() +
+      ')<input id="campo-preco-do-cafe" type="number" min="0" step="any" value="' +
+      (Number(precos.cafe) || 0) + '" onchange="salvarPrecosDasRefeicoes()"></label>' +
+  "</div>" +
+  "<p>Marque na grade quem almoçou e quem tomou café em cada dia. " +
+  "Colaboradores já conhecidos do sistema entram na grade sozinhos.</p>" +
+  desenharGradeDeRefeicoes();
+}
+
+
+// ===== Engenharia: cronograma, concretagem e solicitações =====
+
+// Diferença em dias entre duas datas, sem contar a hora
+function diasEntreDatasDaEngenharia(dataInicial, dataFinal) {
+  var inicio = new Date(String(dataInicial || "").slice(0, 10) + "T12:00:00");
+  var fim = new Date(String(dataFinal || "").slice(0, 10) + "T12:00:00");
+  if (isNaN(inicio) || isNaN(fim)) return 0;
+  return Math.round((fim - inicio) / 86400000);
+}
+
+// Data somando dias, para os rompimentos previstos
+function somarDiasNaDataDaEngenharia(data, dias) {
+  var resultado = new Date(String(data || "").slice(0, 10) + "T12:00:00");
+  if (isNaN(resultado)) return "";
+  resultado.setDate(resultado.getDate() + dias);
+  return resultado.getFullYear() + "-" +
+    String(resultado.getMonth() + 1).padStart(2, "0") + "-" +
+    String(resultado.getDate()).padStart(2, "0");
+}
+
+// Campo de seleção do formulário da Engenharia
+function campoDeSelecaoDaEngenharia(classeDoCampo, idDoCampo, rotulo, opcoes, valorEscolhido) {
+  return '<label class="' + classeDoCampo + '">' + rotulo +
+    '<select id="' + idDoCampo + '">' + opcoes.map(function (opcao) {
+      return "<option" + (opcao == valorEscolhido ? " selected" : "") + ">" +
+        escaparTexto(opcao) + "</option>";
+    }).join("") + "</select></label>";
+}
+
+// Cabeçalho da tela com o botão do dashboard em PDF
+function cabecalhoDaEngenharia(titulo, funcaoDoPdf, comMoeda) {
+  return '<div class="cabecalho-da-tela"><h1>' + titulo + "</h1>" +
+    '<div class="acoes-do-estoque">' + (comMoeda ? desenharSeletorDeMoeda() : "") +
+    '<button class="botao-exportar" onclick="' + funcaoDoPdf +
+    '()">Dashboard em PDF</button></div></div>';
+}
+
+// ===== Cronograma em gráfico de Gantt =====
+
+// Situação da etapa pelo progresso e pelo prazo
+function situacaoDaEtapaDoCronograma(etapa) {
+  var progresso = progressoDaEtapaDoCronograma(etapa);
+  if (progresso >= 100) return "Concluída";
+  if (etapa.fim && etapa.fim < dataDeHoje()) return "Atrasada";
+  if (progresso > 0) return "Em andamento";
+  return "Não iniciada";
+}
+
+// Dias de atraso da etapa, zero se estiver no prazo
+function diasDeAtrasoDaEtapa(etapa) {
+  if (situacaoDaEtapaDoCronograma(etapa) != "Atrasada") return 0;
+  return diasEntreDatasDaEngenharia(etapa.fim, dataDeHoje());
+}
+
+// Avanço da obra ponderado pelo peso de cada etapa
+function avancoDoCronograma(etapas) {
+  var somaDosPesos = 0, somaDoAvanco = 0;
+  etapas.forEach(function (etapa) {
+    var peso = Number(etapa.peso) || 0;
+    somaDosPesos += peso;
+    somaDoAvanco += peso * progressoDaEtapaDoCronograma(etapa);
+  });
+  if (somaDosPesos > 0) return somaDoAvanco / somaDosPesos;
+  if (!etapas.length) return 0;
+  return etapas.reduce(function (total, etapa) {
+    return total + progressoDaEtapaDoCronograma(etapa);
+  }, 0) / etapas.length;
+}
+
+// Colunas da tabela de etapas do cronograma
+function colunasDoCronograma() {
+  return [
+    colunaDeTextoDaSeguranca("item", "Item"),
+    colunaDeTextoDaSeguranca("etapa", "Etapa"),
+    colunaDeTextoDaSeguranca("disciplina", "Disciplina"),
+    colunaDeNumeroDaSeguranca("peso", "Peso (%)"),
+    colunaDeNumeroDaSeguranca("quantidadePrevista", "Qtd. prevista"),
+    { campo: "quantidadeExecutada", nome: "Qtd. executada (RDO)",
+      valorDoFiltro: function (linha) {
+        return String(quantidadeExecutadaDoServico(linha.registro.etapa));
+      },
+      valorDaOrdenacao: function (linha) {
+        return quantidadeExecutadaDoServico(linha.registro.etapa);
+      } },
+    { campo: "progresso", nome: "Progresso (%)",
+      valorDoFiltro: function (linha) {
+        return String(Math.round(progressoDaEtapaDoCronograma(linha.registro)));
+      },
+      valorDaOrdenacao: function (linha) {
+        return progressoDaEtapaDoCronograma(linha.registro);
+      } },
+    colunaDeDataDaSeguranca("inicio", "Início"),
+    colunaDeDataDaSeguranca("fim", "Fim"),
+    { campo: "situacaoCalculada", nome: "Situação",
+      valorDoFiltro: function (linha) {
+        return situacaoDaEtapaDoCronograma(linha.registro);
+      },
+      valorDaOrdenacao: function (linha) {
+        return situacaoDaEtapaDoCronograma(linha.registro);
+      } },
+    { campo: "atrasoCalculado", nome: "Atraso (dias)",
+      valorDoFiltro: function (linha) {
+        return String(diasDeAtrasoDaEtapa(linha.registro));
+      },
+      valorDaOrdenacao: function (linha) {
+        return diasDeAtrasoDaEtapa(linha.registro);
+      } },
+    colunaDeTextoDaSeguranca("responsavel", "Responsável"),
+    colunaDeTextoDaSeguranca("obra", "Obra")
+  ];
+}
+
+// Gráfico de Gantt: etapas em linhas e barras no tempo
+function desenharGanttDoCronograma(etapas) {
+  var comDatas = etapas.filter(function (etapa) {
+    return etapa.inicio && etapa.fim && etapa.fim >= etapa.inicio;
+  });
+  if (!comDatas.length) {
+    return '<div class="cartao-do-painel cartao-do-grafico"><h2>Gráfico de Gantt</h2>' +
+      "<p>Registre etapas com início e fim para ver o Gantt.</p></div>";
+  }
+  var ordenadas = comDatas.slice().sort(function (a, b) {
+    return String(a.inicio).localeCompare(String(b.inicio)) ||
+      String(a.item || "").localeCompare(String(b.item || ""), "pt-BR",
+        { numeric: true });
+  });
+  var menorData = ordenadas.reduce(function (menor, etapa) {
+    return etapa.inicio < menor ? etapa.inicio : menor;
+  }, ordenadas[0].inicio);
+  var maiorData = ordenadas.reduce(function (maior, etapa) {
+    return etapa.fim > maior ? etapa.fim : maior;
+  }, ordenadas[0].fim);
+  // Folga nas pontas e a linha de hoje sempre dentro do gráfico
+  var inicioDoGrafico = somarDiasNaDataDaEngenharia(
+    menorData < dataDeHoje() ? menorData : dataDeHoje(), -3);
+  var fimDoGrafico = somarDiasNaDataDaEngenharia(
+    maiorData > dataDeHoje() ? maiorData : dataDeHoje(), 3);
+  var totalDeDias = Math.max(diasEntreDatasDaEngenharia(
+    inicioDoGrafico, fimDoGrafico), 1);
+  var larguraPorDia = totalDeDias > 730 ? 3 : totalDeDias > 365 ? 5
+    : totalDeDias > 180 ? 8 : totalDeDias > 90 ? 12 : 18;
+  var larguraDaArea = totalDeDias * larguraPorDia;
+  function posicaoDaData(data) {
+    return diasEntreDatasDaEngenharia(inicioDoGrafico, data) * larguraPorDia;
+  }
+  // Régua de meses no topo do gráfico
+  var meses = "";
+  var cursorDoMes = new Date(inicioDoGrafico.slice(0, 7) + "-01T12:00:00");
+  while (cursorDoMes <= new Date(fimDoGrafico + "T12:00:00")) {
+    var textoDoMes = cursorDoMes.getFullYear() + "-" +
+      String(cursorDoMes.getMonth() + 1).padStart(2, "0") + "-01";
+    var esquerdaDoMes = Math.max(posicaoDaData(textoDoMes), 0);
+    var rotuloDoMes = cursorDoMes.toLocaleDateString("pt-BR",
+      { month: "short", year: "2-digit" }).replace(".", "");
+    meses += '<span class="mes-do-gantt" style="left:' + esquerdaDoMes +
+      'px">' + escaparTexto(rotuloDoMes) + "</span>";
+    cursorDoMes.setMonth(cursorDoMes.getMonth() + 1);
+  }
+  var esquerdaDeHoje = posicaoDaData(dataDeHoje());
+  var linhas = ordenadas.map(function (etapa) {
+    var esquerda = posicaoDaData(etapa.inicio);
+    var largura = Math.max(
+      diasEntreDatasDaEngenharia(etapa.inicio, etapa.fim) * larguraPorDia, 10);
+    var progresso = Math.round(progressoDaEtapaDoCronograma(etapa));
+    var situacao = situacaoDaEtapaDoCronograma(etapa);
+    var classeDaBarra = situacao == "Atrasada" ? "barra-atrasada-do-gantt"
+      : situacao == "Concluída" ? "barra-concluida-do-gantt"
+      : "barra-do-gantt";
+    var nomeDaEtapa = (etapa.item ? etapa.item + " — " : "") + etapa.etapa;
+    return '<div class="linha-do-gantt">' +
+      '<div class="nome-da-etapa-do-gantt" title="' +
+      escaparTexto(nomeDaEtapa) + '">' + escaparTexto(nomeDaEtapa) + "</div>" +
+      '<div class="area-da-barra-do-gantt" style="width:' + larguraDaArea + 'px">' +
+      '<div class="' + classeDaBarra + '" style="left:' + esquerda +
+      "px;width:" + largura + 'px" title="' + escaparTexto(nomeDaEtapa) +
+      ": " + formatarData(etapa.inicio) + " a " + formatarData(etapa.fim) +
+      ", " + progresso + '% concluído">' +
+      '<span class="progresso-do-gantt" style="width:' + progresso + '%"></span>' +
+      '<b>' + progresso + "%</b></div></div></div>";
+  }).join("");
+  return '<div class="cartao-do-painel cartao-do-grafico"><h2>Gráfico de Gantt</h2>' +
+    '<div class="rolagem-do-gantt"><div class="grade-do-gantt">' +
+    '<div class="linha-do-gantt cabecalho-do-gantt">' +
+    '<div class="nome-da-etapa-do-gantt">Etapa</div>' +
+    '<div class="area-da-barra-do-gantt meses-do-gantt" style="width:' +
+    larguraDaArea + 'px">' + meses + "</div></div>" + linhas +
+    '<div class="linha-de-hoje-do-gantt" style="left:calc(230px + ' +
+    esquerdaDeHoje + 'px)" title="Hoje"></div>' +
+    "</div></div>" +
+    '<div class="legenda-do-grafico">' +
+    '<span><span class="quadradinho cor-entrada"></span>Concluída</span>' +
+    '<span><span class="quadradinho cor-transferencia"></span>Em andamento</span>' +
+    '<span><span class="quadradinho cor-saida"></span>Atrasada</span>' +
+    "<span>Linha vertical: hoje</span></div></div>";
+}
+
+// Painel do cronograma: cartões, Gantt e gráficos
+function desenharPainelDoCronograma() {
+  var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+  var atrasadas = etapas.filter(function (etapa) {
+    return situacaoDaEtapaDoCronograma(etapa) == "Atrasada";
+  });
+  var progressoPorDisciplina = {};
+  var pesoPorDisciplina = {};
+  etapas.forEach(function (etapa) {
+    var disciplina = String(etapa.disciplina || "Sem disciplina").trim();
+    var peso = Number(etapa.peso) || 1;
+    pesoPorDisciplina[disciplina] = (pesoPorDisciplina[disciplina] || 0) + peso;
+    progressoPorDisciplina[disciplina] =
+      (progressoPorDisciplina[disciplina] || 0) +
+      peso * progressoDaEtapaDoCronograma(etapa);
+  });
+  var itensPorDisciplina = Object.keys(pesoPorDisciplina).map(function (nome) {
+    return { nome: nome,
+      valor: Math.round(progressoPorDisciplina[nome] / pesoPorDisciplina[nome]) };
+  }).sort(function (a, b) { return b.valor - a.valor; });
+  var itensAtrasados = atrasadas.map(function (etapa) {
+    return { nome: etapa.etapa, valor: diasDeAtrasoDaEtapa(etapa) };
+  }).sort(function (a, b) { return b.valor - a.valor; });
+  var grafico = gruposPorPeriodoDaAdministracao(
+    etapas, "fim", "periodoDoGraficoDoCronograma", [
+      { nome: "Etapas vencendo", classeDaColuna: "coluna-de-transferencia",
+        classeDaLegenda: "cor-transferencia", cor: "#2f7df6",
+        valorDoRegistro: function () { return 1; } },
+      { nome: "Atrasadas", classeDaColuna: "coluna-de-saida",
+        classeDaLegenda: "cor-saida", cor: "#d9552c",
+        valorDoRegistro: function (etapa) {
+          return situacaoDaEtapaDoCronograma(etapa) == "Atrasada" ? 1 : 0;
+        } }
+    ]);
+  return desenharResumoDaSeguranca([
+      { rotulo: "Avanço da obra",
+        valor: Math.round(avancoDoCronograma(etapas)) + "%" },
+      { rotulo: "Etapas concluídas", valor: etapas.filter(function (etapa) {
+          return situacaoDaEtapaDoCronograma(etapa) == "Concluída";
+        }).length },
+      { rotulo: "Etapas atrasadas", valor: atrasadas.length },
+      { rotulo: "Total de etapas", valor: etapas.length }
+    ]) +
+    '<div class="grade-do-painel">' + desenharGanttDoCronograma(etapas) +
+    cartaoDeBarrasDaAdministracao("Progresso por disciplina (%)",
+      itensPorDisciplina, "barra-de-transferencia",
+      "Nenhuma etapa registrada ainda.", false) +
+    cartaoDeBarrasDaAdministracao("Atraso por etapa (dias)", itensAtrasados,
+      "barra-de-saida", "Nenhuma etapa atrasada.", false) +
+    desenharGraficoPorPeriodoDaAdministracao(
+      "Etapas vencendo por período", grafico,
+      "periodoDoGraficoDoCronograma", "trocarPeriodoDoGraficoDoCronograma",
+      false) + "</div>";
+}
+
+function trocarPeriodoDoGraficoDoCronograma(periodo) {
+  estado.periodoDoGraficoDoCronograma = periodo;
+  desenharTela();
+}
+
+// Tela do cronograma: painel, formulário e tabela de etapas
+function desenharTelaDoCronograma() {
+  return cabecalhoDaEngenharia("Cronograma", "gerarDashboardDoCronogramaEmPdf") +
+    desenharPainelDoCronograma() +
+    '<div class="formulario-de-entrada formulario-da-seguranca">' +
+    campoComSugestoesDaAdministracao("campo-descricao", "campo-etapa-do-cronograma",
+      "Etapa", "Ex.: Canteiro de obra", "etapasDoCronograma") +
+    '<button class="botao-registrar" onclick="registrarEtapaDoCronograma()">Registrar etapa</button>' +
+    '<label class="campo-de-dois">Item<input id="campo-item-do-cronograma" placeholder="Ex.: 1.0.1"></label>' +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-disciplina-do-cronograma",
+      "Disciplina", "Ex.: Civil", "disciplinasDoCronograma", "", "", true) +
+    '<label class="campo-de-dois">Peso (%)<input id="campo-peso-do-cronograma" type="number" min="0" step="any" placeholder="Ex.: 10"></label>' +
+    '<label class="campo-de-dois">Quantidade prevista<input id="campo-quantidade-prevista-do-cronograma" type="number" min="0" step="any" placeholder="Total do serviço"></label>' +
+    '<label class="campo-de-dois">Progresso manual (%)<input id="campo-progresso-do-cronograma" type="number" min="0" max="100" step="any" value="0"></label>' +
+    '<label class="campo-de-dois">Início<input id="campo-inicio-do-cronograma" type="date" value="' + dataDeHoje() + '"></label>' +
+    '<label class="campo-de-dois">Fim<input id="campo-fim-do-cronograma" type="date" value="' + dataDeHoje() + '"></label>' +
+    campoComSugestoesDaAdministracao("campo-de-tres", "campo-responsavel-do-cronograma",
+      "Responsável", "Quem responde pela etapa", "responsaveisDaEngenharia") +
+    campoDaObra("campo-obra-do-cronograma", "Obra", "Obra da etapa", "campo-de-tres") +
+    "</div>" +
+    "<p>Etapas em linhas com barras no tempo, como no Microsoft Project. " +
+    "Com quantidade prevista, o progresso vem sozinho da soma dos " +
+    "RDOs com o mesmo nome de serviço; sem ela, vale o progresso manual.</p>" +
+    desenharTabelaDoCronograma();
+}
+
+// Registra a etapa do cronograma
+function registrarEtapaDoCronograma() {
+  var etapa = textoDoCampoDaSeguranca("campo-etapa-do-cronograma");
+  var inicio = textoDoCampoDaSeguranca("campo-inicio-do-cronograma");
+  var fim = textoDoCampoDaSeguranca("campo-fim-do-cronograma");
+  if (!etapa) { alert("Informe a etapa."); return; }
+  if (inicio && fim && fim < inicio) {
+    alert("O fim não pode ser antes do início.");
+    return;
+  }
+  var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+  etapas.push({
+    item: textoDoCampoDaSeguranca("campo-item-do-cronograma"),
+    etapa: etapa,
+    disciplina: textoDoCampoDaSeguranca("campo-disciplina-do-cronograma"),
+    peso: numeroDoCampoDaAdministracao("campo-peso-do-cronograma"),
+    quantidadePrevista:
+      numeroDoCampoDaAdministracao("campo-quantidade-prevista-do-cronograma"),
+    progresso: Math.min(Math.max(
+      numeroDoCampoDaAdministracao("campo-progresso-do-cronograma"), 0), 100),
+    inicio: inicio, fim: fim,
+    responsavel: textoDoCampoDaSeguranca("campo-responsavel-do-cronograma"),
+    obra: textoDoCampoDaSeguranca("campo-obra-do-cronograma"),
+    dataEHora: new Date().toISOString()
+  });
+  salvarRegistrosDaAdministracao("etapasDoCronograma", etapas);
+  desenharTela();
+}
+
+// Tabela editável das etapas do cronograma
+function desenharTabelaDoCronograma() {
+  var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+  return desenharTabelaDaSeguranca({
+    titulo: "Etapas do cronograma", tabela: "cronogramaObra",
+    registros: etapas, colunas: colunasDoCronograma(),
+    classeDeSelecao: "selecao-do-cronograma",
+    idDoBotaoGerar: "botao-gerar-do-cronograma",
+    aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDoCronograma()",
+    aoApagar: "apagarRegistrosDaSeguranca('selecao-do-cronograma', " +
+      "'etapasDoCronograma', 'uma etapa', 'etapas')",
+    mensagemVazia: "Nenhuma etapa registrada ainda.",
+    celulas: function (etapa, posicao) {
+      var editar = "editarRegistroDaSeguranca(this, 'etapasDoCronograma')";
+      var situacao = situacaoDaEtapaDoCronograma(etapa);
+      var classeDaSituacao = situacao == "Atrasada" ? "validade-vencida"
+        : situacao == "Concluída" ? "situacao-concluida-da-engenharia" : "";
+      return celulaDeTextoDaSeguranca(etapa, posicao, "item", editar) +
+        celulaDeTextoDaSeguranca(etapa, posicao, "etapa", editar) +
+        celulaDeTextoDaSeguranca(etapa, posicao, "disciplina", editar) +
+        celulaDeNumeroDaSeguranca(etapa, posicao, "peso", editar) +
+        celulaDeNumeroDaSeguranca(etapa, posicao, "quantidadePrevista", editar) +
+        '<td class="celula-de-quantidade">' +
+          quantidadeExecutadaDoServico(etapa.etapa) + "</td>" +
+        '<td class="celula-de-quantidade">' +
+          Math.round(progressoDaEtapaDoCronograma(etapa)) + "</td>" +
+        celulaDeDataDaSeguranca(etapa, posicao, "inicio", editar) +
+        celulaDeDataDaSeguranca(etapa, posicao, "fim", editar) +
+        '<td class="' + classeDaSituacao + '">' + situacao + "</td>" +
+        '<td class="celula-de-quantidade">' + diasDeAtrasoDaEtapa(etapa) + "</td>" +
+        celulaDeTextoDaSeguranca(etapa, posicao, "responsavel", editar) +
+        celulaDeTextoDaSeguranca(etapa, posicao, "obra", editar);
+    }
+  });
+}
+
+// Planilha em branco do cronograma
+function gerarPlanilhaEmBrancoDoCronograma() {
+  gerarPlanilhaEmBrancoDaSeguranca("Cronograma da obra",
+    ["Item", "Etapa", "Disciplina", "Peso (%)", "Qtd. prevista",
+      "Início", "Fim", "Responsável"],
+    [1, 4, 2, 1, 2, 2, 2, 2]);
+}
+
+// Gantt simples para o Dashboard em PDF, barras em porcentagem
+function ganttDoCronogramaParaImpressao(etapas) {
+  var comDatas = etapas.filter(function (etapa) {
+    return etapa.inicio && etapa.fim && etapa.fim >= etapa.inicio;
+  });
+  if (!comDatas.length) return "";
+  var menorData = comDatas.reduce(function (menor, etapa) {
+    return etapa.inicio < menor ? etapa.inicio : menor;
+  }, comDatas[0].inicio);
+  var maiorData = comDatas.reduce(function (maior, etapa) {
+    return etapa.fim > maior ? etapa.fim : maior;
+  }, comDatas[0].fim);
+  var totalDeDias = Math.max(
+    diasEntreDatasDaEngenharia(menorData, maiorData), 1);
+  var linhas = comDatas.slice().sort(function (a, b) {
+    return String(a.inicio).localeCompare(String(b.inicio));
+  }).map(function (etapa) {
+    var esquerda = diasEntreDatasDaEngenharia(menorData, etapa.inicio) /
+      totalDeDias * 100;
+    var largura = Math.max(diasEntreDatasDaEngenharia(
+      etapa.inicio, etapa.fim) / totalDeDias * 100, 2);
+    var progresso = Math.round(progressoDaEtapaDoCronograma(etapa));
+    var situacao = situacaoDaEtapaDoCronograma(etapa);
+    var cor = situacao == "Atrasada" ? "#d9552c"
+      : situacao == "Concluída" ? "#2f9e6e" : "#2f7df6";
+    return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0">' +
+      '<span style="flex:0 0 180px;white-space:nowrap;overflow:hidden;' +
+      'text-overflow:ellipsis;font-size:11px">' +
+      escaparTexto((etapa.item ? etapa.item + " — " : "") + etapa.etapa) +
+      '</span><div style="position:relative;flex:1;height:16px;' +
+      'background:#eee;border-radius:4px">' +
+      '<div style="position:absolute;left:' + esquerda + "%;width:" + largura +
+      "%;height:16px;border-radius:4px;background:" + cor + '">' +
+      '<div style="width:' + progresso + '%;height:16px;' +
+      'background:rgba(0,0,0,.38);border-radius:4px"></div></div></div>' +
+      '<b style="font-size:11px">' + progresso + "%</b></div>";
+  }).join("");
+  return "<h2>Gráfico de Gantt — " + formatarData(menorData) + " a " +
+    formatarData(maiorData) + '</h2><div style="margin-bottom:14px">' +
+    linhas + "</div>";
+}
+
+// Dashboard do cronograma em PDF colorido
+function gerarDashboardDoCronogramaEmPdf() {
+  var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+  var atrasadas = etapas.filter(function (etapa) {
+    return situacaoDaEtapaDoCronograma(etapa) == "Atrasada";
+  });
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard do Cronograma", ehDinheiro: false,
+    cartoes: [
+      { rotulo: "Avanço da obra",
+        valor: Math.round(avancoDoCronograma(etapas)) + "%" },
+      { rotulo: "Etapas concluídas", valor: String(etapas.filter(function (etapa) {
+          return situacaoDaEtapaDoCronograma(etapa) == "Concluída";
+        }).length) },
+      { rotulo: "Etapas atrasadas", valor: String(atrasadas.length) },
+      { rotulo: "Total de etapas", valor: String(etapas.length) }
+    ],
+    paineis: [
+      { titulo: "Progresso por etapa (%)", cor: "#2f7df6",
+        itens: etapas.map(function (etapa) {
+          return { nome: etapa.etapa,
+            valor: Math.round(progressoDaEtapaDoCronograma(etapa)) };
+        }).sort(function (a, b) { return b.valor - a.valor; }) },
+      { titulo: "Atraso por etapa (dias)", cor: "#d9552c",
+        itens: atrasadas.map(function (etapa) {
+          return { nome: etapa.etapa, valor: diasDeAtrasoDaEtapa(etapa) };
+        }).sort(function (a, b) { return b.valor - a.valor; }) }
+    ],
+    grafico: { titulo: "Etapas vencendo por período",
+      dados: gruposPorPeriodoDaAdministracao(
+        etapas, "fim", "periodoDoGraficoDoCronograma", [
+          { nome: "Etapas vencendo", cor: "#2f7df6",
+            valorDoRegistro: function () { return 1; } },
+          { nome: "Atrasadas", cor: "#d9552c",
+            valorDoRegistro: function (etapa) {
+              return situacaoDaEtapaDoCronograma(etapa) == "Atrasada" ? 1 : 0;
+            } }
+        ]) },
+    conteudoFinal: ganttDoCronogramaParaImpressao(etapas) +
+      "<h2>Etapas do cronograma</h2><table><thead><tr>" +
+      ["Item", "Etapa", "Disciplina", "Peso (%)", "Progresso (%)",
+        "Início", "Fim", "Situação", "Atraso (dias)"].map(
+        function (cabecalho) {
+          return "<th>" + cabecalho + "</th>";
+        }).join("") + "</tr></thead><tbody>" +
+      (etapas.map(function (etapa) {
+        return "<tr><td>" + escaparTexto(etapa.item || "") + "</td><td>" +
+          escaparTexto(etapa.etapa || "") + "</td><td>" +
+          escaparTexto(etapa.disciplina || "") + "</td><td>" +
+          (Number(etapa.peso) || 0) + "</td><td>" +
+          Math.round(progressoDaEtapaDoCronograma(etapa)) + "</td><td>" +
+          formatarData(etapa.inicio) + "</td><td>" +
+          formatarData(etapa.fim) + "</td><td>" +
+          situacaoDaEtapaDoCronograma(etapa) + "</td><td>" +
+          diasDeAtrasoDaEtapa(etapa) + "</td></tr>";
+      }).join("") ||
+        '<tr><td colspan="9">Nenhum registro ainda.</td></tr>') +
+      "</tbody></table>"
+  });
+}
+
+// ===== Concretagem: rastreio e rompimentos =====
+
+// Data prevista do rompimento, somando os dias à concretagem
+function dataPrevistaDoRompimento(concretagem, dias) {
+  return somarDiasNaDataDaEngenharia(concretagem.data, dias);
+}
+
+// Situação da concretagem pelos rompimentos e pelo FCK
+function situacaoDaConcretagem(concretagem) {
+  var resultado28 = Number(concretagem.resultado28Dias) || 0;
+  var fck = Number(concretagem.fck) || 0;
+  if (resultado28 > 0) {
+    return fck > 0 && resultado28 < fck ? "Reprovada" : "Aprovada";
+  }
+  var prazos = [
+    { dias: 7, resultado: concretagem.resultado7Dias },
+    { dias: 14, resultado: concretagem.resultado14Dias },
+    { dias: 28, resultado: concretagem.resultado28Dias }
+  ];
+  for (var posicao = 0; posicao < prazos.length; posicao++) {
+    if (!(Number(prazos[posicao].resultado) > 0)) {
+      var prevista = dataPrevistaDoRompimento(concretagem, prazos[posicao].dias);
+      if (prevista && prevista < dataDeHoje()) {
+        return "Rompimento de " + prazos[posicao].dias + " dias vencido";
+      }
+      return "Aguardando " + prazos[posicao].dias + " dias";
+    }
+  }
+  return "Aguardando 28 dias";
+}
+
+// Colunas da tabela de rastreio de concretagem
+function colunasDaConcretagem() {
+  function colunaPrevista(dias) {
+    return { campo: "prevista" + dias + "Dias",
+      nome: "Prevista " + dias + " dias",
+      valorDoFiltro: function (linha) {
+        return formatarData(dataPrevistaDoRompimento(linha.registro, dias));
+      },
+      valorDaOrdenacao: function (linha) {
+        return dataPrevistaDoRompimento(linha.registro, dias);
+      } };
+  }
+  return [
+    colunaDeDataDaSeguranca("data", "Data da concretagem"),
+    colunaDeTextoDaSeguranca("local", "Estrutura"),
+    colunaDeTextoDaSeguranca("fornecedor", "Fornecedor"),
+    colunaDeNumeroDaSeguranca("volumePedido", "Volume pedido (m³)"),
+    colunaDeNumeroDaSeguranca("volumeAplicado", "Volume aplicado (m³)"),
+    colunaDeTextoDaSeguranca("indice", "Índice"),
+    colunaDeTextoDaSeguranca("betoneira", "Nº betoneira"),
+    colunaDeTextoDaSeguranca("setor", "Setor (kV)"),
+    colunaDeTextoDaSeguranca("numeroDaNotaFiscal", "Nº NF"),
+    colunaDeTextoDaSeguranca("numeroDoLacre", "Nº lacre"),
+    colunaDeTextoDaSeguranca("hora", "Hora"),
+    colunaDeNumeroDaSeguranca("quantidadeDeCorposDeProva", "Qtd. CP"),
+    colunaDeTextoDaSeguranca("ondeEstaoCorposDeProva", "Onde estão os CP"),
+    colunaDeNumeroDaSeguranca("slump", "Slump (cm)"),
+    colunaDeNumeroDaSeguranca("fck", "FCK (MPa)"),
+    colunaPrevista(7),
+    colunaDeNumeroDaSeguranca("resultado7Dias", "7 dias (MPa)"),
+    colunaPrevista(14),
+    colunaDeNumeroDaSeguranca("resultado14Dias", "14 dias (MPa)"),
+    colunaPrevista(28),
+    colunaDeNumeroDaSeguranca("resultado28Dias", "28 dias (MPa)"),
+    { campo: "situacaoCalculada", nome: "Situação",
+      valorDoFiltro: function (linha) {
+        return situacaoDaConcretagem(linha.registro);
+      },
+      valorDaOrdenacao: function (linha) {
+        return situacaoDaConcretagem(linha.registro);
+      } },
+    { campo: "rdoDoDia", nome: "RDO do dia",
+      valorDoFiltro: function (linha) {
+        return relatoriosDiariosDaObra().some(function (r) {
+          return r.data == linha.registro.data;
+        }) ? "Com RDO" : "Sem RDO";
+      },
+      valorDaOrdenacao: function (linha) {
+        return relatoriosDiariosDaObra().some(function (r) {
+          return r.data == linha.registro.data;
+        }) ? 1 : 0;
+      } },
+    { campo: "fotoDaConcretagem", nome: "Foto",
+      valorDoFiltro: function (linha) {
+        return linha.registro.foto ? "Com foto" : "Sem foto";
+      },
+      valorDaOrdenacao: function (linha) {
+        return linha.registro.foto ? 1 : 0;
+      } },
+    colunaDeTextoDaSeguranca("observacao", "Observações")
+  ];
+}
+
+// Painel da concretagem: cartões e gráficos de rompimento
+function desenharPainelDaConcretagem() {
+  var concretagens = carregarRegistrosDaAdministracao("concretagensRegistradas");
+  var vencidas = concretagens.filter(function (concretagem) {
+    return situacaoDaConcretagem(concretagem).indexOf("vencido") != -1;
+  });
+  var aguardando = concretagens.filter(function (concretagem) {
+    return situacaoDaConcretagem(concretagem).indexOf("Aguardando") == 0;
+  });
+  var porLocal = somarRegistrosDaAdministracao(concretagens, "local",
+    function () { return 1; });
+  var somaPorFck = {}, contagemPorFck = {};
+  concretagens.forEach(function (concretagem) {
+    var resultado = Number(concretagem.resultado28Dias) || 0;
+    if (!resultado) return;
+    var fck = "FCK " + (Number(concretagem.fck) || 0) + " MPa";
+    somaPorFck[fck] = (somaPorFck[fck] || 0) + resultado;
+    contagemPorFck[fck] = (contagemPorFck[fck] || 0) + 1;
+  });
+  var mediaPorFck = Object.keys(somaPorFck).map(function (nome) {
+    return { nome: nome,
+      valor: Math.round(somaPorFck[nome] / contagemPorFck[nome] * 10) / 10 };
+  }).sort(function (a, b) { return b.valor - a.valor; });
+  var grafico = gruposPorPeriodoDaAdministracao(
+    concretagens, "data", "periodoDoGraficoDaConcretagem", [
+      { nome: "Concretagens", classeDaColuna: "coluna-de-transferencia",
+        classeDaLegenda: "cor-transferencia", cor: "#2f7df6",
+        valorDoRegistro: function () { return 1; } },
+      { nome: "Corpos de prova", classeDaColuna: "coluna-de-entrada",
+        classeDaLegenda: "cor-entrada", cor: "#2f9e6e",
+        valorDoRegistro: function (concretagem) {
+          return Number(concretagem.quantidadeDeCorposDeProva) || 0;
+        } }
+    ]);
+  return desenharResumoDaSeguranca([
+      { rotulo: "Concretagens", valor: concretagens.length },
+      { rotulo: "Aguardando rompimento", valor: aguardando.length },
+      { rotulo: "Rompimentos vencidos", valor: vencidas.length },
+      { rotulo: "Aprovadas / reprovadas",
+        valor: concretagens.filter(function (concretagem) {
+            return situacaoDaConcretagem(concretagem) == "Aprovada";
+          }).length + " / " + concretagens.filter(function (concretagem) {
+            return situacaoDaConcretagem(concretagem) == "Reprovada";
+          }).length }
+    ]) +
+    '<div class="grade-do-painel">' +
+    cartaoDeBarrasDaAdministracao("Concretagens por estrutura", porLocal,
+      "barra-de-transferencia", "Nenhuma concretagem registrada ainda.", false) +
+    cartaoDeBarrasDaAdministracao("Média de 28 dias por FCK (MPa)",
+      mediaPorFck, "barra-de-entrada",
+      "Nenhum rompimento de 28 dias ainda.", false) +
+    desenharGraficoPorPeriodoDaAdministracao(
+      "Concretagens por período", grafico,
+      "periodoDoGraficoDaConcretagem", "trocarPeriodoDoGraficoDaConcretagem",
+      false) + "</div>";
+}
+
+function trocarPeriodoDoGraficoDaConcretagem(periodo) {
+  estado.periodoDoGraficoDaConcretagem = periodo;
+  desenharTela();
+}
+
+// Tela da concretagem: painel, formulário e tabela de rastreio
+function desenharTelaDeConcretagem() {
+  return cabecalhoDaEngenharia("Rastreabilidade do Concreto",
+      "gerarDashboardDaConcretagemEmPdf") +
+    desenharPainelDaConcretagem() +
+    '<div class="formulario-de-entrada formulario-da-seguranca">' +
+    campoComSugestoesDaAdministracao("campo-descricao",
+      "campo-local-da-concretagem", "Estrutura",
+      "Ex.: Bloco, viga, laje, base do transformador", "estruturasDoConcreto", "", "", true) +
+    '<button class="botao-registrar" onclick="registrarConcretagem()">Registrar concretagem</button>' +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-indice-da-concretagem", "Índice", "Ex.: 1.0c",
+      "indicesDaConcretagem") +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-betoneira-da-concretagem", "Nº betoneira", "Ex.: BT-1196",
+      "betoneirasDaConcretagem") +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-setor-da-concretagem", "Setor (kV)", "Ex.: 138",
+      "setoresDaConcretagem", "", "", true) +
+    '<label class="campo-de-dois">Data da concretagem<input id="campo-data-da-concretagem" type="date" value="' + dataDeHoje() + '"></label>' +
+    '<label class="campo-de-dois">Hora<input id="campo-hora-da-concretagem" type="time"></label>' +
+    '<label class="campo-de-dois">Nº NF<input id="campo-nota-da-concretagem" placeholder="Nota fiscal do concreto"></label>' +
+    '<label class="campo-de-dois">Nº lacre<input id="campo-lacre-da-concretagem" placeholder="Lacre da betoneira"></label>' +
+    '<label class="campo-de-dois">Qtd. corpos de prova<input id="campo-corpos-da-concretagem" type="number" min="0" step="1" value="0"></label>' +
+    '<label class="campo-de-dois">Slump (cm)<input id="campo-slump-da-concretagem" type="number" min="0" step="any" value="0"></label>' +
+    '<label class="campo-de-dois">FCK (MPa)<input id="campo-fck-da-concretagem" type="number" min="0" step="any" placeholder="Ex.: 25"></label>' +
+    '<label class="campo-de-dois">Rompimento 7 dias (MPa)<input id="campo-resultado7-da-concretagem" type="number" min="0" step="any" value="0"></label>' +
+    '<label class="campo-de-dois">Rompimento 14 dias (MPa)<input id="campo-resultado14-da-concretagem" type="number" min="0" step="any" value="0"></label>' +
+    '<label class="campo-de-dois">Rompimento 28 dias (MPa)<input id="campo-resultado28-da-concretagem" type="number" min="0" step="any" value="0"></label>' +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-fornecedor-da-concretagem", "Fornecedor",
+      "Quem forneceu o concreto", "fornecedoresDoConcreto") +
+    '<label class="campo-de-dois">Volume pedido (m³)<input id="campo-volume-pedido-da-concretagem" type="number" min="0" step="any" value="0"></label>' +
+    '<label class="campo-de-dois">Volume aplicado (m³)<input id="campo-volume-aplicado-da-concretagem" type="number" min="0" step="any" value="0"></label>' +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-onde-corpos-da-concretagem", "Onde estão os corpos de prova",
+      "Ex.: Laboratório, canteiro", "locaisDosCorposDeProva") +
+    '<label class="campo-descricao">Observações<input id="campo-observacao-da-concretagem" placeholder="Observações da concretagem"></label>' +
+    campoDeFotoDaEngenharia("concreto", "Foto da concretagem") +
+    "</div>" +
+    "<p>As datas previstas dos rompimentos de 7, 14 e 28 dias são " +
+    "calculadas da data da concretagem; resultado de 28 dias abaixo do " +
+    "FCK marca a concretagem como reprovada.</p>" +
+    desenharTabelaDaConcretagem();
+}
+
+// Registra a concretagem com os rompimentos conhecidos
+function registrarConcretagem() {
+  var local = textoDoCampoDaSeguranca("campo-local-da-concretagem");
+  var data = textoDoCampoDaSeguranca("campo-data-da-concretagem");
+  if (!local || !data) {
+    alert("Informe o local e a data da concretagem.");
+    return;
+  }
+  var concretagens = carregarRegistrosDaAdministracao("concretagensRegistradas");
+  concretagens.push({
+    local: local,
+    indice: textoDoCampoDaSeguranca("campo-indice-da-concretagem"),
+    betoneira: textoDoCampoDaSeguranca("campo-betoneira-da-concretagem"),
+    setor: textoDoCampoDaSeguranca("campo-setor-da-concretagem"),
+    data: data,
+    hora: textoDoCampoDaSeguranca("campo-hora-da-concretagem"),
+    numeroDaNotaFiscal: textoDoCampoDaSeguranca("campo-nota-da-concretagem"),
+    numeroDoLacre: textoDoCampoDaSeguranca("campo-lacre-da-concretagem"),
+    quantidadeDeCorposDeProva:
+      numeroDoCampoDaAdministracao("campo-corpos-da-concretagem"),
+    slump: numeroDoCampoDaAdministracao("campo-slump-da-concretagem"),
+    fck: numeroDoCampoDaAdministracao("campo-fck-da-concretagem"),
+    resultado7Dias:
+      numeroDoCampoDaAdministracao("campo-resultado7-da-concretagem"),
+    resultado14Dias:
+      numeroDoCampoDaAdministracao("campo-resultado14-da-concretagem"),
+    resultado28Dias:
+      numeroDoCampoDaAdministracao("campo-resultado28-da-concretagem"),
+    estrutura: local,
+    fornecedor: textoDoCampoDaSeguranca("campo-fornecedor-da-concretagem"),
+    volumePedido:
+      numeroDoCampoDaAdministracao("campo-volume-pedido-da-concretagem"),
+    volumeAplicado:
+      numeroDoCampoDaAdministracao("campo-volume-aplicado-da-concretagem"),
+    ondeEstaoCorposDeProva:
+      textoDoCampoDaSeguranca("campo-onde-corpos-da-concretagem"),
+    foto: fotoPendenteDoConcreto,
+    observacao: textoDoCampoDaSeguranca("campo-observacao-da-concretagem"),
+    dataEHora: new Date().toISOString()
+  });
+  try {
+    salvarRegistrosDaAdministracao("concretagensRegistradas", concretagens);
+  } catch (erro) {
+    alert("Não coube no aparelho. Tente uma foto menor.");
+    return;
+  }
+  fotoPendenteDoConcreto = "";
+  desenharTela();
+}
+
+// Tabela editável do rastreio de concretagem
+function desenharTabelaDaConcretagem() {
+  var concretagens = carregarRegistrosDaAdministracao("concretagensRegistradas");
+  return desenharTabelaDaSeguranca({
+    titulo: "Rastreio de concretagem", tabela: "concretagensObra",
+    registros: concretagens, colunas: colunasDaConcretagem(),
+    classeDeSelecao: "selecao-da-concretagem",
+    idDoBotaoGerar: "botao-gerar-da-concretagem",
+    aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDaConcretagem()",
+    aoApagar: "apagarRegistrosDaSeguranca('selecao-da-concretagem', " +
+      "'concretagensRegistradas', 'uma concretagem', 'concretagens')",
+    mensagemVazia: "Nenhuma concretagem registrada ainda.",
+    celulas: function (concretagem, posicao) {
+      var editar = "editarRegistroDaSeguranca(this, 'concretagensRegistradas')";
+      var situacao = situacaoDaConcretagem(concretagem);
+      var classeDaSituacao = situacao.indexOf("vencido") != -1 ||
+          situacao == "Reprovada" ? "validade-vencida"
+        : situacao == "Aprovada" ? "situacao-concluida-da-engenharia"
+        : situacao.indexOf("Aguardando") == 0 ? "validade-vencendo" : "";
+      function celulaPrevista(dias) {
+        var prevista = dataPrevistaDoRompimento(concretagem, dias);
+        var resultado = Number(concretagem["resultado" + dias + "Dias"]) || 0;
+        var classe = !resultado && prevista && prevista < dataDeHoje()
+          ? "validade-vencida" : "";
+        return '<td class="' + classe + '">' + formatarData(prevista) + "</td>";
+      }
+      return celulaDeDataDaSeguranca(concretagem, posicao, "data", editar) +
+        celulaDeTextoDaSeguranca(concretagem, posicao, "local", editar) +
+        celulaDeTextoDaSeguranca(concretagem, posicao, "fornecedor", editar) +
+        celulaDeNumeroDaSeguranca(concretagem, posicao, "volumePedido", editar) +
+        celulaDeNumeroDaSeguranca(concretagem, posicao, "volumeAplicado", editar) +
+        celulaDeTextoDaSeguranca(concretagem, posicao, "indice", editar) +
+        celulaDeTextoDaSeguranca(concretagem, posicao, "betoneira", editar) +
+        celulaDeTextoDaSeguranca(concretagem, posicao, "setor", editar) +
+        celulaDeTextoDaSeguranca(concretagem, posicao,
+          "numeroDaNotaFiscal", editar) +
+        celulaDeTextoDaSeguranca(concretagem, posicao, "numeroDoLacre", editar) +
+        celulaDeTextoDaSeguranca(concretagem, posicao, "hora", editar) +
+        celulaDeNumeroDaSeguranca(concretagem, posicao,
+          "quantidadeDeCorposDeProva", editar) +
+        celulaDeTextoDaSeguranca(concretagem, posicao,
+          "ondeEstaoCorposDeProva", editar) +
+        celulaDeNumeroDaSeguranca(concretagem, posicao, "slump", editar) +
+        celulaDeNumeroDaSeguranca(concretagem, posicao, "fck", editar) +
+        celulaPrevista(7) +
+        celulaDeNumeroDaSeguranca(concretagem, posicao, "resultado7Dias", editar) +
+        celulaPrevista(14) +
+        celulaDeNumeroDaSeguranca(concretagem, posicao, "resultado14Dias", editar) +
+        celulaPrevista(28) +
+        celulaDeNumeroDaSeguranca(concretagem, posicao, "resultado28Dias", editar) +
+        '<td class="' + classeDaSituacao + '">' + situacao + "</td>" +
+        "<td>" + (relatoriosDiariosDaObra().some(function (r) {
+            return r.data == concretagem.data;
+          }) ? "Com RDO" : "Sem RDO") + "</td>" +
+        "<td>" + (concretagem.foto
+          ? '<img class="miniatura-da-foto" src="' + concretagem.foto + '" alt="Foto da concretagem">'
+          : "Sem foto") + "</td>" +
+        celulaDeTextoDaSeguranca(concretagem, posicao, "observacao", editar);
+    }
+  });
+}
+
+// Planilha em branco da concretagem
+function gerarPlanilhaEmBrancoDaConcretagem() {
+  gerarPlanilhaEmBrancoDaSeguranca("Rastreabilidade do Concreto",
+    ["Data", "Estrutura", "Fornecedor", "Volume pedido", "Volume aplicado", "Índice", "Betoneira", "Setor (kV)",
+      "Nº NF", "Nº lacre", "Qtd. CP", "Slump (cm)", "FCK (MPa)",
+      "7 dias (MPa)", "14 dias (MPa)", "28 dias (MPa)"],
+    [2, 4, 3, 2, 2, 1, 2, 1, 2, 2, 1, 1, 1, 1, 1, 1]);
+}
+
+// Dashboard da concretagem em PDF colorido
+function gerarDashboardDaConcretagemEmPdf() {
+  var concretagens = carregarRegistrosDaAdministracao("concretagensRegistradas");
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard da Rastreabilidade do Concreto", ehDinheiro: false,
+    cartoes: [
+      { rotulo: "Concretagens", valor: String(concretagens.length) },
+      { rotulo: "Aguardando rompimento",
+        valor: String(concretagens.filter(function (concretagem) {
+          return situacaoDaConcretagem(concretagem)
+            .indexOf("Aguardando") == 0;
+        }).length) },
+      { rotulo: "Rompimentos vencidos",
+        valor: String(concretagens.filter(function (concretagem) {
+          return situacaoDaConcretagem(concretagem).indexOf("vencido") != -1;
+        }).length) },
+      { rotulo: "Aprovadas", valor: String(concretagens.filter(
+          function (concretagem) {
+            return situacaoDaConcretagem(concretagem) == "Aprovada";
+          }).length) }
+    ],
+    paineis: [
+      { titulo: "Concretagens por estrutura", cor: "#2f7df6",
+        itens: somarRegistrosDaAdministracao(concretagens, "local",
+          function () { return 1; }) },
+      { titulo: "Corpos de prova por local", cor: "#2f9e6e",
+        itens: somarRegistrosDaAdministracao(concretagens, "local",
+          function (concretagem) {
+            return Number(concretagem.quantidadeDeCorposDeProva) || 0;
+          }) }
+    ],
+    grafico: { titulo: "Concretagens por período",
+      dados: gruposPorPeriodoDaAdministracao(
+        concretagens, "data", "periodoDoGraficoDaConcretagem", [
+          { nome: "Concretagens", cor: "#2f7df6",
+            valorDoRegistro: function () { return 1; } },
+          { nome: "Corpos de prova", cor: "#2f9e6e",
+            valorDoRegistro: function (concretagem) {
+              return Number(concretagem.quantidadeDeCorposDeProva) || 0;
+            } }
+        ]) },
+    tituloDaTabela: "Rastreio de concretagem",
+    cabecalhosDaTabela: ["Data", "Local", "Índice", "Nº NF", "Nº lacre",
+      "Qtd. CP", "Slump (cm)", "FCK (MPa)", "7 dias", "14 dias", "28 dias",
+      "Situação"],
+    linhasDaTabela: concretagens.map(function (concretagem) {
+      return "<tr><td>" + formatarData(concretagem.data) + "</td><td>" +
+        escaparTexto(concretagem.local || "") + "</td><td>" +
+        escaparTexto(concretagem.indice || "") + "</td><td>" +
+        escaparTexto(concretagem.numeroDaNotaFiscal || "") + "</td><td>" +
+        escaparTexto(concretagem.numeroDoLacre || "") + "</td><td>" +
+        (Number(concretagem.quantidadeDeCorposDeProva) || 0) + "</td><td>" +
+        (Number(concretagem.slump) || 0) + "</td><td>" +
+        (Number(concretagem.fck) || 0) + "</td><td>" +
+        (Number(concretagem.resultado7Dias) || 0) + "</td><td>" +
+        (Number(concretagem.resultado14Dias) || 0) + "</td><td>" +
+        (Number(concretagem.resultado28Dias) || 0) + "</td><td>" +
+        situacaoDaConcretagem(concretagem) + "</td></tr>";
+    })
+  });
+}
+
+// ===== RDO: entrada diária que alimenta os outros módulos =====
+var fotoPendenteDoRdo = "";
+var fotoPendenteDoConcreto = "";
+
+// Todos os RDOs guardados no aparelho
+function relatoriosDiariosDaObra() {
+  return carregarRegistrosDaAdministracao("relatoriosDiariosDaObra");
+}
+
+// Quantidade executada de um serviço, somando as atividades dos RDOs
+function quantidadeExecutadaDoServico(nomeDoServico) {
+  var procurado = normalizarTextoDoColaborador(nomeDoServico);
+  return relatoriosDiariosDaObra().reduce(function (total, relatorio) {
+    return total + atividadesDoRdo(relatorio).reduce(function (soma, atividade) {
+      return normalizarTextoDoColaborador(atividade.servico) == procurado
+        ? soma + (Number(atividade.quantidade) || 0) : soma;
+    }, 0);
+  }, 0);
+}
+
+// Progresso da etapa: RDO manda quando há quantidade prevista
+function progressoDaEtapaDoCronograma(etapa) {
+  var prevista = Number(etapa.quantidadePrevista) || 0;
+  if (prevista > 0) {
+    return Math.min(Math.max(
+      quantidadeExecutadaDoServico(etapa.etapa) / prevista * 100, 0), 100);
+  }
+  return Math.min(Math.max(Number(etapa.progresso) || 0, 0), 100);
+}
+
+// Reduz a foto antes de guardar, para não estourar o aparelho
+function lerFotoReduzida(campoDaFoto, destino) {
+  var arquivo = campoDaFoto.files && campoDaFoto.files[0];
+  if (!arquivo) return;
+  var leitor = new FileReader();
+  leitor.onload = function () {
+    var imagem = new Image();
+    imagem.onload = function () {
+      var maiorLado = 900;
+      var escala = Math.min(1, maiorLado /
+        Math.max(imagem.width, imagem.height, 1));
+      var tela = document.createElement("canvas");
+      tela.width = Math.max(1, Math.round(imagem.width * escala));
+      tela.height = Math.max(1, Math.round(imagem.height * escala));
+      tela.getContext("2d").drawImage(imagem, 0, 0, tela.width, tela.height);
+      var fotoReduzida = tela.toDataURL("image/jpeg", 0.72);
+      if (destino == "rdo") fotoPendenteDoRdo = fotoReduzida;
+      else fotoPendenteDoConcreto = fotoReduzida;
+      var previa = document.getElementById("previa-da-foto-" + destino);
+      if (previa) { previa.src = fotoReduzida; previa.classList.remove("escondido"); }
+    };
+    imagem.src = leitor.result;
+  };
+  leitor.readAsDataURL(arquivo);
+}
+
+// Campo de foto com prévia da imagem escolhida
+function campoDeFotoDaEngenharia(destino, rotulo) {
+  return '<label class="campo-de-dois">' + rotulo +
+    '<input type="file" accept="image/*" onchange="lerFotoReduzida(this, \'' +
+    destino + '\')"></label>' +
+    '<div class="campo-de-dois previa-da-foto"><img id="previa-da-foto-' +
+    destino + '" class="escondido" alt="Foto escolhida"></div>';
+}
+
+// Atividades de um RDO, aceitando também o formato antigo
+function atividadesDoRdo(relatorio) {
+  if (relatorio && Array.isArray(relatorio.atividades) &&
+      relatorio.atividades.length) return relatorio.atividades;
+  if (!relatorio || (!relatorio.frente && !relatorio.servico)) return [];
+  return [{ frente: relatorio.frente || "", servico: relatorio.servico || "",
+    quantidade: Number(relatorio.quantidade) || 0,
+    descricao: relatorio.descricaoDaAtividade || "" }];
+}
+
+// Soma as quantidades de uma lista do RDO
+function totalDaListaDoRdo(lista) {
+  return (lista || []).reduce(function (total, item) {
+    return total + (Number(item.quantidade) || 0);
+  }, 0);
+}
+
+// Efetivo total do dia, mão de obra indireta mais direta
+function totalDoEfetivoDoRdo(relatorio) {
+  return totalDaListaDoRdo(relatorio.efetivoIndireto) +
+    totalDaListaDoRdo(relatorio.efetivoDireto);
+}
+
+// Número do RDO, com sequência para registros antigos
+function numeroDoRdoDoRegistro(relatorio, posicao) {
+  return Number(relatorio.numeroDoRdo) || (posicao + 1);
+}
+
+// Próximo número da sequência de RDOs
+function proximoNumeroDoRdo() {
+  return relatoriosDiariosDaObra().reduce(function (maior, relatorio, posicao) {
+    return Math.max(maior, numeroDoRdoDoRegistro(relatorio, posicao));
+  }, 0) + 1;
+}
+
+// Dias decorridos da assinatura do contrato até o RDO
+function diasDecorridosDoRdo(relatorio) {
+  if (!relatorio.dataAssinaturaContrato || !relatorio.data) return "";
+  var inicio = new Date(relatorio.dataAssinaturaContrato + "T12:00:00");
+  var fim = new Date(relatorio.data + "T12:00:00");
+  if (isNaN(inicio) || isNaN(fim)) return "";
+  return Math.max(0, Math.round((fim - inicio) / 86400000));
+}
+
+// Último RDO guardado, para reaproveitar o cabeçalho da obra
+function ultimoRdoRegistrado() {
+  var relatorios = relatoriosDiariosDaObra();
+  return relatorios.length ? relatorios[relatorios.length - 1] : {};
+}
+
+// Funções e equipamentos que já vêm na lista para ajustar
+var funcoesIndiretasPadraoDoRdo = ["Gerente de Projetos",
+  "Engenheiro Eletricista", "Engenheiro Civil", "Administrador",
+  "Assistente Administrativo", "Assistente Técnico",
+  "Técnico de Segurança do Trabalho", "Almoxarife", "Topógrafo", "Zelador"];
+var funcoesDiretasPadraoDoRdo = ["Encarregado Civil", "Oficial Armador",
+  "Carpinteiro", "Pedreiro", "Pintor", "Servente",
+  "Montador Eletromecânico", "Eletricista", "Operador de Máquinas"];
+var equipamentosPadraoDoRdo = ["Caminhão Caçamba", "Caminhão Munck",
+  "Container Escritório", "Container Almoxarifado", "Container WC",
+  "Escavadeira", "Retroescavadeira", "Betoneira", "Gerador", "Guindaste",
+  "Plataforma Elevatória", "Ônibus", "Pick-up", "Veículo Leve",
+  "Estação Total", "Tendas", "Vibrador de Concreto", "Compactador"];
+
+// Lista inicial do formulário, do último RDO ou do padrão
+function listaInicialDoRdo(ultimo, campo, nomesPadrao, campoDoNome) {
+  if (ultimo && Array.isArray(ultimo[campo]) && ultimo[campo].length) {
+    return ultimo[campo];
+  }
+  return nomesPadrao.map(function (nome) {
+    var item = { quantidade: 0 };
+    item[campoDoNome] = nome;
+    return item;
+  });
+}
+
+// Linha editável de função ou equipamento, com quantidade
+function linhaDaListaDoRdo(tipoDaLista, item, campoDoNome) {
+  var nome = item[campoDoNome] || "";
+  return '<div class="linha-da-lista-do-rdo" data-lista="' + tipoDaLista + '">' +
+    '<input class="nome-do-item-do-rdo" value="' +
+    escaparTexto(nome).replace(/"/g, "&quot;") +
+    '" placeholder="Nome" aria-label="Nome">' +
+    '<input class="quantidade-do-item-do-rdo" type="number" min="0" step="1" value="' +
+    (Number(item.quantidade) || 0) +
+    '" oninput="atualizarTotaisDoFormularioDoRdo()" aria-label="Quantidade">' +
+    '<button type="button" class="botao-remover-linha-do-rdo" ' +
+    'title="Remover linha" onclick="removerLinhaDoRdo(this)">×</button></div>';
+}
+
+// Bloco editável de efetivo ou equipamentos, com total
+function blocoDaListaDoRdo(titulo, tipoDaLista, itens, campoDoNome, rotuloDoBotao) {
+  return '<section class="campo-inteiro bloco-do-formulario-do-rdo">' +
+    '<div class="cabecalho-do-bloco-do-rdo"><h2>' + titulo + '</h2>' +
+    '<strong>Total: <span id="total-' + tipoDaLista + '-do-rdo">' +
+    totalDaListaDoRdo(itens) + '</span></strong></div>' +
+    '<div class="grade-da-lista-do-rdo" id="lista-' + tipoDaLista + '-do-rdo">' +
+    itens.map(function (item) {
+      return linhaDaListaDoRdo(tipoDaLista, item, campoDoNome);
+    }).join("") + '</div>' +
+    '<button type="button" class="botao-oval botao-adicionar-linha-do-rdo" ' +
+    'onclick="adicionarLinhaDaListaDoRdo(\'' + tipoDaLista + '\', \'' +
+    campoDoNome + '\')">' + rotuloDoBotao + '</button></section>';
+}
+
+// Adiciona linha em branco sem redesenhar o formulário
+function adicionarLinhaDaListaDoRdo(tipoDaLista, campoDoNome) {
+  var lista = document.getElementById("lista-" + tipoDaLista + "-do-rdo");
+  if (!lista) return;
+  var item = { quantidade: 0 };
+  item[campoDoNome] = "";
+  lista.insertAdjacentHTML("beforeend",
+    linhaDaListaDoRdo(tipoDaLista, item, campoDoNome));
+  lista.lastElementChild.querySelector(".nome-do-item-do-rdo").focus();
+}
+
+// Remove a linha clicada e acerta os totais
+function removerLinhaDoRdo(botao) {
+  var linha = botao.closest(".linha-da-lista-do-rdo, .linha-de-atividade-do-rdo");
+  if (linha) linha.remove();
+  atualizarTotaisDoFormularioDoRdo();
+}
+
+// Lê uma lista editável do formulário, só com nome preenchido
+function lerListaDoFormularioDoRdo(tipoDaLista, campoDoNome) {
+  return Array.from(document.querySelectorAll(
+    '.linha-da-lista-do-rdo[data-lista="' + tipoDaLista + '"]'))
+    .map(function (linha) {
+      var item = { quantidade: parseFloat(
+        linha.querySelector(".quantidade-do-item-do-rdo").value) || 0 };
+      item[campoDoNome] =
+        linha.querySelector(".nome-do-item-do-rdo").value.trim();
+      return item;
+    }).filter(function (item) { return item[campoDoNome]; });
+}
+
+// Totais do formulário acompanham a digitação
+function atualizarTotaisDoFormularioDoRdo() {
+  [["efetivo-indireto", "efetivoIndireto"],
+   ["efetivo-direto", "efetivoDireto"],
+   ["equipamentos", "equipamentos"]].forEach(function (par) {
+    var campoDoTotal = document.getElementById("total-" + par[0] + "-do-rdo");
+    if (!campoDoTotal) return;
+    campoDoTotal.textContent = totalDaListaDoRdo(
+      lerListaDoFormularioDoRdo(par[0], "nome"));
+  });
+  var campoDosDias = document.getElementById("dias-decorridos-do-rdo");
+  if (campoDosDias) {
+    var dias = diasDecorridosDoRdo({
+      data: textoDoCampoDaSeguranca("campo-data-do-rdo"),
+      dataAssinaturaContrato:
+        textoDoCampoDaSeguranca("campo-assinatura-contrato-do-rdo")
+    });
+    campoDosDias.value = dias === "" ? "" : dias + " dias";
+  }
+}
+
+var contadorDeAtividadesDoRdo = 0;
+
+// Linha de atividade por frente, alimentando o cronograma
+function linhaDeAtividadeDoRdo(atividade) {
+  contadorDeAtividadesDoRdo += 1;
+  var numero = contadorDeAtividadesDoRdo;
+  atividade = atividade || {};
+  return '<div class="linha-de-atividade-do-rdo">' +
+    campoComSugestoesDaAdministracao("campo-da-atividade-do-rdo",
+      "campo-frente-da-atividade-" + numero, "Frente",
+      "Ex.: Fundações", "frentesDoRdo", "", atividade.frente || "", true) +
+    campoComSugestoesDaAdministracao("campo-da-atividade-do-rdo",
+      "campo-servico-da-atividade-" + numero, "Serviço / etapa",
+      "Mesmo nome da etapa do cronograma", "servicosDoRdo", "",
+      atividade.servico || "", true) +
+    '<label class="campo-da-atividade-do-rdo">Quantidade executada' +
+    '<input class="quantidade-da-atividade-do-rdo" type="number" min="0" ' +
+    'step="any" value="' + (Number(atividade.quantidade) || 0) + '"></label>' +
+    '<label class="campo-da-atividade-do-rdo descricao-da-atividade-do-rdo">' +
+    'Descrição da atividade<input class="texto-da-atividade-do-rdo" value="' +
+    escaparTexto(atividade.descricao || "").replace(/"/g, "&quot;") +
+    '" placeholder="O que foi realizado nesta frente"></label>' +
+    '<button type="button" class="botao-remover-linha-do-rdo" ' +
+    'title="Remover atividade" onclick="removerLinhaDoRdo(this)">×</button></div>';
+}
+
+// Adiciona outra atividade sem perder o formulário
+function adicionarAtividadeDoRdo() {
+  var lista = document.getElementById("lista-de-atividades-do-rdo");
+  if (!lista) return;
+  lista.insertAdjacentHTML("beforeend", linhaDeAtividadeDoRdo({}));
+}
+
+// Lê as atividades digitadas, só com algum campo preenchido
+function lerAtividadesDoFormularioDoRdo() {
+  return Array.from(document.querySelectorAll(".linha-de-atividade-do-rdo"))
+    .map(function (linha) {
+      var campos = linha.querySelectorAll("input");
+      return { frente: campos[0].value.trim(),
+        servico: campos[1].value.trim(),
+        quantidade: parseFloat(campos[2].value) || 0,
+        descricao: campos[3].value.trim() };
+    }).filter(function (atividade) {
+      return atividade.frente || atividade.servico || atividade.descricao;
+    });
+}
+
+// PROCX da obra: traz o cabeçalho do último RDO dela
+function preencherCabecalhoDoRdoPelaObra() {
+  var obra = textoDoCampoDaSeguranca("campo-obra-do-rdo");
+  if (!obra) return;
+  var relatorios = relatoriosDiariosDaObra();
+  for (var posicao = relatorios.length - 1; posicao >= 0; posicao--) {
+    var relatorio = relatorios[posicao];
+    if (normalizarTextoDoColaborador(relatorio.obra) !=
+        normalizarTextoDoColaborador(obra)) continue;
+    var pares = [["campo-cliente-do-rdo", relatorio.cliente],
+      ["campo-local-do-rdo", relatorio.local],
+      ["campo-contrato-do-rdo", relatorio.contrato],
+      ["campo-assinatura-contrato-do-rdo", relatorio.dataAssinaturaContrato],
+      ["campo-conclusao-contratual-do-rdo", relatorio.dataConclusaoContratual],
+      ["campo-ordem-inicio-do-rdo", relatorio.dataOrdemInicio],
+      ["campo-mobilizacao-do-rdo", relatorio.dataMobilizacao],
+      ["campo-gestor-contratual-do-rdo", relatorio.gestorContratual],
+      ["campo-engenheiro-residente-do-rdo", relatorio.engenheiroResidente],
+      ["campo-gestor-cliente-do-rdo", relatorio.gestorCliente],
+      ["campo-representantes-cliente-do-rdo", relatorio.representantesCliente]];
+    pares.forEach(function (par) {
+      var campo = document.getElementById(par[0]);
+      if (campo && par[1]) campo.value = par[1];
+    });
+    atualizarTotaisDoFormularioDoRdo();
+    return;
+  }
+}
+
+// Campo simples do cabeçalho, já com o valor reaproveitado
+function campoDoCabecalhoDoRdo(classe, idDoCampo, rotulo, valor, tipo) {
+  return '<label class="' + classe + '">' + rotulo +
+    '<input id="' + idDoCampo + '" type="' + (tipo || "text") + '" value="' +
+    escaparTexto(valor || "").replace(/"/g, "&quot;") + '"' +
+    (tipo == "date" ? ' onchange="atualizarTotaisDoFormularioDoRdo()"' : "") +
+    '></label>';
+}
+
+// Colunas da tabela de RDOs
+function colunasDoRdo() {
+  return [
+    { campo: "numeroDoRdo", nome: "Nº do RDO",
+      valorDoFiltro: function (linha) {
+        return numeroDoRdoDoRegistro(linha.registro, linha.posicao);
+      },
+      valorDaOrdenacao: function (linha) {
+        return numeroDoRdoDoRegistro(linha.registro, linha.posicao);
+      } },
+    colunaDeDataDaSeguranca("data", "Data"),
+    colunaDeTextoDaSeguranca("obra", "Obra"),
+    colunaDeTextoDaSeguranca("cliente", "Cliente"),
+    { campo: "frentesDoRdo", nome: "Frente(s)",
+      valorDoFiltro: function (linha) {
+        return atividadesDoRdo(linha.registro).map(function (atividade) {
+          return atividade.frente;
+        }).filter(Boolean).join("; ");
+      },
+      valorDaOrdenacao: function (linha) {
+        var atividades = atividadesDoRdo(linha.registro);
+        return atividades.length ? atividades[0].frente : "";
+      } },
+    { campo: "servicosDoRdo", nome: "Serviço(s)",
+      valorDoFiltro: function (linha) {
+        return atividadesDoRdo(linha.registro).map(function (atividade) {
+          return atividade.servico;
+        }).filter(Boolean).join("; ");
+      },
+      valorDaOrdenacao: function (linha) {
+        var atividades = atividadesDoRdo(linha.registro);
+        return atividades.length ? atividades[0].servico : "";
+      } },
+    { campo: "quantidadeTotalDoRdo", nome: "Quantidade",
+      valorDoFiltro: function (linha) {
+        return atividadesDoRdo(linha.registro).reduce(function (total, a) {
+          return total + (Number(a.quantidade) || 0);
+        }, 0);
+      },
+      valorDaOrdenacao: function (linha) {
+        return atividadesDoRdo(linha.registro).reduce(function (total, a) {
+          return total + (Number(a.quantidade) || 0);
+        }, 0);
+      } },
+    { campo: "efetivoTotalDoRdo", nome: "Efetivo",
+      valorDoFiltro: function (linha) {
+        return totalDoEfetivoDoRdo(linha.registro);
+      },
+      valorDaOrdenacao: function (linha) {
+        return totalDoEfetivoDoRdo(linha.registro);
+      } },
+    { campo: "equipamentosTotalDoRdo", nome: "Equipamentos",
+      valorDoFiltro: function (linha) {
+        return totalDaListaDoRdo(linha.registro.equipamentos);
+      },
+      valorDaOrdenacao: function (linha) {
+        return totalDaListaDoRdo(linha.registro.equipamentos);
+      } },
+    colunaDeTextoDaSeguranca("conferidoPor", "Quem conferiu"),
+    colunaDeNumeroDaSeguranca("chuvaMm", "Chuva (mm)"),
+    colunaDeTextoDaSeguranca("situacaoDoDia", "Situação do dia"),
+    { campo: "fotoDoDia", nome: "Foto",
+      valorDoFiltro: function (linha) {
+        return linha.registro.foto ? "Com foto" : "Sem foto";
+      },
+      valorDaOrdenacao: function (linha) {
+        return linha.registro.foto ? 1 : 0;
+      } }
+  ];
+}
+
+// Soma agrupando as atividades de todos os RDOs
+function somarAtividadesDoRdo(campo, valorDaAtividade) {
+  var somas = {};
+  relatoriosDiariosDaObra().forEach(function (relatorio) {
+    atividadesDoRdo(relatorio).forEach(function (atividade) {
+      var nome = String(atividade[campo] || "").trim();
+      if (!nome) return;
+      somas[nome] = (somas[nome] || 0) + valorDaAtividade(atividade);
+    });
+  });
+  return Object.keys(somas).map(function (nome) {
+    return { nome: nome, valor: somas[nome] };
+  }).filter(function (item) { return item.valor != 0; })
+    .sort(function (a, b) { return b.valor - a.valor; });
+}
+
+// Painel do RDO: resumo do dia a dia registrado
+function desenharPainelDoRdo() {
+  var relatorios = relatoriosDiariosDaObra();
+  var mesAtual = dataDeHoje().slice(0, 7);
+  var doMes = relatorios.filter(function (relatorio) {
+    return String(relatorio.data || "").slice(0, 7) == mesAtual;
+  });
+  var grafico = gruposPorPeriodoDaAdministracao(
+    relatorios, "data", "periodoDoGraficoDoRdo", [
+      { nome: "Quantidade executada", classeDaColuna: "coluna-de-entrada",
+        classeDaLegenda: "cor-entrada", cor: "#2f9e6e",
+        valorDoRegistro: function (relatorio) {
+          return atividadesDoRdo(relatorio).reduce(function (total, a) {
+            return total + (Number(a.quantidade) || 0);
+          }, 0);
+        } },
+      { nome: "Chuva (mm)", classeDaColuna: "coluna-de-transferencia",
+        classeDaLegenda: "cor-transferencia", cor: "#2f7df6",
+        valorDoRegistro: function (relatorio) {
+          return Number(relatorio.chuvaMm) || 0;
+        } }
+    ]);
+  return desenharResumoDaSeguranca([
+      { rotulo: "RDOs registrados", valor: relatorios.length },
+      { rotulo: "RDOs no mês", valor: doMes.length },
+      { rotulo: "Dias parados no mês", valor: doMes.filter(function (r) {
+          return r.situacaoDoDia == "Parado"; }).length },
+      { rotulo: "Chuva no mês (mm)", valor: Math.round(doMes.reduce(
+          function (total, r) { return total + (Number(r.chuvaMm) || 0); },
+          0) * 10) / 10 }
+    ]) + '<div class="grade-do-painel">' +
+    cartaoDeBarrasDaAdministracao("Atividades por frente",
+      somarAtividadesDoRdo("frente", function () { return 1; }),
+      "barra-de-transferencia", "Nenhum RDO registrado ainda.", false) +
+    cartaoDeBarrasDaAdministracao("Quantidade executada por serviço",
+      somarAtividadesDoRdo("servico", function (a) {
+        return Number(a.quantidade) || 0;
+      }), "barra-de-entrada", "Nenhum serviço registrado ainda.", false) +
+    desenharGraficoPorPeriodoDaAdministracao("Execução e chuva por período",
+      grafico, "periodoDoGraficoDoRdo", "trocarPeriodoDoGraficoDoRdo",
+      false) + "</div>";
+}
+
+function trocarPeriodoDoGraficoDoRdo(periodo) {
+  estado.periodoDoGraficoDoRdo = periodo;
+  desenharTela();
+}
+
+// Tela do RDO no modelo: cabeçalho, efetivo, atividades e foto
+function desenharTelaDoRdo() {
+  var ultimo = ultimoRdoRegistrado();
+  var dias = diasDecorridosDoRdo({ data: dataDeHoje(),
+    dataAssinaturaContrato: ultimo.dataAssinaturaContrato });
+  return cabecalhoDaEngenharia("RDO — Relatório Diário de Obra",
+      "gerarDashboardDoRdoEmPdf") + desenharPainelDoRdo() +
+    '<div class="formulario-de-entrada formulario-da-seguranca formulario-do-rdo">' +
+    '<h2 class="campo-inteiro titulo-do-bloco-do-rdo">Cabeçalho da obra</h2>' +
+    '<label class="campo-de-dois">Data do RDO<input id="campo-data-do-rdo" type="date" value="' +
+      dataDeHoje() + '" onchange="atualizarTotaisDoFormularioDoRdo()"></label>' +
+    '<label class="campo-de-dois">Nº do RDO<input value="' +
+      proximoNumeroDoRdo() + '" readonly></label>' +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-cliente-do-rdo",
+      "Cliente", "Quem contratou a obra", "clientesDoRdo", "",
+      ultimo.cliente || "", true) +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-local-do-rdo",
+      "Local", "Cidade / local da obra", "locaisDoRdo", "",
+      ultimo.local || "", true) +
+    campoComSugestoesDaAdministracao("campo-descricao", "campo-obra-do-rdo",
+      "Obra", "Nome único da obra", "obrasDoRdo",
+      "preencherCabecalhoDoRdoPelaObra()", ultimo.obra || "", true) +
+    campoComSugestoesDaAdministracao("campo-de-dois", "campo-contrato-do-rdo",
+      "Contrato nº", "Número do contrato", "contratosDoRdo", "",
+      ultimo.contrato || "", true) +
+    '<h2 class="campo-inteiro titulo-do-bloco-do-rdo">Informações contratuais</h2>' +
+    campoDoCabecalhoDoRdo("campo-de-dois", "campo-assinatura-contrato-do-rdo",
+      "Data de assinatura do contrato", ultimo.dataAssinaturaContrato, "date") +
+    campoDoCabecalhoDoRdo("campo-de-dois", "campo-conclusao-contratual-do-rdo",
+      "Data da conclusão contratual", ultimo.dataConclusaoContratual, "date") +
+    campoDoCabecalhoDoRdo("campo-de-dois", "campo-ordem-inicio-do-rdo",
+      "Data da ordem de início definitiva", ultimo.dataOrdemInicio, "date") +
+    campoDoCabecalhoDoRdo("campo-de-dois", "campo-mobilizacao-do-rdo",
+      "Data da mobilização", ultimo.dataMobilizacao, "date") +
+    '<label class="campo-de-dois">Dias decorridos<input id="dias-decorridos-do-rdo" readonly value="' +
+      (dias === "" ? "" : dias + " dias") + '"></label>' +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-conferido-do-rdo", "Quem conferiu", "Quem conferiu o dia",
+      "conferentesDoRdo", "", ultimo.conferidoPor || "", true) +
+    '<h2 class="campo-inteiro titulo-do-bloco-do-rdo">Representantes</h2>' +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-gestor-contratual-do-rdo", "Gestor contratual",
+      "Nome do gestor", "representantesDoRdo", "",
+      ultimo.gestorContratual || "", true) +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-engenheiro-residente-do-rdo", "Engenheiro residente",
+      "Nome do engenheiro", "representantesDoRdo", "",
+      ultimo.engenheiroResidente || "", true) +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-gestor-cliente-do-rdo", "Gestor do cliente",
+      "Nome do gestor do cliente", "representantesDoRdo", "",
+      ultimo.gestorCliente || "", true) +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-representantes-cliente-do-rdo", "Representantes do cliente",
+      "Nomes dos representantes", "representantesDoRdo", "",
+      ultimo.representantesCliente || "", true) +
+    blocoDaListaDoRdo("Efetivo do dia — mão de obra indireta",
+      "efetivo-indireto",
+      listaInicialDoRdo(ultimo, "efetivoIndireto",
+        funcoesIndiretasPadraoDoRdo, "funcao"), "funcao", "＋ Adicionar função") +
+    blocoDaListaDoRdo("Efetivo do dia — mão de obra direta",
+      "efetivo-direto",
+      listaInicialDoRdo(ultimo, "efetivoDireto",
+        funcoesDiretasPadraoDoRdo, "funcao"), "funcao", "＋ Adicionar função") +
+    blocoDaListaDoRdo("Efetivo — equipamentos", "equipamentos",
+      listaInicialDoRdo(ultimo, "equipamentos",
+        equipamentosPadraoDoRdo, "equipamento"), "equipamento",
+      "＋ Adicionar equipamento") +
+    '<section class="campo-inteiro bloco-do-formulario-do-rdo">' +
+    '<div class="cabecalho-do-bloco-do-rdo"><h2>Descrição das atividades realizadas</h2></div>' +
+    '<div id="lista-de-atividades-do-rdo">' + linhaDeAtividadeDoRdo({}) +
+    '</div><button type="button" class="botao-oval botao-adicionar-linha-do-rdo" ' +
+    'onclick="adicionarAtividadeDoRdo()">＋ Adicionar atividade</button></section>' +
+    '<label class="campo-de-dois">Chuva do dia (mm)<input id="campo-chuva-do-rdo" type="number" min="0" step="any" value="0"></label>' +
+    campoDeSelecaoDaEngenharia("campo-de-dois", "campo-situacao-do-rdo",
+      "Situação do dia", ["Trabalhado", "Parcial", "Parado"], "Trabalhado") +
+    '<label class="campo-descricao">Pendência<input id="campo-pendencia-do-rdo" placeholder="O que ficou pendente"></label>' +
+    '<label class="campo-descricao">Observações da contratada<textarea id="campo-observacoes-contratada-do-rdo" rows="3" placeholder="Observações do dia"></textarea></label>' +
+    '<label class="campo-descricao">Observações do cliente<textarea id="campo-observacoes-cliente-do-rdo" rows="3" placeholder="Observações do cliente"></textarea></label>' +
+    campoDeFotoDaEngenharia("rdo", "Foto do dia") +
+    '<label class="campo-descricao">Legenda da foto<input id="campo-legenda-foto-do-rdo" placeholder="Principal atividade da foto"></label>' +
+    '<h2 class="campo-inteiro titulo-do-bloco-do-rdo">Assinaturas</h2>' +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-responsavel-contratada-do-rdo", "Responsável da contratada",
+      "Quem assina pela contratada", "representantesDoRdo", "",
+      ultimo.responsavelContratada || ultimo.engenheiroResidente || "", true) +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-responsavel-cliente-do-rdo", "Responsável do cliente",
+      "Quem assina pelo cliente", "representantesDoRdo", "",
+      ultimo.responsavelCliente || ultimo.gestorCliente || "", true) +
+    '<label class="campo-descricao">Visto<input id="campo-visto-do-rdo" placeholder="Visto do responsável"></label>' +
+    '<button class="botao-registrar botao-registrar-no-fim" onclick="registrarRdo()">Registrar RDO</button>' +
+    "</div>" +
+    "<p>O RDO alimenta sozinho o Cronograma, o Controle Pluviométrico " +
+    "e a galeria de Fotos.</p>" + desenharTabelaDoRdo();
+}
+
+// Registra o RDO completo, com a foto já reduzida
+function registrarRdo() {
+  var data = textoDoCampoDaSeguranca("campo-data-do-rdo");
+  var atividades = lerAtividadesDoFormularioDoRdo();
+  if (!data || !atividades.length) {
+    alert("Informe a data e pelo menos uma atividade do RDO.");
+    return;
+  }
+  var primeira = atividades[0];
+  var relatorios = relatoriosDiariosDaObra();
+  relatorios.push({
+    numeroDoRdo: proximoNumeroDoRdo(), data: data,
+    cliente: textoDoCampoDaSeguranca("campo-cliente-do-rdo"),
+    local: textoDoCampoDaSeguranca("campo-local-do-rdo"),
+    obra: textoDoCampoDaSeguranca("campo-obra-do-rdo"),
+    contrato: textoDoCampoDaSeguranca("campo-contrato-do-rdo"),
+    dataAssinaturaContrato:
+      textoDoCampoDaSeguranca("campo-assinatura-contrato-do-rdo"),
+    dataConclusaoContratual:
+      textoDoCampoDaSeguranca("campo-conclusao-contratual-do-rdo"),
+    dataOrdemInicio: textoDoCampoDaSeguranca("campo-ordem-inicio-do-rdo"),
+    dataMobilizacao: textoDoCampoDaSeguranca("campo-mobilizacao-do-rdo"),
+    gestorContratual: textoDoCampoDaSeguranca("campo-gestor-contratual-do-rdo"),
+    engenheiroResidente:
+      textoDoCampoDaSeguranca("campo-engenheiro-residente-do-rdo"),
+    gestorCliente: textoDoCampoDaSeguranca("campo-gestor-cliente-do-rdo"),
+    representantesCliente:
+      textoDoCampoDaSeguranca("campo-representantes-cliente-do-rdo"),
+    efetivoIndireto: lerListaDoFormularioDoRdo("efetivo-indireto", "funcao"),
+    efetivoDireto: lerListaDoFormularioDoRdo("efetivo-direto", "funcao"),
+    equipamentos: lerListaDoFormularioDoRdo("equipamentos", "equipamento"),
+    atividades: atividades,
+    frente: primeira.frente, servico: primeira.servico,
+    quantidade: primeira.quantidade,
+    conferidoPor: textoDoCampoDaSeguranca("campo-conferido-do-rdo"),
+    pendencia: textoDoCampoDaSeguranca("campo-pendencia-do-rdo"),
+    observacoesContratada:
+      textoDoCampoDaSeguranca("campo-observacoes-contratada-do-rdo"),
+    observacoesCliente:
+      textoDoCampoDaSeguranca("campo-observacoes-cliente-do-rdo"),
+    chuvaMm: numeroDoCampoDaAdministracao("campo-chuva-do-rdo"),
+    situacaoDoDia: textoDoCampoDaSeguranca("campo-situacao-do-rdo"),
+    foto: fotoPendenteDoRdo,
+    legendaDaFoto: textoDoCampoDaSeguranca("campo-legenda-foto-do-rdo"),
+    responsavelContratada:
+      textoDoCampoDaSeguranca("campo-responsavel-contratada-do-rdo"),
+    responsavelCliente:
+      textoDoCampoDaSeguranca("campo-responsavel-cliente-do-rdo"),
+    visto: textoDoCampoDaSeguranca("campo-visto-do-rdo"),
+    dataEHora: new Date().toISOString()
+  });
+  try {
+    salvarRegistrosDaAdministracao("relatoriosDiariosDaObra", relatorios);
+  } catch (erro) {
+    alert("Não coube no aparelho. Tente uma foto menor.");
+    return;
+  }
+  fotoPendenteDoRdo = "";
+  desenharTela();
+}
+
+// Tabela editável dos RDOs, com gerar documento dos selecionados
+function desenharTabelaDoRdo() {
+  return desenharTabelaDaSeguranca({
+    titulo: "RDOs registrados", tabela: "rdosObra",
+    registros: relatoriosDiariosDaObra(), colunas: colunasDoRdo(),
+    classeDeSelecao: "selecao-do-rdo", idDoBotaoGerar: "botao-gerar-do-rdo",
+    rotuloDoBotaoGerar: "Gerar RDO",
+    aoGerar: "gerarDocumentosDoRdoSelecionados()",
+    aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDoRdo()",
+    aoApagar: "apagarRegistrosDaSeguranca('selecao-do-rdo', " +
+      "'relatoriosDiariosDaObra', 'um RDO', 'RDOs')",
+    mensagemVazia: "Nenhum RDO registrado ainda.",
+    celulas: function (relatorio, posicao) {
+      var editar = "editarRegistroDaSeguranca(this, 'relatoriosDiariosDaObra')";
+      var atividades = atividadesDoRdo(relatorio);
+      function textoDaColuna(campo) {
+        return atividades.map(function (a) { return a[campo]; })
+          .filter(Boolean).join("; ");
+      }
+      var quantidadeTotal = atividades.reduce(function (total, a) {
+        return total + (Number(a.quantidade) || 0);
+      }, 0);
+      return '<td class="celula-de-quantidade">' +
+        numeroDoRdoDoRegistro(relatorio, posicao) + "</td>" +
+        celulaDeDataDaSeguranca(relatorio, posicao, "data", editar) +
+        celulaDeTextoDaSeguranca(relatorio, posicao, "obra", editar) +
+        celulaDeTextoDaSeguranca(relatorio, posicao, "cliente", editar) +
+        "<td>" + escaparTexto(textoDaColuna("frente")) + "</td>" +
+        "<td>" + escaparTexto(textoDaColuna("servico")) + "</td>" +
+        '<td class="celula-de-quantidade">' + quantidadeTotal + "</td>" +
+        '<td class="celula-de-quantidade">' +
+        totalDoEfetivoDoRdo(relatorio) + "</td>" +
+        '<td class="celula-de-quantidade">' +
+        totalDaListaDoRdo(relatorio.equipamentos) + "</td>" +
+        celulaDeTextoDaSeguranca(relatorio, posicao, "conferidoPor", editar) +
+        celulaDeNumeroDaSeguranca(relatorio, posicao, "chuvaMm", editar) +
+        celulaDeSelecaoDaSeguranca(relatorio, posicao, "situacaoDoDia",
+          ["Trabalhado", "Parcial", "Parado"], editar) +
+        "<td>" + (relatorio.foto
+          ? '<img class="miniatura-da-foto" src="' + relatorio.foto + '" alt="Foto do RDO">'
+          : "Sem foto") + "</td>";
+    }
+  });
+}
+
+// Linha pontilhada para preencher à mão no documento em branco
+function linhaPontilhadaDoRdo() {
+  return '<span class="linha-pontilhada-do-rdo"></span>';
+}
+
+// Valor do documento, ou pontilhado quando em branco
+function valorImpressoDoRdo(valor, emBranco) {
+  if (emBranco || valor === undefined || valor === null || valor === "") {
+    return linhaPontilhadaDoRdo();
+  }
+  return escaparTexto(valor);
+}
+
+// Tabela impressa de efetivo ou equipamentos, com total
+function tabelaImpressaDaListaDoRdo(titulo, lista, campoDoNome, emBranco) {
+  var itens = emBranco
+    ? lista.map(function (item) {
+        var copia = { quantidade: "" };
+        copia[campoDoNome] = item[campoDoNome];
+        return copia;
+      })
+    : (lista || []).filter(function (item) {
+        return item[campoDoNome];
+      });
+  if (!itens.length) {
+    itens = [{ quantidade: "" }, { quantidade: "" }, { quantidade: "" }];
+    itens.forEach(function (item) { item[campoDoNome] = ""; });
+  }
+  var linhas = itens.map(function (item) {
+    return "<tr><td>" + valorImpressoDoRdo(item[campoDoNome], false) +
+      '</td><td class="quantidade-impressa-do-rdo">' +
+      (emBranco ? linhaPontilhadaDoRdo()
+        : (Number(item.quantidade) || 0)) + "</td></tr>";
+  }).join("");
+  return '<table class="tabela-impressa-do-rdo"><thead><tr><th colspan="2">' +
+    titulo + "</th></tr></thead><tbody>" + linhas +
+    '<tr class="total-impresso-do-rdo"><td>Total</td>' +
+    '<td class="quantidade-impressa-do-rdo">' +
+    (emBranco ? linhaPontilhadaDoRdo() : totalDaListaDoRdo(lista)) +
+    "</td></tr></tbody></table>";
+}
+
+// Atividades impressas, agrupadas pela frente
+function atividadesImpressasDoRdo(relatorio, emBranco) {
+  if (emBranco) {
+    return [1, 2, 3].map(function () {
+      return '<h3 class="frente-impressa-do-rdo">' +
+        linhaPontilhadaDoRdo() + "</h3>" +
+        '<p class="linha-de-atividade-impressa-do-rdo">' +
+        linhaPontilhadaDoRdo() + "</p>" +
+        '<p class="linha-de-atividade-impressa-do-rdo">' +
+        linhaPontilhadaDoRdo() + "</p>";
+    }).join("");
+  }
+  var atividades = atividadesDoRdo(relatorio);
+  if (!atividades.length) return '<p class="linha-de-atividade-impressa-do-rdo">' +
+    linhaPontilhadaDoRdo() + "</p>";
+  var frentes = [];
+  atividades.forEach(function (atividade) {
+    var frente = atividade.frente || "Atividades";
+    if (frentes.indexOf(frente) == -1) frentes.push(frente);
+  });
+  return frentes.map(function (frente) {
+    return '<h3 class="frente-impressa-do-rdo">' + escaparTexto(frente) +
+      "</h3><ul class=\"atividades-impressas-do-rdo\">" +
+      atividades.filter(function (a) {
+        return (a.frente || "Atividades") == frente;
+      }).map(function (atividade) {
+        var texto = atividade.descricao || atividade.servico || "";
+        var quantidade = Number(atividade.quantidade) || 0;
+        return "<li>" + escaparTexto(texto) +
+          (quantidade ? " — quantidade executada: " + quantidade : "") +
+          "</li>";
+      }).join("") + "</ul>";
+  }).join("");
+}
+
+// Fotos do registro fotográfico: RDO e concreto do mesmo dia
+function fotosImpressasDoRdo(relatorio, emBranco) {
+  if (emBranco) {
+    return [1, 2].map(function () {
+      return '<figure class="foto-impressa-do-rdo"><div class="caixa-da-foto-do-rdo"></div>' +
+        "<figcaption>" + linhaPontilhadaDoRdo() + "</figcaption></figure>";
+    }).join("");
+  }
+  var fotos = [];
+  if (relatorio.foto) fotos.push({ foto: relatorio.foto,
+    legenda: relatorio.legendaDaFoto || relatorio.servico ||
+      "Principal atividade do dia" });
+  carregarRegistrosDaAdministracao("concretagensRegistradas")
+    .forEach(function (concretagem) {
+      if (concretagem.foto && concretagem.data == relatorio.data) {
+        fotos.push({ foto: concretagem.foto,
+          legenda: "Concretagem — " +
+            (concretagem.estrutura || concretagem.local || "") });
+      }
+    });
+  if (!fotos.length) {
+    return '<figure class="foto-impressa-do-rdo"><div class="caixa-da-foto-do-rdo"></div>' +
+      "<figcaption>Sem foto registrada</figcaption></figure>";
+  }
+  return fotos.map(function (item) {
+    return '<figure class="foto-impressa-do-rdo"><img src="' + item.foto +
+      '" alt="Foto da atividade"><figcaption>' +
+      escaparTexto(item.legenda) + "</figcaption></figure>";
+  }).join("");
+}
+
+// Documento do RDO no modelo, preenchido ou em branco
+function documentoDoRdo(relatorio, posicao, emBranco) {
+  relatorio = relatorio || {};
+  var dias = diasDecorridosDoRdo(relatorio);
+  function campo(rotulo, valor) {
+    return "<tr><th>" + rotulo + "</th><td>" +
+      valorImpressoDoRdo(valor, emBranco) + "</td></tr>";
+  }
+  function dataImpressa(valor) {
+    return emBranco || !valor ? linhaPontilhadaDoRdo()
+      : escaparTexto(formatarData(valor));
+  }
+  var efetivoIndireto = emBranco
+    ? listaInicialDoRdo({}, "efetivoIndireto",
+        funcoesIndiretasPadraoDoRdo, "funcao") : relatorio.efetivoIndireto;
+  var efetivoDireto = emBranco
+    ? listaInicialDoRdo({}, "efetivoDireto",
+        funcoesDiretasPadraoDoRdo, "funcao") : relatorio.efetivoDireto;
+  var equipamentos = emBranco
+    ? listaInicialDoRdo({}, "equipamentos",
+        equipamentosPadraoDoRdo, "equipamento") : relatorio.equipamentos;
+  return '<article class="documento-do-rdo">' +
+    '<header class="cabecalho-impresso-do-rdo"><h1>RELATÓRIO DIÁRIO DE OBRA</h1>' +
+    '<div class="numero-impresso-do-rdo">RDO Nº ' +
+    (emBranco ? linhaPontilhadaDoRdo()
+      : numeroDoRdoDoRegistro(relatorio, posicao || 0)) +
+    "<br>Data: " + dataImpressa(relatorio.data) + "</div></header>" +
+    '<table class="dados-impressos-do-rdo"><tbody>' +
+    campo("Cliente", relatorio.cliente) +
+    campo("Local", relatorio.local) +
+    campo("Obra", relatorio.obra) +
+    campo("Contrato nº", relatorio.contrato) +
+    "</tbody></table>" +
+    '<h2 class="faixa-impressa-do-rdo">Informações contratuais</h2>' +
+    '<table class="dados-impressos-do-rdo"><tbody>' +
+    "<tr><th>Data de assinatura do contrato</th><td>" +
+      dataImpressa(relatorio.dataAssinaturaContrato) + "</td></tr>" +
+    "<tr><th>Data da conclusão contratual</th><td>" +
+      dataImpressa(relatorio.dataConclusaoContratual) + "</td></tr>" +
+    "<tr><th>Data da ordem de início definitiva</th><td>" +
+      dataImpressa(relatorio.dataOrdemInicio) + "</td></tr>" +
+    "<tr><th>Data da mobilização</th><td>" +
+      dataImpressa(relatorio.dataMobilizacao) + "</td></tr>" +
+    "<tr><th>Dias decorridos</th><td>" +
+      (emBranco || dias === "" ? linhaPontilhadaDoRdo() : dias + " dias") +
+      "</td></tr></tbody></table>" +
+    '<h2 class="faixa-impressa-do-rdo">Representantes</h2>' +
+    '<table class="dados-impressos-do-rdo"><tbody>' +
+    campo("Gestor contratual", relatorio.gestorContratual) +
+    campo("Engenheiro residente", relatorio.engenheiroResidente) +
+    campo("Gestor do cliente", relatorio.gestorCliente) +
+    campo("Representantes do cliente", relatorio.representantesCliente) +
+    "</tbody></table>" +
+    '<h2 class="faixa-impressa-do-rdo">Efetivo do dia</h2>' +
+    '<div class="duas-colunas-impressas-do-rdo">' +
+    tabelaImpressaDaListaDoRdo("Mão de obra indireta",
+      efetivoIndireto, "funcao", emBranco) +
+    tabelaImpressaDaListaDoRdo("Mão de obra direta",
+      efetivoDireto, "funcao", emBranco) + "</div>" +
+    '<p class="total-geral-impresso-do-rdo">Total do efetivo: ' +
+    (emBranco ? linhaPontilhadaDoRdo() : totalDoEfetivoDoRdo(relatorio)) +
+    "</p>" +
+    '<h2 class="faixa-impressa-do-rdo">Efetivo — equipamentos</h2>' +
+    tabelaImpressaDaListaDoRdo("Equipamentos", equipamentos,
+      "equipamento", emBranco) +
+    '<h2 class="faixa-impressa-do-rdo">Descrição das atividades realizadas</h2>' +
+    atividadesImpressasDoRdo(relatorio, emBranco) +
+    '<p class="clima-impresso-do-rdo">Chuva do dia: ' +
+    (emBranco ? linhaPontilhadaDoRdo()
+      : (Number(relatorio.chuvaMm) || 0) + " mm") +
+    " · Situação do dia: " +
+    valorImpressoDoRdo(relatorio.situacaoDoDia, emBranco) +
+    " · Quem conferiu: " +
+    valorImpressoDoRdo(relatorio.conferidoPor, emBranco) + "</p>" +
+    '<h2 class="faixa-impressa-do-rdo">Observações</h2>' +
+    '<h3 class="frente-impressa-do-rdo">Observações da contratada</h3>' +
+    '<div class="observacao-impressa-do-rdo">' +
+    (emBranco ? linhaPontilhadaDoRdo() + linhaPontilhadaDoRdo()
+      : textoImpressoComQuebras(relatorio.observacoesContratada ||
+          relatorio.pendencia || "")) + "</div>" +
+    '<h3 class="frente-impressa-do-rdo">Observações do cliente</h3>' +
+    '<div class="observacao-impressa-do-rdo">' +
+    (emBranco ? linhaPontilhadaDoRdo() + linhaPontilhadaDoRdo()
+      : textoImpressoComQuebras(relatorio.observacoesCliente || "")) +
+    "</div>" +
+    '<h2 class="faixa-impressa-do-rdo">Registro fotográfico das principais atividades</h2>' +
+    '<div class="fotos-impressas-do-rdo">' +
+    fotosImpressasDoRdo(relatorio, emBranco) + "</div>" +
+    '<h2 class="faixa-impressa-do-rdo">Assinaturas</h2>' +
+    '<div class="assinaturas-impressas-do-rdo">' +
+    '<div class="assinatura-impressa-do-rdo"><div class="linha-da-assinatura-do-rdo"></div>' +
+    "<p>Responsável da contratada: " +
+    valorImpressoDoRdo(relatorio.responsavelContratada, emBranco) +
+    "</p><p>Data: " + dataImpressa(relatorio.data) +
+    " · Visto: " + valorImpressoDoRdo(relatorio.visto, emBranco) +
+    "</p></div>" +
+    '<div class="assinatura-impressa-do-rdo"><div class="linha-da-assinatura-do-rdo"></div>' +
+    "<p>Responsável do cliente: " +
+    valorImpressoDoRdo(relatorio.responsavelCliente, emBranco) +
+    "</p><p>Data: " + (emBranco ? linhaPontilhadaDoRdo()
+      : dataImpressa(relatorio.data)) + "</p></div></div></article>";
+}
+
+// Imprime o RDO de cada registro selecionado na tabela
+function gerarDocumentosDoRdoSelecionados() {
+  var relatorios = relatoriosDiariosDaObra();
+  var posicoes = Array.from(
+    document.querySelectorAll(".selecao-do-rdo:checked"))
+    .map(function (caixa) { return parseInt(caixa.value); })
+    .filter(function (posicao) { return relatorios[posicao]; });
+  if (!posicoes.length) return;
+  imprimirFolhasDaSeguranca("RDO — Relatório Diário de Obra",
+    posicoes.map(function (posicao) {
+      return documentoDoRdo(relatorios[posicao], posicao, false);
+    }), "impressao-do-rdo");
+}
+
+// RDO em branco no modelo, com linhas pontilhadas
+function gerarPlanilhaEmBrancoDoRdo() {
+  imprimirFolhasDaSeguranca("RDO — Relatório Diário de Obra",
+    [documentoDoRdo({}, 0, true)], "impressao-do-rdo");
+}
+
+// Dashboard do RDO em PDF colorido
+function gerarDashboardDoRdoEmPdf() {
+  var relatorios = relatoriosDiariosDaObra();
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard do RDO", ehDinheiro: false,
+    cartoes: [
+      { rotulo: "RDOs registrados", valor: String(relatorios.length) },
+      { rotulo: "Dias parados", valor: String(relatorios.filter(
+          function (r) { return r.situacaoDoDia == "Parado"; }).length) },
+      { rotulo: "Dias parciais", valor: String(relatorios.filter(
+          function (r) { return r.situacaoDoDia == "Parcial"; }).length) },
+      { rotulo: "Chuva total (mm)", valor: String(Math.round(
+          relatorios.reduce(function (total, r) {
+            return total + (Number(r.chuvaMm) || 0); }, 0) * 10) / 10) }
+    ],
+    paineis: [
+      { titulo: "Atividades por frente", cor: "#2f7df6",
+        itens: somarAtividadesDoRdo("frente", function () { return 1; }) },
+      { titulo: "Quantidade executada por serviço", cor: "#2f9e6e",
+        itens: somarAtividadesDoRdo("servico", function (a) {
+          return Number(a.quantidade) || 0;
+        }) }
+    ],
+    grafico: { titulo: "Execução e chuva por período",
+      dados: gruposPorPeriodoDaAdministracao(
+        relatorios, "data", "periodoDoGraficoDoRdo", [
+          { nome: "Quantidade executada", cor: "#2f9e6e",
+            valorDoRegistro: function (r) {
+              return atividadesDoRdo(r).reduce(function (total, a) {
+                return total + (Number(a.quantidade) || 0);
+              }, 0);
+            } },
+          { nome: "Chuva (mm)", cor: "#2f7df6",
+            valorDoRegistro: function (r) {
+              return Number(r.chuvaMm) || 0; } }
+        ]) },
+    tituloDaTabela: "RDOs registrados",
+    cabecalhosDaTabela: ["Nº", "Data", "Obra", "Frente(s)", "Serviço(s)",
+      "Quantidade", "Efetivo", "Equipamentos", "Chuva (mm)", "Situação"],
+    linhasDaTabela: relatorios.map(function (r, posicao) {
+      var atividades = atividadesDoRdo(r);
+      function textos(campo) {
+        return atividades.map(function (a) { return a[campo]; })
+          .filter(Boolean).join("; ");
+      }
+      return "<tr><td>" + numeroDoRdoDoRegistro(r, posicao) + "</td><td>" +
+        formatarData(r.data) + "</td><td>" + escaparTexto(r.obra || "") +
+        "</td><td>" + escaparTexto(textos("frente")) + "</td><td>" +
+        escaparTexto(textos("servico")) + "</td><td>" +
+        atividades.reduce(function (total, a) {
+          return total + (Number(a.quantidade) || 0);
+        }, 0) + "</td><td>" + totalDoEfetivoDoRdo(r) + "</td><td>" +
+        totalDaListaDoRdo(r.equipamentos) + "</td><td>" +
+        (Number(r.chuvaMm) || 0) + "</td><td>" +
+        escaparTexto(r.situacaoDoDia || "") + "</td></tr>";
+    })
+  });
+}
+
+// ===== Controle Pluviométrico: saída automática dos RDOs =====
+
+// Chuva somada por mês, com dias parados e parciais
+function mesesDeChuvaDaObra() {
+  var porMes = {};
+  relatoriosDiariosDaObra().forEach(function (relatorio) {
+    var mes = String(relatorio.data || "").slice(0, 7);
+    if (!mes) return;
+    if (!porMes[mes]) {
+      porMes[mes] = { mes: mes, chuvaMm: 0, diasParados: 0,
+        diasParciais: 0, diasTrabalhados: 0, registros: 0 };
+    }
+    porMes[mes].chuvaMm += Number(relatorio.chuvaMm) || 0;
+    porMes[mes].registros += 1;
+    if (relatorio.situacaoDoDia == "Parado") porMes[mes].diasParados += 1;
+    else if (relatorio.situacaoDoDia == "Parcial") porMes[mes].diasParciais += 1;
+    else porMes[mes].diasTrabalhados += 1;
+  });
+  return Object.keys(porMes).sort().map(function (mes) {
+    var item = porMes[mes];
+    item.chuvaMm = Math.round(item.chuvaMm * 10) / 10;
+    item.nomeDoMes = new Date(mes + "-15T12:00:00").toLocaleDateString(
+      "pt-BR", { month: "long", year: "numeric" });
+    return item;
+  });
+}
+
+// Colunas da tabela mensal de chuva
+function colunasDaChuva() {
+  return [
+    { campo: "mes", nome: "Mês",
+      valorDoFiltro: function (linha) { return linha.registro.nomeDoMes; },
+      valorDaOrdenacao: function (linha) { return linha.registro.mes; } },
+    colunaDeNumeroDaSeguranca("chuvaMm", "Chuva (mm)"),
+    colunaDeNumeroDaSeguranca("diasParados", "Dias parados"),
+    colunaDeNumeroDaSeguranca("diasParciais", "Dias parciais"),
+    colunaDeNumeroDaSeguranca("diasTrabalhados", "Dias trabalhados"),
+    colunaDeNumeroDaSeguranca("registros", "RDOs")
+  ];
+}
+
+function trocarPeriodoDoGraficoDaChuva(periodo) {
+  estado.periodoDoGraficoDaChuva = periodo;
+  desenharTela();
+}
+
+// Tela da chuva: só mostra o que os RDOs somaram
+function desenharTelaDoControlePluviometrico() {
+  var meses = mesesDeChuvaDaObra();
+  var mesAtual = meses.filter(function (item) {
+    return item.mes == dataDeHoje().slice(0, 7);
+  })[0] || { chuvaMm: 0, diasParados: 0, diasParciais: 0 };
+  var grafico = gruposPorPeriodoDaAdministracao(
+    relatoriosDiariosDaObra(), "data", "periodoDoGraficoDaChuva", [
+      { nome: "Chuva (mm)", classeDaColuna: "coluna-de-transferencia",
+        classeDaLegenda: "cor-transferencia", cor: "#2f7df6",
+        valorDoRegistro: function (r) { return Number(r.chuvaMm) || 0; } },
+      { nome: "Dias parados", classeDaColuna: "coluna-de-saida",
+        classeDaLegenda: "cor-saida", cor: "#d9552c",
+        valorDoRegistro: function (r) {
+          return r.situacaoDoDia == "Parado" ? 1 : 0; } }
+    ]);
+  var linhas = meses.map(function (item, posicao) {
+    return { registro: item, posicao: posicao };
+  });
+  return cabecalhoDaEngenharia("Controle Pluviométrico",
+      "gerarDashboardDaChuvaEmPdf") +
+    desenharResumoDaSeguranca([
+      { rotulo: "Chuva no mês (mm)", valor: mesAtual.chuvaMm },
+      { rotulo: "Dias parados no mês", valor: mesAtual.diasParados },
+      { rotulo: "Dias parciais no mês", valor: mesAtual.diasParciais },
+      { rotulo: "Chuva total (mm)", valor: Math.round(meses.reduce(
+          function (total, item) { return total + item.chuvaMm; }, 0) * 10) / 10 }
+    ]) + '<div class="grade-do-painel">' +
+    cartaoDeBarrasDaAdministracao("Chuva por mês (mm)",
+      meses.map(function (item) {
+        return { nome: item.nomeDoMes, valor: item.chuvaMm };
+      }), "barra-de-transferencia",
+      "Nenhum RDO com chuva registrado ainda.", false) +
+    cartaoDeBarrasDaAdministracao("Dias parados por mês",
+      meses.map(function (item) {
+        return { nome: item.nomeDoMes, valor: item.diasParados };
+      }), "barra-de-saida", "Nenhum dia parado registrado.", false) +
+    desenharGraficoPorPeriodoDaAdministracao("Chuva por período", grafico,
+      "periodoDoGraficoDaChuva", "trocarPeriodoDoGraficoDaChuva", false) +
+    "</div><p>Gerado sozinho da chuva e da situação do dia lançadas " +
+    "nos RDOs. Para corrigir, edite o RDO daquele dia.</p>" +
+    desenharTabelaDaSeguranca({
+      titulo: "Chuva por mês", tabela: "chuvasObra", registros: meses,
+      linhasBase: linhas, colunas: colunasDaChuva(),
+      classeDeSelecao: "selecao-da-chuva",
+      idDoBotaoGerar: "botao-gerar-da-chuva",
+      aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDaChuva()",
+      aoApagar: "alert('A chuva vem dos RDOs. Apague ou edite o RDO do dia.')",
+      mensagemVazia: "Nenhum RDO registrado ainda.",
+      celulas: function (item) {
+        return "<td>" + escaparTexto(item.nomeDoMes) + "</td>" +
+          '<td class="celula-de-quantidade">' + item.chuvaMm + "</td>" +
+          '<td class="celula-de-quantidade">' + item.diasParados + "</td>" +
+          '<td class="celula-de-quantidade">' + item.diasParciais + "</td>" +
+          '<td class="celula-de-quantidade">' + item.diasTrabalhados + "</td>" +
+          '<td class="celula-de-quantidade">' + item.registros + "</td>";
+      }
+    });
+}
+
+// Planilha em branco da chuva
+function gerarPlanilhaEmBrancoDaChuva() {
+  gerarPlanilhaEmBrancoDaSeguranca("Controle Pluviométrico",
+    ["Data", "Chuva (mm)", "Situação do dia", "Observação"],
+    [2, 2, 3, 6]);
+}
+
+// Dashboard da chuva em PDF colorido
+function gerarDashboardDaChuvaEmPdf() {
+  var meses = mesesDeChuvaDaObra();
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard do Controle Pluviométrico", ehDinheiro: false,
+    cartoes: [
+      { rotulo: "Chuva total (mm)", valor: String(Math.round(meses.reduce(
+          function (total, item) { return total + item.chuvaMm; }, 0) * 10) / 10) },
+      { rotulo: "Dias parados", valor: String(meses.reduce(
+          function (total, item) { return total + item.diasParados; }, 0)) },
+      { rotulo: "Dias parciais", valor: String(meses.reduce(
+          function (total, item) { return total + item.diasParciais; }, 0)) },
+      { rotulo: "Meses registrados", valor: String(meses.length) }
+    ],
+    paineis: [
+      { titulo: "Chuva por mês (mm)", cor: "#2f7df6",
+        itens: meses.map(function (item) {
+          return { nome: item.nomeDoMes, valor: item.chuvaMm }; }) },
+      { titulo: "Dias parados por mês", cor: "#d9552c",
+        itens: meses.map(function (item) {
+          return { nome: item.nomeDoMes, valor: item.diasParados }; }) }
+    ],
+    grafico: { titulo: "Chuva por período",
+      dados: gruposPorPeriodoDaAdministracao(
+        relatoriosDiariosDaObra(), "data", "periodoDoGraficoDaChuva", [
+          { nome: "Chuva (mm)", cor: "#2f7df6",
+            valorDoRegistro: function (r) {
+              return Number(r.chuvaMm) || 0; } }
+        ]) },
+    tituloDaTabela: "Chuva por mês",
+    cabecalhosDaTabela: ["Mês", "Chuva (mm)", "Dias parados",
+      "Dias parciais", "Dias trabalhados"],
+    linhasDaTabela: meses.map(function (item) {
+      return "<tr><td>" + escaparTexto(item.nomeDoMes) + "</td><td>" +
+        item.chuvaMm + "</td><td>" + item.diasParados + "</td><td>" +
+        item.diasParciais + "</td><td>" + item.diasTrabalhados +
+        "</td></tr>";
+    })
+  });
+}
+
+// ===== Fotos: galeria automática dos RDOs e do concreto =====
+
+// Fotos dos RDOs e das concretagens, mais recentes primeiro
+function fotosDaObra() {
+  var fotos = [];
+  relatoriosDiariosDaObra().forEach(function (relatorio, posicao) {
+    if (relatorio.foto) fotos.push({
+      data: relatorio.data, frente: relatorio.frente, fonte: "rdo",
+      posicaoDoRegistro: posicao, origem: "RDO",
+      nome: relatorio.legendaDaFoto || relatorio.servico ||
+        relatorio.frente || "Foto do RDO",
+      foto: relatorio.foto
+    });
+  });
+  carregarRegistrosDaAdministracao("concretagensRegistradas")
+    .forEach(function (concretagem, posicao) {
+      if (concretagem.foto) fotos.push({
+        data: concretagem.data, fonte: "concreto",
+        posicaoDoRegistro: posicao, origem: "Concreto",
+        frente: concretagem.estrutura || concretagem.local,
+        nome: concretagem.estrutura || concretagem.local ||
+          "Foto da concretagem",
+        foto: concretagem.foto
+      });
+    });
+  return fotos.sort(function (a, b) {
+    return String(b.data || "").localeCompare(String(a.data || ""));
+  });
+}
+
+// Fotos marcadas no álbum, pela fonte e posição do registro
+var fotosSelecionadas = {};
+
+// Chave única da foto, para guardar a seleção
+function chaveDaFoto(foto) {
+  return foto.fonte + ":" + foto.posicaoDoRegistro;
+}
+
+// Quantas fotos estão selecionadas agora
+function totalDeFotosSelecionadas() {
+  return Object.keys(fotosSelecionadas).length;
+}
+
+// Marca ou desmarca uma foto, entrando no modo de seleção
+function alternarSelecaoDaFoto(posicao, evento) {
+  if (evento) evento.stopPropagation();
+  var foto = fotosDaObra()[posicao];
+  if (!foto) return;
+  var chave = chaveDaFoto(foto);
+  if (fotosSelecionadas[chave]) delete fotosSelecionadas[chave];
+  else fotosSelecionadas[chave] = true;
+  desenharTela();
+}
+
+// Clique na foto: seleciona no modo de seleção, senão abre grande
+function clicarNaFoto(posicao) {
+  if (Date.now() - fotoSeguradaEm < 400) return;
+  if (totalDeFotosSelecionadas()) alternarSelecaoDaFoto(posicao);
+  else abrirFotoGrande(posicao);
+}
+
+// Segurar a foto entra no modo de seleção, como no celular
+var temporizadorDaFotoSegurada = null;
+var fotoSeguradaEm = 0;
+function comecarSegurarFoto(posicao, evento) {
+  if (evento && evento.target.closest("button")) return;
+  cancelarSegurarFoto();
+  temporizadorDaFotoSegurada = setTimeout(function () {
+    fotoSeguradaEm = Date.now();
+    alternarSelecaoDaFoto(posicao);
+  }, 500);
+}
+function cancelarSegurarFoto() {
+  if (temporizadorDaFotoSegurada) {
+    clearTimeout(temporizadorDaFotoSegurada);
+    temporizadorDaFotoSegurada = null;
+  }
+}
+
+// Fotos do dia aberto no álbum, para selecionar o dia inteiro
+function fotosDoDiaAberto(fotos) {
+  return fotos.filter(function (foto) {
+    var partes = partesDaDataDaFoto(foto);
+    return partes.ano == estado.anoDaPastaDasFotos &&
+      partes.mes == estado.mesDaPastaDasFotos &&
+      partes.dia == estado.diaDaPastaDasFotos;
+  });
+}
+
+// Seleciona todas as fotos do dia aberto de uma vez
+function selecionarDiaInteiroDasFotos() {
+  fotosDoDiaAberto(fotosDaObra()).forEach(function (foto) {
+    fotosSelecionadas[chaveDaFoto(foto)] = true;
+  });
+  desenharTela();
+}
+
+// Sai do modo de seleção sem apagar nada
+function limparSelecaoDasFotos() {
+  fotosSelecionadas = {};
+  desenharTela();
+}
+
+// Apaga só a foto dos registros, sem apagar RDO nem concretagem
+function apagarFotosSelecionadas() {
+  var total = totalDeFotosSelecionadas();
+  if (!total) return;
+  if (!confirm(total == 1 ? "Apagar a foto selecionada?"
+    : "Apagar as " + total + " fotos selecionadas?")) return;
+  var chaves = { rdo: "relatoriosDiariosDaObra",
+    concreto: "concretagensRegistradas" };
+  Object.keys(chaves).forEach(function (fonte) {
+    var registros = carregarRegistrosDaAdministracao(chaves[fonte]);
+    var mudou = false;
+    registros.forEach(function (registro, posicao) {
+      if (fotosSelecionadas[fonte + ":" + posicao]) {
+        registro.foto = "";
+        mudou = true;
+      }
+    });
+    if (mudou) salvarRegistrosDaAdministracao(chaves[fonte], registros);
+  });
+  fotosSelecionadas = {};
+  desenharTela();
+}
+
+// Baixa a foto com nome pela origem, nome e data
+function baixarFoto(posicao, evento) {
+  if (evento) evento.stopPropagation();
+  var foto = fotosDaObra()[posicao];
+  if (!foto) return;
+  var nomeDoArquivo = (foto.origem + "-" + foto.nome + "-" +
+    (foto.data || "")).toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".jpg";
+  var ligacao = document.createElement("a");
+  ligacao.href = foto.foto;
+  ligacao.download = nomeDoArquivo;
+  ligacao.click();
+}
+
+// Barra do modo de seleção, com contador e ações
+function barraDaSelecaoDasFotos() {
+  var total = totalDeFotosSelecionadas();
+  return '<div class="barra-da-selecao-das-fotos">' +
+    (total ? "<strong>" + total +
+      (total == 1 ? " foto selecionada" : " fotos selecionadas") +
+      "</strong>" : "<span>Segure ou marque uma foto para selecionar</span>") +
+    '<button onclick="selecionarDiaInteiroDasFotos()">' +
+    "Selecionar o dia inteiro</button>" +
+    (total ? '<button class="botao-apagar-fotos" ' +
+      'onclick="apagarFotosSelecionadas()">Apagar selecionadas</button>' +
+      '<button onclick="limparSelecaoDasFotos()">Cancelar</button>' : "") +
+    "</div>";
+}
+
+// Colunas da lista de fotos para exportar
+function colunasDasFotos() {
+  return [
+    colunaDeDataDaSeguranca("data", "Data"),
+    colunaDeTextoDaSeguranca("frente", "Frente / Estrutura"),
+    colunaDeTextoDaSeguranca("origem", "Origem")
+  ];
+}
+
+// Ano, mês e dia da foto, para montar as pastas do álbum
+function partesDaDataDaFoto(foto) {
+  var data = String(foto.data || "");
+  if (!/^\d{4}-\d{2}-\d{2}/.test(data)) {
+    return { ano: "sem-data", mes: "sem-data", dia: "sem-data" };
+  }
+  return { ano: data.slice(0, 4), mes: data.slice(5, 7) + "-" + data.slice(0, 4),
+    dia: data.slice(8, 10) + "-" + data.slice(5, 7) + "-" + data.slice(0, 4) };
+}
+
+// Pastas de um nível do álbum, com capa e contagem de fotos
+function pastasDasFotos(fotos, nivel) {
+  var pastas = {};
+  fotos.forEach(function (foto) {
+    var nome = partesDaDataDaFoto(foto)[nivel];
+    if (!pastas[nome]) pastas[nome] = { nome: nome, fotos: [] };
+    pastas[nome].fotos.push(foto);
+  });
+  return Object.keys(pastas).sort().reverse().map(function (nome) {
+    return pastas[nome];
+  });
+}
+
+// Abre uma pasta do álbum ou volta pelo caminho do topo
+function abrirPastaDasFotos(nivel, nome) {
+  fotosSelecionadas = {};
+  if (nivel == "raiz") {
+    estado.anoDaPastaDasFotos = "";
+    estado.mesDaPastaDasFotos = "";
+    estado.diaDaPastaDasFotos = "";
+  } else if (nivel == "ano") {
+    estado.anoDaPastaDasFotos = nome;
+    estado.mesDaPastaDasFotos = "";
+    estado.diaDaPastaDasFotos = "";
+  } else if (nivel == "mes") {
+    estado.mesDaPastaDasFotos = nome;
+    estado.diaDaPastaDasFotos = "";
+  } else {
+    estado.diaDaPastaDasFotos = nome;
+  }
+  desenharTela();
+}
+
+// Caminho clicável do álbum: fotos > ano > mês > dia
+function caminhoDasPastasDasFotos() {
+  var partes = ['<button onclick="abrirPastaDasFotos(\'raiz\')">fotos</button>'];
+  if (estado.anoDaPastaDasFotos) partes.push(
+    '<button onclick="abrirPastaDasFotos(\'ano\', \'' +
+    estado.anoDaPastaDasFotos + '\')">' +
+    escaparTexto(estado.anoDaPastaDasFotos == "sem-data" ? "Sem data"
+      : estado.anoDaPastaDasFotos) + "</button>");
+  if (estado.mesDaPastaDasFotos) partes.push(
+    '<button onclick="abrirPastaDasFotos(\'mes\', \'' +
+    estado.mesDaPastaDasFotos + '\')">' +
+    escaparTexto(estado.mesDaPastaDasFotos == "sem-data" ? "Sem data"
+      : estado.mesDaPastaDasFotos) + "</button>");
+  if (estado.diaDaPastaDasFotos) partes.push("<strong>" +
+    escaparTexto(estado.diaDaPastaDasFotos == "sem-data" ? "Sem data"
+      : estado.diaDaPastaDasFotos) + "</strong>");
+  return '<nav class="caminho-das-pastas">' + partes.join("<span>›</span>") +
+    "</nav>";
+}
+
+// Cartão de pasta com capa, nome e contagem de fotos
+function cartaoDaPastaDasFotos(pasta, nivel) {
+  var capa = pasta.fotos[0];
+  var total = pasta.fotos.length;
+  return '<button class="pasta-de-fotos" onclick="abrirPastaDasFotos(\'' +
+    nivel + "\', \'" + pasta.nome + '\')">' +
+    (capa ? '<img src="' + capa.foto + '" alt="">' : "") +
+    '<span class="icone-da-pasta">🗀</span>' +
+    "<strong>" + escaparTexto(pasta.nome == "sem-data" ? "Sem data"
+      : pasta.nome) + "</strong><small>" + total +
+    (total == 1 ? " foto" : " fotos") + "</small></button>";
+}
+
+// Álbum em pastas: anos, meses, dias e as fotos do dia
+function desenharAlbumDeFotos(fotos) {
+  // Pasta que não existe mais volta para o nível anterior válido
+  var doAno = fotos.filter(function (foto) {
+    return !estado.anoDaPastaDasFotos ||
+      partesDaDataDaFoto(foto).ano == estado.anoDaPastaDasFotos;
+  });
+  if (estado.anoDaPastaDasFotos && !doAno.length) {
+    estado.anoDaPastaDasFotos = "";
+    estado.mesDaPastaDasFotos = "";
+    estado.diaDaPastaDasFotos = "";
+    doAno = fotos;
+  }
+  var doMes = doAno.filter(function (foto) {
+    return !estado.mesDaPastaDasFotos ||
+      partesDaDataDaFoto(foto).mes == estado.mesDaPastaDasFotos;
+  });
+  if (estado.mesDaPastaDasFotos && !doMes.length) {
+    estado.mesDaPastaDasFotos = "";
+    estado.diaDaPastaDasFotos = "";
+    doMes = doAno;
+  }
+  var doDia = doMes.filter(function (foto) {
+    return !estado.diaDaPastaDasFotos ||
+      partesDaDataDaFoto(foto).dia == estado.diaDaPastaDasFotos;
+  });
+  if (estado.diaDaPastaDasFotos && !doDia.length) {
+    estado.diaDaPastaDasFotos = "";
+    doDia = doMes;
+  }
+  var conteudo = "";
+  if (!estado.anoDaPastaDasFotos) {
+    conteudo = '<div class="pastas-de-fotos">' +
+      pastasDasFotos(fotos, "ano").map(function (pasta) {
+        return cartaoDaPastaDasFotos(pasta, "ano");
+      }).join("") + "</div>";
+  } else if (!estado.mesDaPastaDasFotos) {
+    conteudo = '<div class="pastas-de-fotos">' +
+      pastasDasFotos(doAno, "mes").map(function (pasta) {
+        return cartaoDaPastaDasFotos(pasta, "mes");
+      }).join("") + "</div>";
+  } else if (!estado.diaDaPastaDasFotos) {
+    conteudo = '<div class="pastas-de-fotos">' +
+      pastasDasFotos(doMes, "dia").map(function (pasta) {
+        return cartaoDaPastaDasFotos(pasta, "dia");
+      }).join("") + "</div>";
+  } else {
+    conteudo = barraDaSelecaoDasFotos() +
+      '<div class="galeria-de-fotos">' + doDia.map(function (foto) {
+        var posicao = fotos.indexOf(foto);
+        var selecionada = fotosSelecionadas[chaveDaFoto(foto)];
+        return '<figure class="foto-da-galeria' +
+          (selecionada ? " foto-selecionada" : "") +
+          '" onclick="clicarNaFoto(' + posicao + ')"' +
+          ' onpointerdown="comecarSegurarFoto(' + posicao + ', event)"' +
+          ' onpointerup="cancelarSegurarFoto()"' +
+          ' onpointerleave="cancelarSegurarFoto()"' +
+          ' oncontextmenu="event.preventDefault();' +
+          ' alternarSelecaoDaFoto(' + posicao + ', event)">' +
+          '<button class="botao-selecionar-foto" title="Selecionar foto"' +
+          ' onclick="alternarSelecaoDaFoto(' + posicao + ', event)">' +
+          (selecionada ? "✓" : "") + "</button>" +
+          '<button class="botao-baixar-foto" title="Baixar foto"' +
+          ' onclick="baixarFoto(' + posicao + ', event)">⬇</button>' +
+          '<img src="' + foto.foto + '" alt="' +
+          escaparTexto(foto.nome) + '"><figcaption>' +
+          "<strong>" + escaparTexto(foto.nome) + "</strong>" +
+          "<span>" + escaparTexto(foto.origem) + " · " +
+          formatarData(foto.data) + "</span></figcaption></figure>";
+      }).join("") + "</div>";
+  }
+  return caminhoDasPastasDasFotos() + conteudo;
+}
+
+// Tela de fotos em pastas por ano, mês e dia
+function desenharTelaDeFotos() {
+  var fotos = fotosDaObra();
+  var porFrente = somarRegistrosDaAdministracao(fotos, "frente",
+    function () { return 1; });
+  var grafico = gruposPorPeriodoDaAdministracao(
+    fotos, "data", "periodoDoGraficoDasFotos", [
+      { nome: "Fotos de RDO", classeDaColuna: "coluna-de-entrada",
+        classeDaLegenda: "cor-entrada", cor: "#2f9e6e",
+        valorDoRegistro: function (foto) {
+          return foto.origem.indexOf("RDO") == 0 ? 1 : 0; } },
+      { nome: "Fotos de concreto", classeDaColuna: "coluna-de-transferencia",
+        classeDaLegenda: "cor-transferencia", cor: "#2f7df6",
+        valorDoRegistro: function (foto) {
+          return foto.origem.indexOf("Concreto") == 0 ? 1 : 0; } }
+    ]);
+  return cabecalhoDaEngenharia("Fotos", "gerarDashboardDasFotosEmPdf") +
+    desenharResumoDaSeguranca([
+      { rotulo: "Fotos na galeria", valor: fotos.length },
+      { rotulo: "Fotos de RDO", valor: fotos.filter(function (foto) {
+          return foto.origem.indexOf("RDO") == 0; }).length },
+      { rotulo: "Fotos de concreto", valor: fotos.filter(function (foto) {
+          return foto.origem.indexOf("Concreto") == 0; }).length },
+      { rotulo: "Frentes com foto", valor: porFrente.length }
+    ]) + '<div class="grade-do-painel">' +
+    cartaoDeBarrasDaAdministracao("Fotos por frente", porFrente,
+      "barra-de-transferencia", "Nenhuma foto registrada ainda.", false) +
+    desenharGraficoPorPeriodoDaAdministracao("Fotos por período", grafico,
+      "periodoDoGraficoDasFotos", "trocarPeriodoDoGraficoDasFotos", false) +
+    "</div><p>Álbum gerado sozinho das fotos dos RDOs e das " +
+    "concretagens, organizado em pastas por ano, mês e dia.</p>" +
+    (fotos.length ? desenharAlbumDeFotos(fotos)
+      : '<div class="album-vazio"><div class="icone-do-album-vazio">▩</div>' +
+        "<strong>Álbum vazio por enquanto</strong>" +
+        "<span>As fotos anexadas no RDO e na concretagem aparecem aqui " +
+        "sozinhas, em pastas por ano, mês e dia.</span></div>");
+}
+
+// Troca o período do gráfico de fotos e redesenha a tela
+function trocarPeriodoDoGraficoDasFotos(periodo) {
+  estado.periodoDoGraficoDasFotos = periodo;
+  desenharTela();
+}
+
+// Posição da foto aberta no visualizador do álbum
+var posicaoDaFotoAberta = 0;
+
+// Abre a foto grande por cima da tela, como num álbum
+function abrirFotoGrande(posicao) {
+  posicaoDaFotoAberta = posicao;
+  desenharFotoGrande();
+}
+
+// Desenha o visualizador com a foto da posição atual
+function desenharFotoGrande() {
+  var fotos = fotosDaObra();
+  var foto = fotos[posicaoDaFotoAberta];
+  if (!foto) return;
+  fecharFotoGrande();
+  var visualizador = document.createElement("div");
+  visualizador.id = "visualizador-de-foto";
+  visualizador.className = "visualizador-de-foto";
+  visualizador.innerHTML =
+    '<button class="fechar-foto-grande" onclick="fecharFotoGrande()">×</button>' +
+    '<button class="baixar-foto-grande" title="Baixar foto"' +
+    ' onclick="baixarFoto(posicaoDaFotoAberta, event)">⬇</button>' +
+    '<button class="foto-anterior" onclick="passarFotoGrande(-1)">‹</button>' +
+    '<figure><img src="' + foto.foto + '" alt="' +
+    escaparTexto(foto.nome) + '"><figcaption><strong>' +
+    escaparTexto(foto.nome) + "</strong><span>" +
+    escaparTexto(foto.origem) + " · " + formatarData(foto.data) +
+    " · " + (posicaoDaFotoAberta + 1) + " de " + fotos.length +
+    "</span></figcaption></figure>" +
+    '<button class="proxima-foto" onclick="passarFotoGrande(1)">›</button>';
+  visualizador.onclick = function (evento) {
+    if (evento.target == visualizador) fecharFotoGrande();
+  };
+  document.body.appendChild(visualizador);
+}
+
+// Passa para a foto anterior ou próxima, voltando ao começo no fim
+function passarFotoGrande(passo) {
+  var total = fotosDaObra().length;
+  if (!total) return;
+  posicaoDaFotoAberta = (posicaoDaFotoAberta + passo + total) % total;
+  desenharFotoGrande();
+}
+
+// Fecha o visualizador da foto grande
+function fecharFotoGrande() {
+  var visualizador = document.getElementById("visualizador-de-foto");
+  if (visualizador) visualizador.remove();
+}
+
+// Dashboard das fotos em PDF colorido, com as imagens
+function gerarDashboardDasFotosEmPdf() {
+  var fotos = fotosDaObra();
+  var imagens = fotos.map(function (foto) {
+    return '<figure style="display:inline-block;width:46%;margin:1%;' +
+      'vertical-align:top"><img src="' + foto.foto +
+      '" style="width:100%;border-radius:8px"><figcaption>' +
+      escaparTexto(foto.nome) + " · " + escaparTexto(foto.origem) +
+      " · " + formatarData(foto.data) +
+      "</figcaption></figure>";
+  }).join("");
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard de Fotos", ehDinheiro: false,
+    cartoes: [
+      { rotulo: "Fotos na galeria", valor: String(fotos.length) },
+      { rotulo: "Fotos de RDO", valor: String(fotos.filter(function (foto) {
+          return foto.origem.indexOf("RDO") == 0; }).length) },
+      { rotulo: "Fotos de concreto", valor: String(fotos.filter(
+          function (foto) {
+            return foto.origem.indexOf("Concreto") == 0; }).length) },
+      { rotulo: "Frentes com foto", valor: String(
+          somarRegistrosDaAdministracao(fotos, "frente",
+            function () { return 1; }).length) }
+    ],
+    paineis: [
+      { titulo: "Fotos por frente", cor: "#2f7df6",
+        itens: somarRegistrosDaAdministracao(fotos, "frente",
+          function () { return 1; }) }
+    ],
+    grafico: { titulo: "Fotos por período",
+      dados: gruposPorPeriodoDaAdministracao(
+        fotos, "data", "periodoDoGraficoDasFotos", [
+          { nome: "Fotos de RDO", cor: "#2f9e6e",
+            valorDoRegistro: function (foto) {
+              return foto.origem.indexOf("RDO") == 0 ? 1 : 0; } },
+          { nome: "Fotos de concreto", cor: "#2f7df6",
+            valorDoRegistro: function (foto) {
+              return foto.origem.indexOf("Concreto") == 0 ? 1 : 0; } }
+        ]) },
+    conteudoFinal: "<h2>Galeria</h2>" + (imagens ||
+      "<p>Nenhuma foto registrada ainda.</p>")
+  });
+}
+
+
+// ===== Solicitações de compra (guardado, fora da Engenharia) =====
+
+// Status da planilha de controle de suprimentos
+function statusDasSolicitacoesDeCompra() {
+  return ["Não enviada", "Enviada", "Aprovada", "Entregue", "Cancelada"];
+}
+
+// Descrições da aba de dados da planilha de suprimentos
+function descricoesPadraoDasSolicitacoes() {
+  return ["Materiais de aplicação", "Serviços de terceiros", "Acabamento",
+    "Ferramental de canteiro", "Materiais de canteiro", "Aço",
+    "Materiais hidráulicos", "Urbanização", "Aquisição",
+    "Iluminação e elétrica", "Material escritório e limpeza", "Locação",
+    "Manutenção", "Manutenção de canteiro", "Ferramental", "Madeira",
+    "Agregados", "Aterramento", "EPI e EPC", "Móveis e utensílios",
+    "Mobília", "Cercamento"];
+}
+
+// Dias de atraso: só conta se não foi entregue nem cancelada
+function diasDeAtrasoDaSolicitacao(solicitacao) {
+  if (solicitacao.status == "Entregue" ||
+      solicitacao.status == "Cancelada") return 0;
+  if (!solicitacao.dataNecessidade ||
+      solicitacao.dataNecessidade >= dataDeHoje()) return 0;
+  return diasEntreDatasDaEngenharia(solicitacao.dataNecessidade, dataDeHoje());
+}
+
+// Valor total solicitado, quantidade vezes valor unitário
+function valorDaSolicitacao(solicitacao) {
+  return (Number(solicitacao.quantidade) || 0) *
+    (Number(solicitacao.valorUnitario) || 0);
+}
+
+// Colunas da tabela de solicitações de compra
+function colunasDasSolicitacoesDeCompra() {
+  return [
+    colunaDeTextoDaSeguranca("numeroDaSolicitacao", "SC - Excel"),
+    colunaDeTextoDaSeguranca("numeroNoSistema", "SC - Sankhya"),
+    colunaDeDataDaSeguranca("data", "Data SC"),
+    colunaDeDataDaSeguranca("dataNecessidade", "Data / Necessidade"),
+    colunaDeTextoDaSeguranca("descricao", "Descrição"),
+    colunaDeTextoDaSeguranca("material", "Material / Item"),
+    colunaDeNumeroDaSeguranca("quantidade", "Quantidade"),
+    colunaDeTextoDaSeguranca("unidade", "Unidade"),
+    colunaDeTextoDaSeguranca("codigo", "Código"),
+    colunaDeTextoDaSeguranca("tipoDoMaterial", "Tipo"),
+    colunaDeDinheiroDaAdministracao("valorUnitario", "Valor unitário"),
+    colunaDeDinheiroDaAdministracao("valorTotalCalculado", "Valor total",
+      valorDaSolicitacao),
+    colunaDeTextoDaSeguranca("local", "Local / Obra"),
+    colunaDeTextoDaSeguranca("status", "Status"),
+    { campo: "atrasoCalculado", nome: "Dias de atraso",
+      valorDoFiltro: function (linha) {
+        return String(diasDeAtrasoDaSolicitacao(linha.registro));
+      },
+      valorDaOrdenacao: function (linha) {
+        return diasDeAtrasoDaSolicitacao(linha.registro);
+      } },
+    colunaDeDataDaSeguranca("dataEntrega", "Data da entrega"),
+    colunaDeTextoDaSeguranca("responsavel", "Solicitante"),
+    colunaDeTextoDaSeguranca("observacao", "Observação")
+  ];
+}
+
+// Painel das solicitações: cartões e gráficos de status e atraso
+function desenharPainelDasSolicitacoes() {
+  var solicitacoes = carregarRegistrosDaAdministracao("solicitacoesDeCompra");
+  var abertas = solicitacoes.filter(function (solicitacao) {
+    return solicitacao.status != "Entregue" &&
+      solicitacao.status != "Cancelada";
+  });
+  var atrasadas = solicitacoes.filter(function (solicitacao) {
+    return diasDeAtrasoDaSolicitacao(solicitacao) > 0;
+  });
+  var porStatus = statusDasSolicitacoesDeCompra().map(function (status) {
+    return { nome: status, valor: solicitacoes.filter(function (solicitacao) {
+      return solicitacao.status == status;
+    }).length };
+  }).filter(function (item) { return item.valor > 0; });
+  var porDescricao = somarRegistrosDaAdministracao(solicitacoes, "descricao",
+    function () { return 1; });
+  var grafico = gruposPorPeriodoDaAdministracao(
+    solicitacoes, "data", "periodoDoGraficoDasSolicitacoes", [
+      { nome: "Solicitadas", classeDaColuna: "coluna-de-transferencia",
+        classeDaLegenda: "cor-transferencia", cor: "#2f7df6",
+        valorDoRegistro: function () { return 1; } },
+      { nome: "Entregues", classeDaColuna: "coluna-de-entrada",
+        classeDaLegenda: "cor-entrada", cor: "#2f9e6e",
+        valorDoRegistro: function (solicitacao) {
+          return solicitacao.status == "Entregue" ? 1 : 0;
+        } }
+    ]);
+  return desenharResumoDaSeguranca([
+      { rotulo: "Solicitações abertas", valor: abertas.length },
+      { rotulo: "Atrasadas", valor: atrasadas.length },
+      { rotulo: "Entregues", valor: solicitacoes.filter(
+          function (solicitacao) {
+            return solicitacao.status == "Entregue";
+          }).length },
+      { rotulo: "Valor solicitado", valor: formatarDinheiro(
+          solicitacoes.reduce(function (total, solicitacao) {
+            return total + valorDaSolicitacao(solicitacao);
+          }, 0)) }
+    ]) +
+    '<div class="grade-do-painel">' +
+    cartaoDeBarrasDaAdministracao("Solicitações por status", porStatus,
+      "barra-de-transferencia", "Nenhuma solicitação registrada ainda.", false) +
+    cartaoDeBarrasDaAdministracao("Solicitações por descrição", porDescricao,
+      "barra-de-entrada", "Nenhuma solicitação registrada ainda.", false) +
+    desenharGraficoPorPeriodoDaAdministracao(
+      "Solicitações por período", grafico,
+      "periodoDoGraficoDasSolicitacoes",
+      "trocarPeriodoDoGraficoDasSolicitacoes", false) + "</div>";
+}
+
+function trocarPeriodoDoGraficoDasSolicitacoes(periodo) {
+  estado.periodoDoGraficoDasSolicitacoes = periodo;
+  desenharTela();
+}
+
+// Tela das solicitações de compra
+function desenharTelaDeSolicitacoesDeCompra() {
+  var opcoesDeUnidade = carregarUnidades().map(function (unidade) {
+    return "<option>" + escaparTexto(unidade) + "</option>";
+  }).join("");
+  var opcoesDeTipo = carregarTipos().map(function (tipo) {
+    return "<option>" + escaparTexto(tipo) + "</option>";
+  }).join("");
+  return cabecalhoDaEngenharia("Solicitações de compra",
+      "gerarDashboardDasSolicitacoesEmPdf", true) +
+    desenharPainelDasSolicitacoes() +
+    '<div class="formulario-de-entrada formulario-da-seguranca">' +
+    campoComSugestoesDaAdministracao("campo-descricao",
+      "campo-material-da-solicitacao", "Material / Item solicitado",
+      "Ex.: Cabo flexível 2,5mm", "materiaisDasSolicitacoes") +
+    '<button class="botao-registrar" onclick="registrarSolicitacaoDeCompra()">Registrar solicitação</button>' +
+    '<label class="campo-de-dois">SC - Excel<input id="campo-numero-da-solicitacao" placeholder="Automático se deixar vazio"></label>' +
+    '<label class="campo-de-dois">SC - Sankhya<input id="campo-numero-no-sistema" placeholder="Número no sistema"></label>' +
+    '<label class="campo-de-dois">Data SC<input id="campo-data-da-solicitacao" type="date" value="' + dataDeHoje() + '"></label>' +
+    '<label class="campo-de-dois">Data / Necessidade<input id="campo-necessidade-da-solicitacao" type="date" value="' + dataDeHoje() + '"></label>' +
+    campoComSugestoesDaAdministracao("campo-de-dois",
+      "campo-descricao-da-solicitacao", "Descrição",
+      "Ex.: Materiais de aplicação", "descricoesDasSolicitacoes", "", "", true) +
+    campoDeSelecaoDaEngenharia("campo-de-dois", "campo-status-da-solicitacao",
+      "Status", statusDasSolicitacoesDeCompra(), "Enviada") +
+    '<label class="campo-de-dois">Quantidade<input id="campo-quantidade-da-solicitacao" type="number" min="0" step="any" value="1"></label>' +
+    '<label class="campo-de-dois">Unidade<select id="campo-unidade-da-solicitacao">' + opcoesDeUnidade + "</select></label>" +
+    '<label class="campo-de-dois">Código<input id="campo-codigo-da-solicitacao" placeholder="Código do material"></label>' +
+    '<label class="campo-de-dois">Tipo<select id="campo-tipo-da-solicitacao">' + opcoesDeTipo + "</select></label>" +
+    '<label class="campo-de-dois">Valor unitário (' + simboloDaMoeda() + ')<input id="campo-valor-da-solicitacao" type="number" min="0" step="any" value="0"></label>' +
+    '<label class="campo-de-dois">Data da entrega<input id="campo-entrega-da-solicitacao" type="date"></label>' +
+    campoDaObra("campo-local-da-solicitacao", "Local / Obra",
+      "Obra que pediu", "campo-de-tres") +
+    campoComSugestoesDaAdministracao("campo-de-tres",
+      "campo-responsavel-da-solicitacao", "Solicitante",
+      "Quem solicitou", "responsaveisDaEngenharia") +
+    '<label class="campo-inteiro">Observação<input id="campo-observacao-da-solicitacao" placeholder="Observação da solicitação"></label>' +
+    "</div>" +
+    "<p>Quando o status vira Entregue, o material entra no estoque do " +
+    "almoxarifado uma vez só; voltar o status ou apagar a solicitação " +
+    "desfaz a entrada.</p>" +
+    desenharTabelaDasSolicitacoes();
+}
+
+// Próximo número da SC no Excel, como na planilha
+function proximoNumeroDaSolicitacao(solicitacoes) {
+  return solicitacoes.reduce(function (maior, solicitacao) {
+    return Math.max(maior, parseInt(solicitacao.numeroDaSolicitacao) || 0);
+  }, 0) + 1;
+}
+
+// Registra a solicitação e já acerta o estoque se estiver entregue
+function registrarSolicitacaoDeCompra() {
+  var descricao = textoDoCampoDaSeguranca("campo-descricao-da-solicitacao");
+  var material = textoDoCampoDaSeguranca("campo-material-da-solicitacao");
+  if (!descricao && !material) {
+    alert("Informe a descrição ou o material solicitado.");
+    return;
+  }
+  var solicitacoes = carregarRegistrosDaAdministracao("solicitacoesDeCompra");
+  var status = textoDoCampoDaSeguranca("campo-status-da-solicitacao");
+  var solicitacao = {
+    identificadorDaSolicitacao: novoIdentificadorDoLancamento(),
+    numeroDaSolicitacao: textoDoCampoDaSeguranca(
+      "campo-numero-da-solicitacao") ||
+      String(proximoNumeroDaSolicitacao(solicitacoes)),
+    numeroNoSistema: textoDoCampoDaSeguranca("campo-numero-no-sistema"),
+    data: textoDoCampoDaSeguranca("campo-data-da-solicitacao") || dataDeHoje(),
+    dataNecessidade:
+      textoDoCampoDaSeguranca("campo-necessidade-da-solicitacao"),
+    descricao: descricao, material: material,
+    quantidade: numeroDoCampoDaAdministracao(
+      "campo-quantidade-da-solicitacao"),
+    unidade: textoDoCampoDaSeguranca("campo-unidade-da-solicitacao"),
+    codigo: textoDoCampoDaSeguranca("campo-codigo-da-solicitacao"),
+    tipoDoMaterial: textoDoCampoDaSeguranca("campo-tipo-da-solicitacao"),
+    valorUnitario: numeroDoCampoDaAdministracao("campo-valor-da-solicitacao"),
+    local: textoDoCampoDaSeguranca("campo-local-da-solicitacao"),
+    status: status,
+    dataEntrega: textoDoCampoDaSeguranca("campo-entrega-da-solicitacao") ||
+      (status == "Entregue" ? dataDeHoje() : ""),
+    responsavel: textoDoCampoDaSeguranca("campo-responsavel-da-solicitacao"),
+    observacao: textoDoCampoDaSeguranca("campo-observacao-da-solicitacao"),
+    entradaNoEstoque: null,
+    dataEHora: new Date().toISOString()
+  };
+  sincronizarSolicitacaoComEstoque(solicitacao);
+  solicitacoes.push(solicitacao);
+  salvarRegistrosDaAdministracao("solicitacoesDeCompra", solicitacoes);
+  desenharTela();
+}
+
+// Item do estoque que corresponde ao material da solicitação
+function itemDaSolicitacao(itens, dadosDaEntrada) {
+  if (dadosDaEntrada.codigo) {
+    var peloCodigo = itens.filter(function (item) {
+      return String(item.codigo || "") == String(dadosDaEntrada.codigo);
+    })[0];
+    if (peloCodigo) return peloCodigo;
+  }
+  return itens.filter(function (item) {
+    return String(item.descricao || "").toLowerCase() ==
+      String(dadosDaEntrada.descricao || "").toLowerCase();
+  })[0];
+}
+
+// Desfaz a entrada que a solicitação tinha lançado no estoque
+function desfazerEntradaDaSolicitacao(solicitacao) {
+  var entrada = solicitacao.entradaNoEstoque;
+  if (!entrada) return;
+  var itens = carregarItens();
+  var item = itemDaSolicitacao(itens, entrada);
+  if (item) {
+    item.entrada = Math.max((Number(item.entrada) || 0) -
+      (Number(entrada.quantidade) || 0), 0);
+    salvarItens(itens);
+  }
+  var identificador = "solicitacao-" + solicitacao.identificadorDaSolicitacao;
+  salvarRegistrosDaSeguranca("movimentosDoEstoque",
+    carregarMovimentos().filter(function (movimento) {
+      return movimento.identificadorDoLancamento != identificador;
+    }));
+  solicitacao.entradaNoEstoque = null;
+}
+
+// Entregue vira entrada no almoxarifado, uma vez só, sem duplicar
+function sincronizarSolicitacaoComEstoque(solicitacao) {
+  desfazerEntradaDaSolicitacao(solicitacao);
+  var quantidade = Number(solicitacao.quantidade) || 0;
+  if (solicitacao.status != "Entregue" || !solicitacao.material ||
+      quantidade <= 0) return;
+  var dadosDaEntrada = {
+    descricao: solicitacao.material, quantidade: quantidade,
+    codigo: solicitacao.codigo || "", unidade: solicitacao.unidade || "",
+    tipo: solicitacao.tipoDoMaterial || "",
+    valorUnitario: Number(solicitacao.valorUnitario) || 0
+  };
+  var itens = carregarItens();
+  var item = itemDaSolicitacao(itens, dadosDaEntrada);
+  if (item) {
+    item.entrada = (Number(item.entrada) || 0) + quantidade;
+    if (dadosDaEntrada.tipo) item.tipo = dadosDaEntrada.tipo;
+    if (dadosDaEntrada.unidade) item.unidade = dadosDaEntrada.unidade;
+    if (dadosDaEntrada.valorUnitario) {
+      item.valorUnitario = dadosDaEntrada.valorUnitario;
+    }
+    if (dadosDaEntrada.codigo) item.codigo = dadosDaEntrada.codigo;
+  } else {
+    itens.push({
+      descricao: dadosDaEntrada.descricao, tipo: dadosDaEntrada.tipo,
+      unidade: dadosDaEntrada.unidade, entrada: quantidade, saida: 0,
+      valorUnitario: dadosDaEntrada.valorUnitario,
+      codigo: dadosDaEntrada.codigo
+    });
+  }
+  salvarItens(itens);
+  registrarMovimento("entrada", dadosDaEntrada.descricao, quantidade, "",
+    dadosDaEntrada.unidade, dadosDaEntrada.valorUnitario,
+    dadosDaEntrada.tipo, dadosDaEntrada.codigo, "", solicitacao.responsavel,
+    "", "solicitacao-" + solicitacao.identificadorDaSolicitacao,
+    "Solicitação de compra nº " + solicitacao.numeroDaSolicitacao,
+    solicitacao.dataEntrega
+      ? solicitacao.dataEntrega + "T12:00:00.000Z" : undefined);
+  solicitacao.entradaNoEstoque = dadosDaEntrada;
+}
+
+// Editar a solicitação reacerta a entrada no estoque
+function editarSolicitacaoDeCompra(campoEditado) {
+  var solicitacoes = carregarRegistrosDaAdministracao("solicitacoesDeCompra");
+  var solicitacao = solicitacoes[parseInt(campoEditado.dataset.posicao)];
+  if (!solicitacao) return;
+  var campo = campoEditado.dataset.campo;
+  if (campo == "quantidade" || campo == "valorUnitario") {
+    solicitacao[campo] = parseFloat(campoEditado.value) || 0;
+  } else {
+    solicitacao[campo] = campoEditado.value.trim();
+  }
+  if (campo == "status" && solicitacao.status == "Entregue" &&
+      !solicitacao.dataEntrega) {
+    solicitacao.dataEntrega = dataDeHoje();
+  }
+  sincronizarSolicitacaoComEstoque(solicitacao);
+  salvarRegistrosDaAdministracao("solicitacoesDeCompra", solicitacoes);
+  desenharTela();
+}
+
+// Botão da linha: recebe o material e lança no estoque
+function receberSolicitacaoNoEstoque(posicao) {
+  var solicitacoes = carregarRegistrosDaAdministracao("solicitacoesDeCompra");
+  var solicitacao = solicitacoes[posicao];
+  if (!solicitacao) return;
+  solicitacao.status = "Entregue";
+  if (!solicitacao.dataEntrega) solicitacao.dataEntrega = dataDeHoje();
+  sincronizarSolicitacaoComEstoque(solicitacao);
+  salvarRegistrosDaAdministracao("solicitacoesDeCompra", solicitacoes);
+  desenharTela();
+}
+
+// Apagar solicitação entregue desfaz a entrada no estoque
+function apagarSolicitacoesSelecionadas() {
+  var selecionadas = Array.from(
+    document.querySelectorAll(".selecao-da-solicitacao:checked"))
+    .map(function (caixa) { return parseInt(caixa.value); });
+  if (selecionadas.length == 0) {
+    alert("Selecione pelo menos uma linha para apagar.");
+    return;
+  }
+  if (!confirm(selecionadas.length == 1
+      ? "Apagar uma solicitação?"
+      : "Apagar " + selecionadas.length + " solicitações?")) return;
+  var solicitacoes = carregarRegistrosDaAdministracao("solicitacoesDeCompra");
+  selecionadas.forEach(function (posicao) {
+    if (solicitacoes[posicao]) {
+      desfazerEntradaDaSolicitacao(solicitacoes[posicao]);
+    }
+  });
+  salvarRegistrosDaAdministracao("solicitacoesDeCompra",
+    solicitacoes.filter(function (solicitacao, posicao) {
+      return selecionadas.indexOf(posicao) == -1;
+    }));
+  desenharTela();
+}
+
+// Tabela editável das solicitações de compra
+function desenharTabelaDasSolicitacoes() {
+  var solicitacoes = carregarRegistrosDaAdministracao("solicitacoesDeCompra");
+  return desenharTabelaDaSeguranca({
+    titulo: "Solicitações registradas", tabela: "solicitacoesCompra",
+    registros: solicitacoes, colunas: colunasDasSolicitacoesDeCompra(),
+    classeDeSelecao: "selecao-da-solicitacao",
+    idDoBotaoGerar: "botao-gerar-da-solicitacao",
+    aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDasSolicitacoes()",
+    aoApagar: "apagarSolicitacoesSelecionadas()",
+    mensagemVazia: "Nenhuma solicitação registrada ainda.",
+    acoesDaLinha: function (solicitacao, posicao) {
+      return solicitacao.status == "Entregue" ||
+          solicitacao.status == "Cancelada" ? ""
+        : '<button class="botao-da-linha" onclick="' +
+          'receberSolicitacaoNoEstoque(' + posicao +
+          ')">Receber no estoque</button>';
+    },
+    celulas: function (solicitacao, posicao) {
+      var editar = "editarSolicitacaoDeCompra(this)";
+      var atraso = diasDeAtrasoDaSolicitacao(solicitacao);
+      return celulaDeTextoDaSeguranca(solicitacao, posicao,
+          "numeroDaSolicitacao", editar) +
+        celulaDeTextoDaSeguranca(solicitacao, posicao, "numeroNoSistema", editar) +
+        celulaDeDataDaSeguranca(solicitacao, posicao, "data", editar) +
+        celulaDeDataDaSeguranca(solicitacao, posicao, "dataNecessidade", editar) +
+        celulaDeTextoDaSeguranca(solicitacao, posicao, "descricao", editar) +
+        celulaDeTextoDaSeguranca(solicitacao, posicao, "material", editar) +
+        celulaDeNumeroDaSeguranca(solicitacao, posicao, "quantidade", editar) +
+        celulaDeSelecaoDaSeguranca(solicitacao, posicao, "unidade",
+          carregarUnidades(), editar) +
+        celulaDeTextoDaSeguranca(solicitacao, posicao, "codigo", editar) +
+        celulaDeSelecaoDaSeguranca(solicitacao, posicao, "tipoDoMaterial",
+          carregarTipos(), editar) +
+        celulaDeDinheiroDaAdministracao(solicitacao, posicao,
+          "valorUnitario", editar) +
+        celulaCalculadaDaAdministracao(valorDaSolicitacao(solicitacao)) +
+        celulaDeTextoDaSeguranca(solicitacao, posicao, "local", editar) +
+        celulaDeSelecaoDaSeguranca(solicitacao, posicao, "status",
+          statusDasSolicitacoesDeCompra(), editar) +
+        '<td class="celula-de-quantidade' +
+        (atraso > 0 ? " validade-vencida" : "") + '">' + atraso + "</td>" +
+        celulaDeDataDaSeguranca(solicitacao, posicao, "dataEntrega", editar) +
+        celulaDeTextoDaSeguranca(solicitacao, posicao, "responsavel", editar) +
+        celulaDeTextoDaSeguranca(solicitacao, posicao, "observacao", editar);
+    }
+  });
+}
+
+// Planilha em branco das solicitações de compra
+function gerarPlanilhaEmBrancoDasSolicitacoes() {
+  gerarPlanilhaEmBrancoDaSeguranca("Solicitações de compra",
+    ["SC - Excel", "SC - Sankhya", "Data SC", "Data / Necessidade",
+      "Descrição", "Material / Item", "Quantidade", "Local / Obra",
+      "Status", "Dias de atraso"],
+    [1, 1, 2, 2, 3, 3, 1, 2, 2, 1]);
+}
+
+// Dashboard das solicitações em PDF colorido
+function gerarDashboardDasSolicitacoesEmPdf() {
+  var solicitacoes = carregarRegistrosDaAdministracao("solicitacoesDeCompra");
+  gerarDashboardDaAdministracaoEmPdf({
+    titulo: "Dashboard das Solicitações de compra", ehDinheiro: false,
+    cartoes: [
+      { rotulo: "Solicitações abertas", valor: String(solicitacoes.filter(
+          function (solicitacao) {
+            return solicitacao.status != "Entregue" &&
+              solicitacao.status != "Cancelada";
+          }).length) },
+      { rotulo: "Atrasadas", valor: String(solicitacoes.filter(
+          function (solicitacao) {
+            return diasDeAtrasoDaSolicitacao(solicitacao) > 0;
+          }).length) },
+      { rotulo: "Entregues", valor: String(solicitacoes.filter(
+          function (solicitacao) {
+            return solicitacao.status == "Entregue";
+          }).length) },
+      { rotulo: "Valor solicitado", valor: formatarDinheiro(
+          solicitacoes.reduce(function (total, solicitacao) {
+            return total + valorDaSolicitacao(solicitacao);
+          }, 0)) }
+    ],
+    paineis: [
+      { titulo: "Solicitações por status", cor: "#2f7df6",
+        itens: statusDasSolicitacoesDeCompra().map(function (status) {
+          return { nome: status, valor: solicitacoes.filter(
+            function (solicitacao) {
+              return solicitacao.status == status;
+            }).length };
+        }).filter(function (item) { return item.valor > 0; }) },
+      { titulo: "Solicitações por descrição", cor: "#2f9e6e",
+        itens: somarRegistrosDaAdministracao(solicitacoes, "descricao",
+          function () { return 1; }) }
+    ],
+    grafico: { titulo: "Solicitações por período",
+      dados: gruposPorPeriodoDaAdministracao(
+        solicitacoes, "data", "periodoDoGraficoDasSolicitacoes", [
+          { nome: "Solicitadas", cor: "#2f7df6",
+            valorDoRegistro: function () { return 1; } },
+          { nome: "Entregues", cor: "#2f9e6e",
+            valorDoRegistro: function (solicitacao) {
+              return solicitacao.status == "Entregue" ? 1 : 0;
+            } }
+        ]) },
+    tituloDaTabela: "Solicitações registradas",
+    cabecalhosDaTabela: ["SC - Excel", "SC - Sankhya", "Data SC",
+      "Necessidade", "Descrição", "Material / Item", "Quantidade",
+      "Local / Obra", "Status", "Dias de atraso"],
+    linhasDaTabela: solicitacoes.map(function (solicitacao) {
+      return "<tr><td>" + escaparTexto(solicitacao.numeroDaSolicitacao || "") +
+        "</td><td>" + escaparTexto(solicitacao.numeroNoSistema || "") +
+        "</td><td>" + formatarData(solicitacao.data) + "</td><td>" +
+        formatarData(solicitacao.dataNecessidade) + "</td><td>" +
+        escaparTexto(solicitacao.descricao || "") + "</td><td>" +
+        escaparTexto(solicitacao.material || "") + "</td><td>" +
+        (Number(solicitacao.quantidade) || 0) + "</td><td>" +
+        escaparTexto(solicitacao.local || "") + "</td><td>" +
+        escaparTexto(solicitacao.status || "") + "</td><td>" +
+        diasDeAtrasoDaSolicitacao(solicitacao) + "</td></tr>";
+    })
   });
 }
