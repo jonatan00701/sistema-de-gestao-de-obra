@@ -108,7 +108,7 @@ h1 { font-size: 26px; margin: 4px 0 20px; }
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  align-items: flex-start;
+  align-items: center;
   text-align: left;
   color: #fff;
   font: inherit;
@@ -554,8 +554,9 @@ th { position: relative; }
 .alca-da-coluna {
   position: absolute;
   top: 0;
-  right: -4px;
-  width: 8px;
+  right: -6px;
+  width: 12px;
+  touch-action: none;
   height: 100%;
   cursor: col-resize;
   z-index: 2;
@@ -865,3 +866,833 @@ main { min-width: 0; }
 .coluna-de-abastecimento { background: #d9552c; width: 22px; border-radius: 6px 6px 0 0; min-height: 2px; flex: 1; max-width: 42px; }
 .legenda-do-grafico .cor-abastecimento { background: #d9552c; }
 #painel-do-abastecimento .filtros-do-painel { margin-top: 16px; }
+
+/* Segurança: formulário na largura toda e campos de texto longo */
+.formulario-da-seguranca { max-width: none; }
+.formulario-de-entrada textarea {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  color: var(--texto);
+  font: inherit;
+  padding: 14px 16px;
+  width: 100%;
+  resize: vertical;
+}
+
+/* Validade vencida em vermelho e vencendo em laranja */
+.validade-vencida, .validade-vencida input { color: #e05252; font-weight: 700; }
+.validade-vencendo, .validade-vencendo input { color: #e08a2e; font-weight: 700; }
+
+/* Sugestões do nome do colaborador, no padrão da busca do estoque */
+.campo-do-colaborador { position: relative; }
+.campo-do-colaborador .lista-de-sugestoes { z-index: 20; }
+.campo-do-colaborador .lista-de-sugestoes small {
+  color: var(--texto-apagado);
+  margin-left: 8px;
+}
+
+/* Tabela larga rola de lado na caixa, sem espremer as colunas */
+.rolagem-da-tabela {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.tabela-de-estoque {
+  display: table;
+  width: max-content;
+  min-width: 100%;
+}
+.tabela-de-estoque th {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.tabela-de-estoque td {
+  overflow-wrap: normal;
+}
+
+/* Sugestões de obras cadastradas, no padrão da busca do estoque */
+.campo-da-obra { position: relative; }
+.campo-da-obra .lista-de-sugestoes { z-index: 20; }
+.aviso-da-lista-de-obras {
+  color: var(--texto-apagado);
+  font-size: 14px;
+  padding: 9px 10px;
+}
+
+/* Valor em dinheiro não quebra no meio: R$ e número ficam juntos */
+.tabela-de-estoque td {
+  white-space: nowrap;
+}
+.tabela-de-estoque td input {
+  min-width: 0;
+}
+
+/* Quantidades e valores centralizados nas tabelas */
+.tabela-de-estoque td input[type="number"] {
+  text-align: center;
+}
+
+/* Coluna de valor alinhada à esquerda */
+.tabela-de-estoque td.valor-a-esquerda {
+  text-align: left;
+}
+
+/* Papeizinhos da requisição de EPI: 8 por folha A4, para recortar */
+@page papeizinhos {
+  size: A4;
+  margin: 5mm;
+}
+body.impressao-de-papeizinhos {
+  page: papeizinhos;
+  margin: 0;
+  font-family: Arial, sans-serif;
+  color: #111;
+  background: #fff;
+}
+.folha-de-papeizinhos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(4, 1fr);
+  width: 200mm;
+  height: 286mm;
+  margin: 0 auto;
+  page-break-after: always;
+}
+.folha-de-papeizinhos:last-child { page-break-after: auto; }
+.papeizinho-da-requisicao {
+  border: 1px dashed #888;
+  padding: 3mm 4mm;
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+.papeizinho-da-requisicao h2 {
+  font-size: 15px;
+  text-align: center;
+  margin: 0 0 2mm;
+}
+.linha-do-papeizinho {
+  font-size: 12px;
+  margin: 0 0 1.5mm;
+}
+.itens-do-papeizinho {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  margin: 1.5mm 0;
+}
+.itens-do-papeizinho th, .itens-do-papeizinho td {
+  border: 1px solid #999;
+  padding: 1mm 2mm;
+  text-align: left;
+}
+.itens-do-papeizinho th { background: #eee; text-align: center; }
+.itens-do-papeizinho th:last-child { width: 14mm; }
+.itens-do-papeizinho td:nth-child(2) {
+  text-align: center;
+  white-space: nowrap;
+}
+.assinatura-do-papeizinho { margin-top: auto; padding-top: 4mm; }
+.linha-da-assinatura {
+  border-top: 1px solid #111;
+  padding-top: 1.5mm;
+  text-align: center;
+  font-size: 12px;
+  width: 70%;
+  margin: 0 auto;
+}
+.espaco-para-escrever, .espaco-curto-para-escrever {
+  display: inline-block;
+  border-bottom: 1px solid #999;
+  height: 4mm;
+  vertical-align: bottom;
+}
+.espaco-para-escrever { width: 58mm; }
+.espaco-curto-para-escrever { width: 24mm; }
+
+/* Cabeçalho do papeizinho sem grade superior nem lateral */
+.itens-do-papeizinho th {
+  border-top: none;
+  border-left: none;
+  border-right: none;
+}
+
+/* Texto longo editável dentro da tabela de ordens */
+.tabela-de-estoque td textarea {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--linha);
+  color: var(--texto);
+  font: inherit;
+  width: 100%;
+  min-width: 180px;
+  resize: vertical;
+}
+
+/* Folha A4 impressa: ordem de serviço e ficha de EPI */
+@page folha-impressa {
+  size: A4 landscape;
+  margin: 8mm;
+}
+body.impressao-de-folha {
+  page: folha-impressa;
+  display: block;
+  margin: 0;
+  background: #fff;
+  color: #111;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.folha-impressa { page-break-after: always; }
+.folha-impressa:last-child { page-break-after: auto; }
+.espaco-em-branco { min-height: 18mm; }
+.espaco-alto { min-height: 26mm; }
+
+/* Ordem de serviço: faixas azuis e quadro com borda, como no modelo */
+.documento-da-ordem-de-servico { line-height: 1.4; }
+.empresa-da-ordem { text-align: right; margin: 0 0 8mm; }
+.titulo-da-ordem {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.titulo-da-ordem h1 {
+  flex: 1;
+  font-size: 19px;
+  text-align: center;
+  margin: 0 0 4mm;
+}
+.quadro-da-ordem { border: 1px solid #111; }
+.dados-da-ordem { width: 100%; border-collapse: collapse; }
+.dados-da-ordem td {
+  border-bottom: 1px solid #111;
+  padding: 1.5mm 2mm;
+  text-align: left;
+}
+.dados-da-ordem td:first-child { width: 68%; border-right: 1px solid #111; }
+.texto-da-ordem {
+  text-align: justify;
+  margin: 0;
+  padding: 2.5mm 3mm;
+}
+.faixa-da-ordem {
+  background: #1f4e79;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  padding: 1.2mm 2mm;
+}
+.conteudo-da-ordem { padding: 2mm 3mm; }
+.conteudo-da-ordem p { text-align: justify; margin: 0 0 2mm; }
+.conteudo-da-ordem ul { margin: 0; padding-left: 7mm; }
+.conteudo-da-ordem li { margin: 0.8mm 0; text-align: justify; }
+.data-da-ordem { margin: 6mm 0 0; }
+.assinaturas-da-ordem {
+  display: flex;
+  gap: 18mm;
+  margin-top: 16mm;
+}
+.assinatura-da-ordem { flex: 1; text-align: center; }
+.linha-da-assinatura-da-ordem {
+  border-top: 1px solid #111;
+  padding-top: 1.5mm;
+}
+.rodape-da-ordem {
+  text-align: center;
+  margin: 10mm 0 0;
+  font-weight: 700;
+}
+
+/* Ficha de controle e entrega de EPI, como no modelo */
+.documento-da-ficha-de-epi { line-height: 1.35; }
+.cabecalho-da-ficha, .dados-da-ficha, .tabela-da-ficha {
+  width: 100%;
+  border-collapse: collapse;
+}
+.cabecalho-da-ficha td, .dados-da-ficha td,
+.tabela-da-ficha th, .tabela-da-ficha td {
+  border: 1px solid #111;
+  padding: 1.6mm 2mm;
+  text-align: left;
+}
+.logotipo-da-empresa {
+  width: 24%;
+  text-align: center;
+  font-weight: 700;
+}
+.titulo-da-ficha {
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+}
+.dados-da-ficha td:first-child { width: 46%; }
+.dados-da-ficha td:nth-child(2) { width: 28%; }
+.texto-da-ficha { text-align: justify; margin: 3mm 0 2mm; }
+.assinatura-da-ficha { margin: 0 0 4mm; }
+.linha-para-assinar {
+  display: inline-block;
+  width: 72mm;
+  border-bottom: 1px solid #111;
+  height: 5mm;
+  vertical-align: bottom;
+}
+.tabela-da-ficha th { text-align: center; }
+.tabela-da-ficha td { height: 6.5mm; text-align: center; }
+.tabela-da-ficha td.descricao-do-equipamento { text-align: left; }
+.tabela-da-ficha thead { display: table-header-group; }
+
+/* Ficha responsiva: tabela fixa ocupando toda a largura útil */
+.documento-da-ficha-de-epi, .documento-da-ordem-de-servico {
+  width: 100%;
+  box-sizing: border-box;
+}
+.cabecalho-da-ficha, .dados-da-ficha, .tabela-da-ficha, .dados-da-ordem {
+  table-layout: fixed;
+  width: 100%;
+}
+.cabecalho-da-ficha td, .dados-da-ficha td,
+.tabela-da-ficha th, .tabela-da-ficha td, .dados-da-ordem td {
+  box-sizing: border-box;
+  overflow-wrap: break-word;
+}
+.tabela-da-ficha th, .tabela-da-ficha td { padding: 1.2mm 1.5mm; }
+.coluna-da-data { width: 11%; }
+.coluna-da-quantidade { width: 8%; }
+.coluna-da-unidade { width: 8%; }
+.coluna-da-descricao { width: 34%; }
+.coluna-do-ca { width: 12%; }
+.coluna-da-assinatura { width: 16%; }
+.linha-para-assinar { max-width: 45%; }
+.quadro-da-ordem { box-sizing: border-box; width: 100%; }
+
+/* Logo maior e assinatura do funcionário até o fim da folha */
+.logotipo-da-empresa {
+  width: 32%;
+  height: 18mm;
+  vertical-align: middle;
+}
+.assinatura-da-ficha {
+  display: flex;
+  align-items: flex-end;
+  gap: 4mm;
+}
+.assinatura-da-ficha .linha-para-assinar {
+  flex: 1;
+  width: auto;
+  max-width: none;
+}
+
+/* Ficha em uma página só na horizontal: linhas mais baixas */
+.documento-da-ficha-de-epi .tabela-da-ficha td {
+  height: 5.6mm;
+  padding: 0.8mm 1.5mm;
+}
+.documento-da-ficha-de-epi .tabela-da-ficha th {
+  padding: 1mm 1.5mm;
+}
+.documento-da-ficha-de-epi .logotipo-da-empresa {
+  height: 14mm;
+}
+.documento-da-ficha-de-epi .assinatura-da-ficha {
+  margin-bottom: 2.5mm;
+}
+
+/* Ordem em branco: linhas pautadas e checkbox para marcar à mão */
+.linha-pautada-da-ordem {
+  height: 7mm;
+  border-bottom: 1px solid #666;
+}
+.grade-de-checkbox-da-ordem {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.6mm 6mm;
+}
+.item-de-checkbox-da-ordem {
+  display: flex;
+  align-items: center;
+  gap: 1.5mm;
+}
+.caixinha-da-ordem { font-size: 16px; line-height: 1; }
+.linha-de-outros-da-ordem {
+  flex: 1;
+  border-bottom: 1px solid #666;
+  height: 5mm;
+}
+/* Ordem em branco cabe numa folha horizontal */
+.ordem-em-branco .empresa-da-ordem { margin-bottom: 2mm; }
+.ordem-em-branco .titulo-da-ordem h1 { margin-bottom: 2mm; }
+.ordem-em-branco .conteudo-da-ordem { padding: 1.5mm 3mm; }
+.ordem-em-branco .data-da-ordem { margin-top: 3mm; }
+.ordem-em-branco .assinaturas-da-ordem { margin-top: 10mm; }
+.ordem-em-branco .rodape-da-ordem { margin-top: 4mm; }
+
+/* Ordem em branco numa página só: tudo mais apertado */
+.ordem-em-branco { font-size: 11px; line-height: 1.3; }
+.linha-da-empresa-da-ordem {
+  display: flex;
+  align-items: flex-end;
+  gap: 3mm;
+  text-align: left;
+  margin-bottom: 1.5mm;
+}
+.linha-para-escrever-da-ordem {
+  flex: 1;
+  border-bottom: 1px solid #666;
+  height: 5mm;
+}
+.outros-da-ordem { grid-column: 1 / -1; }
+.ordem-em-branco .titulo-da-ordem h1 { font-size: 17px; margin-bottom: 1.5mm; }
+.ordem-em-branco .dados-da-ordem td { padding: 1mm 2mm; }
+.ordem-em-branco .texto-da-ordem { padding: 1.5mm 3mm; font-size: 10.5px; }
+.ordem-em-branco .faixa-da-ordem { padding: 0.8mm 2mm; }
+.ordem-em-branco .conteudo-da-ordem { padding: 1mm 3mm; }
+.ordem-em-branco .linha-pautada-da-ordem { height: 4.8mm; }
+.ordem-em-branco .grade-de-checkbox-da-ordem { gap: 1mm 6mm; }
+.ordem-em-branco .caixinha-da-ordem { font-size: 14px; }
+.ordem-em-branco .linha-de-outros-da-ordem { height: 4mm; }
+.ordem-em-branco .data-da-ordem { margin-top: 2mm; }
+.ordem-em-branco .assinaturas-da-ordem { margin-top: 5mm; }
+.ordem-em-branco .rodape-da-ordem { margin-top: 2.5mm; }
+
+/* Linha da empresa ocupando a largura da folha */
+.linha-da-empresa-da-ordem { width: 100%; }
+
+/* Número e data grandes no topo da ordem */
+.numero-e-data-da-ordem {
+  display: flex;
+  align-items: baseline;
+  gap: 8mm;
+  white-space: nowrap;
+}
+.numero-da-ordem { font-size: 17px; }
+.data-do-topo-da-ordem { font-size: 15px; }
+
+/* Assinaturas da ordem mais para baixo */
+.assinaturas-da-ordem { margin-top: 22mm; }
+.ordem-em-branco .assinaturas-da-ordem { margin-top: 12mm; }
+
+/* APR: grades de checkbox no formulário */
+.secao-do-formulario-da-apr h3 { margin: 4px 0 8px; }
+.grade-de-checkbox-da-apr {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 6px 16px;
+}
+.item-de-checkbox-da-apr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+.item-de-checkbox-da-apr select { margin-left: auto; width: auto; }
+.outros-da-apr { grid-column: 1 / -1; }
+.outros-da-apr input { flex: 1; }
+
+/* APR impressa: faixas, grades e assinaturas */
+.documento-da-apr { font-size: 11px; line-height: 1.3; }
+.titulo-da-apr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.titulo-da-apr h1 { font-size: 18px; margin: 0 0 3mm; text-align: center; flex: 1; }
+.numeros-da-apr { font-size: 13px; white-space: nowrap; }
+.dados-da-apr, .tabela-da-apr {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.dados-da-apr td, .tabela-da-apr th, .tabela-da-apr td {
+  border: 1px solid #111;
+  padding: 1.4mm 2mm;
+  overflow-wrap: break-word;
+}
+.tabela-da-apr td { height: 6mm; }
+.faixa-da-apr {
+  background: #1f4e79;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  padding: 1.2mm;
+  margin-top: 3mm;
+}
+.grade-impressa-da-apr {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1mm 6mm;
+  border: 1px solid #111;
+  border-top: 0;
+  padding: 2mm 3mm;
+}
+.grade-de-perguntas-da-apr { grid-template-columns: repeat(2, 1fr); }
+.outros-impressos-da-apr { grid-column: 1 / -1; display: flex; gap: 2mm; }
+.linha-da-apr { margin: 2mm 0 0; }
+.assinaturas-da-apr {
+  display: flex;
+  gap: 12mm;
+  margin-top: 16mm;
+}
+.assinatura-da-apr { flex: 1; text-align: center; }
+
+/* Cabeçalho da APR: empresa em linha inteira, colunas proporcionais */
+.coluna-larga-da-apr { width: 46%; }
+.coluna-media-da-apr { width: 27%; }
+.outros-impressos-da-apr .linha-de-outros-da-ordem { flex: 1; }
+
+/* Cabeçalho da APR responsivo: duas colunas iguais */
+.coluna-da-apr { width: 50%; }
+.dados-da-apr { table-layout: fixed; width: 100%; }
+.dados-da-apr td { overflow-wrap: break-word; }
+.atividade-da-apr { height: 13mm; vertical-align: top; }
+
+/* APR em duas folhas horizontais: frente ~180mm e verso ~187mm dos 194mm úteis */
+.documento-da-apr {
+  display: flex;
+  flex-direction: column;
+  min-height: 191mm;
+  font-size: 10.5px;
+  line-height: 1.25;
+}
+.titulo-da-apr h1 { font-size: 16px; margin-bottom: 2mm; }
+.numeros-da-apr { font-size: 12px; }
+.dados-da-apr td, .tabela-da-apr th, .tabela-da-apr td { padding: 1.1mm 2mm; }
+.atividade-da-apr { height: 12mm; }
+.faixa-da-apr { padding: 1mm; margin-top: 2.2mm; }
+.grade-impressa-da-apr {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6mm 4mm;
+  padding: 1.6mm 2.5mm;
+}
+.grade-de-perguntas-da-apr { grid-template-columns: repeat(2, 1fr); }
+.linha-da-apr { margin-top: 1.5mm; }
+.tabela-da-apr td { height: 3.4mm; padding-top: 0.7mm; padding-bottom: 0.7mm; }
+.tabela-da-apr th { padding-top: 0.7mm; padding-bottom: 0.7mm; }
+.assinaturas-da-apr { margin-top: auto; padding-top: 7mm; }
+
+/* Pessoas liberadas com células mais altas para assinar */
+.tabela-da-apr td {
+  height: 6.2mm;
+}
+
+/* Formulário da APR igual ao documento: faixa azul e grade limpa */
+.secao-do-formulario-da-apr {
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.secao-do-formulario-da-apr h3 {
+  background: #1f4e79;
+  color: #fff;
+  text-align: center;
+  font-size: 15px;
+  margin: 0;
+  padding: 10px;
+}
+.secao-do-formulario-da-apr .grade-de-checkbox-da-apr {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 4px 20px;
+  padding: 14px 16px;
+}
+.formulario-de-entrada label.item-de-checkbox-da-apr {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  color: var(--texto);
+  font-size: 14px;
+  line-height: 1.35;
+  padding: 5px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+.formulario-de-entrada label.item-de-checkbox-da-apr:hover {
+  background: var(--cartao);
+}
+.formulario-de-entrada label.item-de-checkbox-da-apr input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  padding: 0;
+  margin: 1px 0 0;
+  accent-color: #2f7df6;
+  cursor: pointer;
+}
+.formulario-de-entrada label.item-de-checkbox-da-apr select {
+  width: auto;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 6px 8px;
+}
+.formulario-de-entrada label.outros-da-apr {
+  align-items: center;
+  cursor: default;
+}
+.formulario-de-entrada label.outros-da-apr input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  padding: 10px 12px;
+}
+.secao-do-formulario-da-apr > label {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px 0;
+  color: var(--texto);
+}
+.secao-do-formulario-da-apr > label select {
+  width: auto;
+  padding: 8px 10px;
+}
+@media (max-width: 720px) {
+  .secao-do-formulario-da-apr .grade-de-checkbox-da-apr {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Data com hora manual simples, para digitar HH:MM */
+.linha-de-data-e-hora {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.linha-de-data-e-hora input[type="date"] {
+  flex: 1;
+  min-width: 0;
+}
+.linha-de-data-e-hora .campo-da-hora {
+  width: 84px;
+  text-align: center;
+}
+
+/* Checkbox da APR em ordem alfabética, linha por linha */
+.grade-de-checkbox-da-apr, .grade-impressa-da-apr {
+  grid-auto-flow: row;
+}
+
+/* Checkbox em ordem alfabética descendo pelas colunas */
+.secao-do-formulario-da-apr .grade-de-checkbox-da-apr {
+  display: block;
+  columns: 280px;
+  column-gap: 20px;
+}
+.secao-do-formulario-da-apr .item-de-checkbox-da-apr {
+  break-inside: avoid;
+  margin-bottom: 4px;
+}
+.secao-do-formulario-da-apr .outros-da-apr {
+  column-span: all;
+  margin-top: 4px;
+}
+.grade-impressa-da-apr {
+  display: block;
+  columns: 4;
+  column-gap: 4mm;
+}
+.grade-de-perguntas-da-apr { columns: 2; }
+.item-impresso-da-apr {
+  break-inside: avoid;
+  margin-bottom: 0.6mm;
+}
+.outros-impressos-da-apr {
+  column-span: all;
+  margin-top: 0.6mm;
+}
+.grade-de-checkbox-da-ordem {
+  display: block;
+  columns: 4;
+  column-gap: 6mm;
+}
+.item-de-checkbox-da-ordem {
+  break-inside: avoid;
+  margin-bottom: 1.6mm;
+}
+.ordem-em-branco .item-de-checkbox-da-ordem { margin-bottom: 1mm; }
+.outros-da-ordem { column-span: all; }
+
+/* Análise pessoal: pergunta à esquerda, SIM/NÃO junto dela */
+.secao-do-formulario-da-apr .pergunta-da-analise-pessoal-da-apr {
+  justify-content: flex-start;
+  text-align: left;
+}
+.formulario-de-entrada label.pergunta-da-analise-pessoal-da-apr select {
+  margin-left: 8px;
+}
+.grade-de-perguntas-da-apr .item-impresso-da-apr {
+  text-align: left;
+}
+
+/* Botão de registrar no fim do formulário longo, ocupando a largura */
+.botao-registrar-no-fim {
+  grid-column: 1 / -1;
+  width: 100%;
+  padding: 18px;
+  font-size: 18px;
+}
+
+/* Segurança no celular: campos em pares, sem espaço vazio na linha */
+@media (max-width: 720px) {
+  .formulario-da-seguranca .campo-descricao { grid-column: span 1; }
+  .formulario-da-seguranca .botao-registrar { grid-column: span 2; }
+}
+
+/* Barra lateral rola para mostrar todos os módulos */
+.barra-lateral {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.dados-do-sistema {
+  position: sticky;
+  bottom: 0;
+  background: inherit;
+  padding-top: 8px;
+}
+
+/* DDS em branco semanal, de domingo a sábado */
+.documento-do-dialogo-em-branco h1 {
+  font-size: 19px;
+  text-align: center;
+  margin: 0 0 3mm;
+}
+.cabecalho-do-dialogo-em-branco {
+  display: grid;
+  grid-template-columns: 42% 32% 26%;
+  gap: 3mm 5mm;
+  margin-bottom: 3mm;
+}
+.cabecalho-do-dialogo-em-branco p {
+  display: flex;
+  align-items: flex-end;
+  gap: 2mm;
+  margin: 0;
+  white-space: nowrap;
+}
+.cabecalho-do-dialogo-em-branco span {
+  flex: 1;
+  min-height: 5mm;
+  border-bottom: 1px solid #111;
+  padding: 0 1mm 0.5mm;
+}
+.grade-do-dialogo-em-branco {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11px;
+}
+.coluna-do-nome-do-dialogo { width: 29%; }
+.coluna-da-funcao-do-dialogo { width: 15%; }
+.coluna-do-dia-do-dialogo { width: 8%; }
+.grade-do-dialogo-em-branco th,
+.grade-do-dialogo-em-branco td {
+  border: 1px solid #777;
+  padding: 0.7mm 0.5mm;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+.grade-do-dialogo-em-branco th {
+  background: #e8eef5;
+  font-size: 12px;
+  padding: 1.5mm 0.5mm;
+}
+.grade-do-dialogo-em-branco th span,
+.grade-do-dialogo-em-branco th b {
+  display: block;
+  line-height: 1.15;
+}
+.grade-do-dialogo-em-branco td {
+  height: 7.4mm;
+}
+.grade-do-dialogo-em-branco .nome-do-funcionario-do-dialogo,
+.grade-do-dialogo-em-branco .funcao-do-dialogo {
+  text-align: left;
+  padding-left: 1.5mm;
+}
+.grade-do-dialogo-em-branco .fim-de-semana-do-dialogo {
+  background: #f0f0f0;
+}
+.observacao-do-dialogo {
+  margin: 2mm 0 0;
+  font-size: 10px;
+}
+
+/* Grade superior da tabela do DDS em branco bem marcada */
+.grade-do-dialogo-em-branco thead th {
+  border-top: 1.5px solid #333;
+}
+
+/* Só o menu do meio rola; topo e Meus dados ficam fixos */
+.barra-lateral {
+  height: 100vh;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+#secao-da-disciplina {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.dados-do-sistema {
+  position: static;
+  flex-shrink: 0;
+}
+
+/* Dashboard da CAT: cores próprias dos gráficos */
+.coluna-de-acidente { background: #d9552c; width: 22px; border-radius: 6px 6px 0 0; min-height: 2px; flex: 1; max-width: 42px; }
+.coluna-de-afastamento { background: #8b5cf6; width: 22px; border-radius: 6px 6px 0 0; min-height: 2px; flex: 1; max-width: 42px; }
+.legenda-do-grafico .cor-acidente { background: #d9552c; }
+.legenda-do-grafico .cor-afastamento { background: #8b5cf6; }
+
+/* Janela de escolha ao abrir um backup */
+.fundo-da-janela-de-dados {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+.janela-de-dados {
+  background: var(--cartao);
+  color: var(--texto);
+  border: 1px solid var(--linha);
+  border-radius: 16px;
+  padding: 20px;
+  max-width: 520px;
+  width: 100%;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.janela-de-dados h2 { margin: 0 0 12px; font-size: 20px; }
+.janela-de-dados p { margin: 0 0 10px; line-height: 1.45; }
+.botoes-da-janela-de-dados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.botoes-da-janela-de-dados button {
+  flex: 1 1 200px;
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 700;
+  padding: 12px 16px;
+  cursor: pointer;
+}
+.botoes-da-janela-de-dados .botao-adicionar-dados {
+  background: #1f6feb;
+  border-color: #1f6feb;
+  color: #fff;
+}
+.botoes-da-janela-de-dados .botao-substituir-dados {
+  color: var(--destaque);
+}

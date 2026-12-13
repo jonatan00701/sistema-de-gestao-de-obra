@@ -12,14 +12,14 @@
         <input class="pesquisa-da-barra" type="search" placeholder="Pesquisar">
         <button class="ativa" data-tela="inicio">⌂ Início</button>
         <button data-tela="administracao">▭ Administração</button>
+        <button data-tela="almoxarifado">▦ Almoxarifado</button>
         <button data-tela="engenharia">△ Engenharia</button>
         <button data-tela="seguranca">⛨ Segurança</button>
-        <button data-tela="almoxarifado">▦ Almoxarifado</button>
         <div id="secao-da-disciplina"></div>
         <div class="dados-do-sistema">
             <div class="titulo-da-secao">Meus dados</div>
-            <button onclick="salvarDados()">⬇ Salvar dados</button>
             <button onclick="document.getElementById('arquivo-de-dados').click()">⬆ Abrir dados</button>
+            <button onclick="salvarDados()">⬇ Salvar dados</button>
             <input id="arquivo-de-dados" type="file" accept=".json,application/json" hidden onchange="abrirDados(this)">
         </div>
     </aside>
