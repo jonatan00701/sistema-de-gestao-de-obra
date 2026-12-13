@@ -246,6 +246,11 @@ function desenharTela() {
     }
   }
   elementoPrincipal.innerHTML = htmlDaTela;
+  if (estado.tela == "rdo") {
+    prepararCamposCongeladosDoRdo();
+    organizarListasDoRdo();
+    atualizarTotaisDoFormularioDoRdo();
+  }
   document.querySelectorAll(".barra-lateral > button").forEach(function (botao) {
     botao.classList.toggle("ativa", botao.dataset.tela == estado.tela);
   });
@@ -3741,7 +3746,7 @@ var chavesDosDados = [
   "medicoesDaObra", "refeicoesDosColaboradores", "limpezasRegistradas",
   "colaboradoresDasRefeicoes", "precosDasRefeicoes", "tiposDeRecibo",
   "etapasDoCronograma", "concretagensRegistradas", "solicitacoesDeCompra",
-  "relatoriosDiariosDaObra"
+  "relatoriosDiariosDaObra", "equipesDoRdo", "camposCongeladosDoRdo"
 ];
 
 // Salva todos os dados num arquivo, para levar a outro computador
@@ -3918,7 +3923,7 @@ function juntarDadosDoArquivo(dadosAtuais, dadosDoArquivo) {
   var chavesDeAjuste = ["moedaDoSistema", "larguraDaBarra",
     "nomeDaEmpresa", "modulosApagados"];
   var chavesDeListaSimples = ["tiposDeMaterial", "unidadesDeMedida",
-    "obrasCadastradas", "combustiveis", "tiposDeRecibo"];
+    "obrasCadastradas", "combustiveis", "tiposDeRecibo", "equipesDoRdo"];
   var camposDeNumero = { ordensDeServico: "numeroDaOrdem",
     analisesDeRisco: "numeroDaApr",
     relatoriosDiariosDaObra: "numeroDoRdo" };
@@ -3940,10 +3945,16 @@ function juntarDadosDoArquivo(dadosAtuais, dadosDoArquivo) {
       dadosJuntados[chave] = atual;
       return;
     }
-    if (chave == "largurasDasColunas") {
-      var larguras = Object.assign({}, JSON.parse(doArquivo),
-        JSON.parse(atual));
-      dadosJuntados[chave] = JSON.stringify(larguras);
+    if (chave == "largurasDasColunas" ||
+        chave == "camposCongeladosDoRdo") {
+      var objetoDoArquivo = JSON.parse(doArquivo);
+      var objetoAtual = JSON.parse(atual);
+      var objetoJuntado = Object.assign({},
+        objetoDoArquivo && typeof objetoDoArquivo == "object" &&
+          !Array.isArray(objetoDoArquivo) ? objetoDoArquivo : {},
+        objetoAtual && typeof objetoAtual == "object" &&
+          !Array.isArray(objetoAtual) ? objetoAtual : {});
+      dadosJuntados[chave] = JSON.stringify(objetoJuntado);
       return;
     }
     var listaAtual = listaGuardadaNaChave(dadosAtuais, chave);
@@ -4535,7 +4546,9 @@ function desenharTabelaDaSeguranca(configuracao) {
   }
   if (configuracao.aoGerarPlanilhaEmBranco) {
     html += '<button class="botao-exportar" onclick="' +
-      configuracao.aoGerarPlanilhaEmBranco + '">Planilha em branco (PDF)</button>';
+      configuracao.aoGerarPlanilhaEmBranco + '">' +
+      (configuracao.rotuloDaPlanilhaEmBranco ||
+        "Planilha em branco (PDF)") + "</button>";
   }
   html += botoesDeExportar(configuracao.tabela) +
     '<button class="botao-apagar" onclick="' + configuracao.aoApagar +
@@ -4713,9 +4726,12 @@ function listaImpressaDaSeguranca(texto) {
 }
 
 // Janela de impressão em folha A4, com o visual do style.css
-function imprimirFolhasDaSeguranca(titulo, paginas, classeExtraDoCorpo) {
+function imprimirFolhasDaSeguranca(titulo, paginas, classeExtraDoCorpo,
+    estiloExtraDaPagina) {
   var html = "<html><head><title>" + titulo + "</title>" +
-    '<link rel="stylesheet" href="style.css"></head>' +
+    '<link rel="stylesheet" href="style.css">' +
+    (estiloExtraDaPagina ? "<style>" + estiloExtraDaPagina + "</style>" : "") +
+    "</head>" +
     '<body class="impressao-de-folha' +
     (classeExtraDoCorpo ? " " + classeExtraDoCorpo : "") + '">' +
     paginas.map(function (pagina) {
@@ -7866,12 +7882,8 @@ function valoresConhecidosDaAdministracao(fonte) {
         r.representantesCliente, r.responsavelContratada,
         r.responsavelCliente, r.conferidoPor].forEach(juntar);
     });
-  } else if (fonte == "frentesDoRdo") {
-    relatoriosDiariosDaObra().forEach(function (r) {
-      atividadesDoRdo(r).forEach(function (a) { juntar(a.frente); });
-    });
-    carregarRegistrosDaAdministracao("etapasDoCronograma")
-      .forEach(function (etapa) { juntar(etapa.disciplina); });
+  } else if (fonte == "equipesDoRdo") {
+    carregarEquipesDoRdo().forEach(juntar);
   } else if (fonte == "servicosDoRdo") {
     carregarRegistrosDaAdministracao("etapasDoCronograma")
       .forEach(function (etapa) { juntar(etapa.etapa); });
@@ -7886,7 +7898,6 @@ function valoresConhecidosDaAdministracao(fonte) {
   } else if (fonte == "estruturasDoConcreto") {
     carregarRegistrosDaAdministracao("concretagensRegistradas")
       .forEach(function (c) { juntar(c.estrutura || c.local); });
-    relatoriosDiariosDaObra().forEach(function (r) { juntar(r.frente); });
   } else if (fonte == "fornecedoresDoConcreto") {
     carregarRegistrosDaAdministracao("concretagensRegistradas")
       .forEach(function (c) { juntar(c.fornecedor); });
@@ -7973,7 +7984,7 @@ function campoComSugestoesDaAdministracao(classeDoCampo, idDoCampo, rotulo, text
   return '<label class="' + classeDoCampo + ' campo-do-colaborador' +
     (comSetaLateral ? " campo-com-seta-lateral" : "") + '">' + rotulo +
     '<input id="' + idDoCampo + '" autocomplete="off" placeholder="' + textoDeExemplo + '"' +
-    (valorInicial ? ' value="' + escaparTexto(valorInicial).replace(/"/g, "&quot;") + '"' : "") +
+    ' value="' + escaparTexto(valorInicial || "").replace(/"/g, "&quot;") + '"' +
     (comSetaLateral ? ' onfocus="mostrarSugestoesDaAdministracao(\'' + idDoCampo +
       "', '" + fonte + '\', true)"' : "") +
     ' oninput="mostrarSugestoesDaAdministracao(\'' + idDoCampo + "', '" + fonte + '\')"' +
@@ -11260,12 +11271,12 @@ function colunasDoCronograma() {
     colunaDeTextoDaSeguranca("disciplina", "Disciplina"),
     colunaDeNumeroDaSeguranca("peso", "Peso (%)"),
     colunaDeNumeroDaSeguranca("quantidadePrevista", "Qtd. prevista"),
-    { campo: "quantidadeExecutada", nome: "Qtd. executada (RDO)",
+    { campo: "percentualDeAvancoDoRdo", nome: "% de Avanço (RDO)",
       valorDoFiltro: function (linha) {
-        return String(quantidadeExecutadaDoServico(linha.registro.etapa));
+        return avancoDoServicoNosRdos(linha.registro);
       },
       valorDaOrdenacao: function (linha) {
-        return quantidadeExecutadaDoServico(linha.registro.etapa);
+        return avancoDoServicoNosRdos(linha.registro);
       } },
     { campo: "progresso", nome: "Progresso (%)",
       valorDoFiltro: function (linha) {
@@ -11460,8 +11471,10 @@ function desenharTelaDoCronograma() {
     campoDaObra("campo-obra-do-cronograma", "Obra", "Obra da etapa", "campo-de-tres") +
     "</div>" +
     "<p>Etapas em linhas com barras no tempo, como no Microsoft Project. " +
-    "Com quantidade prevista, o progresso vem sozinho da soma dos " +
-    "RDOs com o mesmo nome de serviço; sem ela, vale o progresso manual.</p>" +
+    "O progresso vem sozinho da soma do % de avanço dos RDOs com o " +
+    "mesmo nome de serviço, sem passar de 100%; sem RDO, vale o " +
+    "progresso manual. A quantidade prevista só converte RDOs antigos, " +
+    "registrados com quantidade executada.</p>" +
     desenharTabelaDoCronograma();
 }
 
@@ -11517,7 +11530,8 @@ function desenharTabelaDoCronograma() {
         celulaDeNumeroDaSeguranca(etapa, posicao, "peso", editar) +
         celulaDeNumeroDaSeguranca(etapa, posicao, "quantidadePrevista", editar) +
         '<td class="celula-de-quantidade">' +
-          quantidadeExecutadaDoServico(etapa.etapa) + "</td>" +
+          formatarPercentualDeAvanco(avancoDoServicoNosRdos(etapa)) +
+          "</td>" +
         '<td class="celula-de-quantidade">' +
           Math.round(progressoDaEtapaDoCronograma(etapa)) + "</td>" +
         celulaDeDataDaSeguranca(etapa, posicao, "inicio", editar) +
@@ -11724,12 +11738,13 @@ function colunasDaConcretagem() {
           return r.data == linha.registro.data;
         }) ? 1 : 0;
       } },
-    { campo: "fotoDaConcretagem", nome: "Foto",
+    { campo: "fotoDaConcretagem", nome: "Fotos",
       valorDoFiltro: function (linha) {
-        return linha.registro.foto ? "Com foto" : "Sem foto";
+        var total = fotosDoRegistro(linha.registro).length;
+        return total ? total + (total == 1 ? " foto" : " fotos") : "Sem foto";
       },
       valorDaOrdenacao: function (linha) {
-        return linha.registro.foto ? 1 : 0;
+        return fotosDoRegistro(linha.registro).length;
       } },
     colunaDeTextoDaSeguranca("observacao", "Observações")
   ];
@@ -11835,7 +11850,7 @@ function desenharTelaDeConcretagem() {
       "campo-onde-corpos-da-concretagem", "Onde estão os corpos de prova",
       "Ex.: Laboratório, canteiro", "locaisDosCorposDeProva") +
     '<label class="campo-descricao">Observações<input id="campo-observacao-da-concretagem" placeholder="Observações da concretagem"></label>' +
-    campoDeFotoDaEngenharia("concreto", "Foto da concretagem") +
+    campoDeFotoDaEngenharia("concreto", "Fotos da concretagem") +
     "</div>" +
     "<p>As datas previstas dos rompimentos de 7, 14 e 28 dias são " +
     "calculadas da data da concretagem; resultado de 28 dias abaixo do " +
@@ -11879,17 +11894,20 @@ function registrarConcretagem() {
       numeroDoCampoDaAdministracao("campo-volume-aplicado-da-concretagem"),
     ondeEstaoCorposDeProva:
       textoDoCampoDaSeguranca("campo-onde-corpos-da-concretagem"),
-    foto: fotoPendenteDoConcreto,
+    fotos: imagensDasFotosPendentes(fotosPendentesDoConcreto),
+    nomesDasFotos: nomesDasFotosPendentes(fotosPendentesDoConcreto),
+    foto: imagensDasFotosPendentes(fotosPendentesDoConcreto)[0] || "",
+    nomeDaFoto: nomesDasFotosPendentes(fotosPendentesDoConcreto)[0] || "",
     observacao: textoDoCampoDaSeguranca("campo-observacao-da-concretagem"),
     dataEHora: new Date().toISOString()
   });
   try {
     salvarRegistrosDaAdministracao("concretagensRegistradas", concretagens);
   } catch (erro) {
-    alert("Não coube no aparelho. Tente uma foto menor.");
+    alert("Não coube no aparelho. Tente fotos menores ou menos fotos.");
     return;
   }
-  fotoPendenteDoConcreto = "";
+  fotosPendentesDoConcreto = [];
   desenharTela();
 }
 
@@ -11947,9 +11965,8 @@ function desenharTabelaDaConcretagem() {
         "<td>" + (relatoriosDiariosDaObra().some(function (r) {
             return r.data == concretagem.data;
           }) ? "Com RDO" : "Sem RDO") + "</td>" +
-        "<td>" + (concretagem.foto
-          ? '<img class="miniatura-da-foto" src="' + concretagem.foto + '" alt="Foto da concretagem">'
-          : "Sem foto") + "</td>" +
+        "<td>" + celulaDasFotosDoRegistro(concretagem,
+          "Foto da concretagem") + "</td>" +
         celulaDeTextoDaSeguranca(concretagem, posicao, "observacao", editar);
     }
   });
@@ -12027,78 +12044,649 @@ function gerarDashboardDaConcretagemEmPdf() {
 }
 
 // ===== RDO: entrada diária que alimenta os outros módulos =====
-var fotoPendenteDoRdo = "";
-var fotoPendenteDoConcreto = "";
+var fotosPendentesDoRdo = [];
+var fotosPendentesDoConcreto = [];
+
+// Imagem de uma foto guardada como texto ou como objeto
+function imagemDaFotoGuardada(foto) {
+  if (typeof foto == "string") return foto;
+  return foto && (foto.imagem || foto.foto) || "";
+}
+
+// Nome da foto: arquivo escolhido, legenda antiga ou nome padrão
+function nomeDaFotoGuardada(registro, foto, indiceDaFoto, nomePadrao) {
+  if (foto && typeof foto == "object" && foto.nomeDoArquivo) {
+    return foto.nomeDoArquivo;
+  }
+  if (registro && Array.isArray(registro.nomesDasFotos) &&
+      registro.nomesDasFotos[indiceDaFoto]) {
+    return registro.nomesDasFotos[indiceDaFoto];
+  }
+  if (registro && indiceDaFoto == 0 && registro.nomeDaFoto) {
+    return registro.nomeDaFoto;
+  }
+  return registro && registro.legendaDaFoto || nomePadrao || "Foto";
+}
+
+// Fotos como foram guardadas, aceitando o formato antigo de uma só
+function fotosGuardadasDoRegistro(registro) {
+  if (!registro) return [];
+  if (Array.isArray(registro.fotos)) {
+    return registro.fotos.filter(function (foto) {
+      return imagemDaFotoGuardada(foto);
+    });
+  }
+  return registro.foto ? [registro.foto] : [];
+}
+
+// Só as imagens das fotos de um registro
+function fotosDoRegistro(registro) {
+  return fotosGuardadasDoRegistro(registro).map(imagemDaFotoGuardada);
+}
+
+// Imagens das fotos escolhidas, ainda não registradas
+function imagensDasFotosPendentes(fotosPendentes) {
+  return (fotosPendentes || []).map(imagemDaFotoGuardada).filter(Boolean);
+}
+
+// Nomes dos arquivos das fotos escolhidas, na mesma ordem
+function nomesDasFotosPendentes(fotosPendentes) {
+  return (fotosPendentes || []).filter(function (foto) {
+    return imagemDaFotoGuardada(foto);
+  }).map(function (foto) {
+    return foto && typeof foto == "object" ? foto.nomeDoArquivo || "" : "";
+  });
+}
+
+// Miniatura da tabela, com a quantidade de fotos a mais
+function celulaDasFotosDoRegistro(registro, textoAlternativo) {
+  var fotos = fotosDoRegistro(registro);
+  if (!fotos.length) return "Sem foto";
+  return '<span class="miniaturas-das-fotos"><img class="miniatura-da-foto" src="' +
+    fotos[0] + '" alt="' + textoAlternativo + '">' +
+    (fotos.length > 1 ? '<span class="quantidade-de-fotos">+' +
+      (fotos.length - 1) + "</span>" : "") + "</span>";
+}
 
 // Todos os RDOs guardados no aparelho
 function relatoriosDiariosDaObra() {
   return carregarRegistrosDaAdministracao("relatoriosDiariosDaObra");
 }
 
-// Quantidade executada de um serviço, somando as atividades dos RDOs
-function quantidadeExecutadaDoServico(nomeDoServico) {
-  var procurado = normalizarTextoDoColaborador(nomeDoServico);
-  return relatoriosDiariosDaObra().reduce(function (total, relatorio) {
-    return total + atividadesDoRdo(relatorio).reduce(function (soma, atividade) {
-      return normalizarTextoDoColaborador(atividade.servico) == procurado
-        ? soma + (Number(atividade.quantidade) || 0) : soma;
-    }, 0);
-  }, 0);
+// % de avanço gravado na atividade, ou nada nos registros antigos
+function percentualDeAvancoRegistradoDaAtividade(atividade) {
+  if (!atividade || atividade.percentualDeAvanco === undefined ||
+      atividade.percentualDeAvanco === null ||
+      atividade.percentualDeAvanco === "") return null;
+  return Math.min(Math.max(
+    Number(atividade.percentualDeAvanco) || 0, 0), 100);
 }
 
-// Progresso da etapa: RDO manda quando há quantidade prevista
-function progressoDaEtapaDoCronograma(etapa) {
+// Quantidade prevista da etapa com o mesmo nome do serviço
+function quantidadePrevistaDoServico(nomeDoServico) {
+  var procurado = normalizarTextoDoColaborador(nomeDoServico);
+  var etapa = carregarRegistrosDaAdministracao("etapasDoCronograma")
+    .filter(function (item) {
+      return normalizarTextoDoColaborador(item.etapa) == procurado;
+    })[0];
+  return etapa ? Number(etapa.quantidadePrevista) || 0 : 0;
+}
+
+// % de avanço da atividade; quantidade antiga converte pela prevista
+function percentualDeAvancoDaAtividade(atividade, quantidadePrevista) {
+  var registrado = percentualDeAvancoRegistradoDaAtividade(atividade);
+  if (registrado !== null) return registrado;
+  var prevista = quantidadePrevista === undefined
+    ? quantidadePrevistaDoServico(atividade.servico)
+    : Number(quantidadePrevista) || 0;
+  if (prevista <= 0) return 0;
+  return Math.min(Math.max(
+    (Number(atividade.quantidade) || 0) / prevista * 100, 0), 100);
+}
+
+// % de avanço já arredondado, para mostrar e exportar
+function percentualDeAvancoArredondado(valor) {
+  return Math.round((Number(valor) || 0) * 10) / 10;
+}
+
+// % de avanço com o sinal, sem casa decimal desnecessária
+function formatarPercentualDeAvanco(valor) {
+  return String(percentualDeAvancoArredondado(valor))
+    .replace(".", ",") + "%";
+}
+
+// Atividades dos RDOs com o mesmo nome de serviço da etapa
+function atividadesDoServicoNosRdos(nomeDoServico) {
+  var procurado = normalizarTextoDoColaborador(nomeDoServico);
+  var atividades = [];
+  relatoriosDiariosDaObra().forEach(function (relatorio) {
+    atividadesDoRdo(relatorio).forEach(function (atividade) {
+      if (normalizarTextoDoColaborador(atividade.servico) == procurado) {
+        atividades.push(atividade);
+      }
+    });
+  });
+  return atividades;
+}
+
+// Soma do % de avanço do serviço nos RDOs, sem passar de 100%
+function avancoDoServicoNosRdos(etapa) {
   var prevista = Number(etapa.quantidadePrevista) || 0;
-  if (prevista > 0) {
-    return Math.min(Math.max(
-      quantidadeExecutadaDoServico(etapa.etapa) / prevista * 100, 0), 100);
+  var soma = atividadesDoServicoNosRdos(etapa.etapa)
+    .reduce(function (total, atividade) {
+      return total + percentualDeAvancoDaAtividade(atividade, prevista);
+    }, 0);
+  return percentualDeAvancoArredondado(Math.min(Math.max(soma, 0), 100));
+}
+
+// Se algum RDO já fala do serviço, o avanço dele manda no progresso
+function servicoTemAvancoNosRdos(etapa) {
+  var prevista = Number(etapa.quantidadePrevista) || 0;
+  return atividadesDoServicoNosRdos(etapa.etapa)
+    .some(function (atividade) {
+      return percentualDeAvancoRegistradoDaAtividade(atividade) !== null ||
+        (prevista > 0 && (Number(atividade.quantidade) || 0) > 0);
+    });
+}
+
+// Progresso da etapa: soma do % de avanço dos RDOs, ou o manual
+function progressoDaEtapaDoCronograma(etapa) {
+  if (servicoTemAvancoNosRdos(etapa)) {
+    return avancoDoServicoNosRdos(etapa);
   }
   return Math.min(Math.max(Number(etapa.progresso) || 0, 0), 100);
 }
 
-// Reduz a foto antes de guardar, para não estourar o aparelho
-function lerFotoReduzida(campoDaFoto, destino) {
-  var arquivo = campoDaFoto.files && campoDaFoto.files[0];
-  if (!arquivo) return;
-  var leitor = new FileReader();
-  leitor.onload = function () {
-    var imagem = new Image();
-    imagem.onload = function () {
-      var maiorLado = 900;
-      var escala = Math.min(1, maiorLado /
-        Math.max(imagem.width, imagem.height, 1));
-      var tela = document.createElement("canvas");
-      tela.width = Math.max(1, Math.round(imagem.width * escala));
-      tela.height = Math.max(1, Math.round(imagem.height * escala));
-      tela.getContext("2d").drawImage(imagem, 0, 0, tela.width, tela.height);
-      var fotoReduzida = tela.toDataURL("image/jpeg", 0.72);
-      if (destino == "rdo") fotoPendenteDoRdo = fotoReduzida;
-      else fotoPendenteDoConcreto = fotoReduzida;
-      var previa = document.getElementById("previa-da-foto-" + destino);
-      if (previa) { previa.src = fotoReduzida; previa.classList.remove("escondido"); }
-    };
-    imagem.src = leitor.result;
-  };
-  leitor.readAsDataURL(arquivo);
+// Soma do % de avanço de todas as atividades de um RDO
+function percentualDeAvancoTotalDoRdo(relatorio) {
+  return percentualDeAvancoArredondado(
+    atividadesDoRdo(relatorio).reduce(function (total, atividade) {
+      return total + percentualDeAvancoDaAtividade(atividade);
+    }, 0));
 }
 
-// Campo de foto com prévia da imagem escolhida
+// Lista pendente de cada destino, para juntar as fotos escolhidas
+function fotosPendentesDoDestino(destino) {
+  return destino == "rdo" ? fotosPendentesDoRdo : fotosPendentesDoConcreto;
+}
+
+// Mostra as prévias das fotos escolhidas, com botão de tirar
+function mostrarPreviasDasFotos(destino) {
+  var previa = document.getElementById("previa-das-fotos-" + destino);
+  if (!previa) return;
+  var fotos = fotosPendentesDoDestino(destino);
+  previa.innerHTML = fotos.map(function (foto, posicao) {
+    var nomeDoArquivo = nomeDaFotoGuardada(null, foto, posicao,
+      "Foto escolhida");
+    return '<span class="previa-de-uma-foto"><img src="' +
+      imagemDaFotoGuardada(foto) + '" alt="' +
+      escaparTexto(nomeDoArquivo) + '" title="' +
+      escaparTexto(nomeDoArquivo) + '"><button type="button" ' +
+      'class="botao-tirar-foto-pendente" title="Tirar esta foto" ' +
+      'onclick="tirarFotoPendente(\'' + destino + '\', ' + posicao +
+      ')">×</button><small class="nome-da-foto-pendente" title="' +
+      escaparTexto(nomeDoArquivo) + '">' +
+      escaparTexto(nomeDoArquivo) + "</small></span>";
+  }).join("") + (fotos.length ? '<span class="total-de-fotos-pendentes">' +
+    fotos.length + (fotos.length == 1 ? " foto" : " fotos") + "</span>" : "");
+}
+
+// Tira uma foto ainda não registrada da lista escolhida
+function tirarFotoPendente(destino, posicao) {
+  fotosPendentesDoDestino(destino).splice(posicao, 1);
+  mostrarPreviasDasFotos(destino);
+}
+
+// Reduz as fotos antes de guardar, para não estourar o aparelho
+function lerFotosReduzidas(campoDasFotos, destino) {
+  var arquivos = Array.prototype.slice.call(campoDasFotos.files || []);
+  if (!arquivos.length) return;
+  var posicao = 0;
+  function lerProxima() {
+    if (posicao >= arquivos.length) {
+      campoDasFotos.value = "";
+      mostrarPreviasDasFotos(destino);
+      return;
+    }
+    var leitor = new FileReader();
+    leitor.onload = function () {
+      var imagem = new Image();
+      imagem.onload = function () {
+        var maiorLado = 900;
+        var escala = Math.min(1, maiorLado /
+          Math.max(imagem.width, imagem.height, 1));
+        var tela = document.createElement("canvas");
+        tela.width = Math.max(1, Math.round(imagem.width * escala));
+        tela.height = Math.max(1, Math.round(imagem.height * escala));
+        tela.getContext("2d").drawImage(imagem, 0, 0, tela.width, tela.height);
+        fotosPendentesDoDestino(destino).push({
+          imagem: tela.toDataURL("image/jpeg", 0.72),
+          nomeDoArquivo: arquivos[posicao].name || ""
+        });
+        posicao++;
+        mostrarPreviasDasFotos(destino);
+        lerProxima();
+      };
+      imagem.onerror = function () { posicao++; lerProxima(); };
+      imagem.src = leitor.result;
+    };
+    leitor.onerror = function () { posicao++; lerProxima(); };
+    leitor.readAsDataURL(arquivos[posicao]);
+  }
+  lerProxima();
+}
+
+// Campo de fotos com seleção múltipla e prévias das escolhidas
 function campoDeFotoDaEngenharia(destino, rotulo) {
   return '<label class="campo-de-dois">' + rotulo +
-    '<input type="file" accept="image/*" onchange="lerFotoReduzida(this, \'' +
-    destino + '\')"></label>' +
-    '<div class="campo-de-dois previa-da-foto"><img id="previa-da-foto-' +
-    destino + '" class="escondido" alt="Foto escolhida"></div>';
+    '<input type="file" accept="image/*" multiple ' +
+    'onchange="lerFotosReduzidas(this, \'' + destino + '\')"></label>' +
+    '<div class="campo-de-dois previas-das-fotos" id="previa-das-fotos-' +
+    destino + '"></div>';
 }
 
 // Atividades de um RDO, aceitando também o formato antigo
 function atividadesDoRdo(relatorio) {
   if (relatorio && Array.isArray(relatorio.atividades) &&
-      relatorio.atividades.length) return relatorio.atividades;
-  if (!relatorio || (!relatorio.frente && !relatorio.servico)) return [];
-  return [{ frente: relatorio.frente || "", servico: relatorio.servico || "",
+      relatorio.atividades.length) {
+    return relatorio.atividades.map(function (atividade) {
+      var copia = Object.assign({}, atividade);
+      copia.equipe = atividade.equipe || atividade.frente || "";
+      return copia;
+    });
+  }
+  if (!relatorio || (!relatorio.equipe && !relatorio.frente &&
+      !relatorio.servico)) return [];
+  return [{ equipe: relatorio.equipe || relatorio.frente || "",
+    servico: relatorio.servico || "",
+    percentualDeAvanco: relatorio.percentualDeAvanco,
     quantidade: Number(relatorio.quantidade) || 0,
     descricao: relatorio.descricaoDaAtividade || "" }];
+}
+
+// Equipes de um RDO, sem repetir nome
+function equipesDoRdo(relatorio) {
+  var equipes = [];
+  atividadesDoRdo(relatorio).forEach(function (atividade) {
+    var equipe = String(atividade.equipe || "").trim();
+    if (equipe && !equipes.some(function (existente) {
+      return normalizarTextoDoColaborador(existente) ==
+        normalizarTextoDoColaborador(equipe);
+    })) equipes.push(equipe);
+  });
+  return equipes;
+}
+
+// Equipes cadastráveis do RDO, salvas no aparelho
+var equipesPadraoDoRdo = ["Montagem", "Civil", "Elétrica"];
+
+function carregarEquipesDoRdo() {
+  var guardadas = localStorage.getItem("equipesDoRdo");
+  if (!guardadas) return equipesPadraoDoRdo.slice();
+  try {
+    var equipes = JSON.parse(guardadas).filter(function (equipe) {
+      return String(equipe || "").trim();
+    });
+    return equipes.length ? equipes : equipesPadraoDoRdo.slice();
+  } catch (erro) {
+    return equipesPadraoDoRdo.slice();
+  }
+}
+
+function salvarEquipesDoRdo(equipes) {
+  localStorage.setItem("equipesDoRdo", JSON.stringify(equipes));
+}
+
+// Acha a equipe cadastrada pelo nome digitado, sem caixa nem acento
+function equipeCadastradaDoRdo(nome) {
+  var procurada = normalizarTextoDoColaborador(nome);
+  return carregarEquipesDoRdo().filter(function (equipe) {
+    return normalizarTextoDoColaborador(equipe) == procurada;
+  })[0] || "";
+}
+
+// Campos congelados do RDO, guardados no aparelho e no backup
+function carregarCamposCongeladosDoRdo() {
+  try {
+    var campos = JSON.parse(
+      localStorage.getItem("camposCongeladosDoRdo") || "{}");
+    return campos && typeof campos == "object" && !Array.isArray(campos)
+      ? campos : {};
+  } catch (erro) {
+    return {};
+  }
+}
+
+function salvarCamposCongeladosDoRdo(campos) {
+  try {
+    localStorage.setItem("camposCongeladosDoRdo", JSON.stringify(campos));
+    return true;
+  } catch (erro) {
+    return false;
+  }
+}
+
+function campoDoRdoEstaCongelado(chaveDoCampo) {
+  return Object.prototype.hasOwnProperty.call(
+    carregarCamposCongeladosDoRdo(), chaveDoCampo);
+}
+
+// Valor congelado, ou o padrão quando o campo não está congelado
+function valorCongeladoDoCampoDoRdo(chaveDoCampo, valorPadrao) {
+  var campos = carregarCamposCongeladosDoRdo();
+  if (!Object.prototype.hasOwnProperty.call(campos, chaveDoCampo)) {
+    return valorPadrao === undefined ? "" : valorPadrao;
+  }
+  var valor = campos[chaveDoCampo];
+  if (valor && typeof valor == "object") {
+    return valor.valor === undefined ? "" : valor.valor;
+  }
+  return valor === null || valor === undefined ? "" : valor;
+}
+
+function classesDoCampoCongelavelDoRdo(chaveDoCampo) {
+  return "campo-congelavel-do-rdo" +
+    (campoDoRdoEstaCongelado(chaveDoCampo) ? " campo-congelado-do-rdo" : "");
+}
+
+function atributoDoCampoCongelavelDoRdo(chaveDoCampo) {
+  return ' data-campo-congelavel="' +
+    escaparTexto(chaveDoCampo).replace(/"/g, "&quot;") + '"';
+}
+
+// Botão pequeno de floco de neve para congelar e descongelar
+function botaoDeCongelarCampoDoRdo(chaveDoCampo, nomeDoCampo) {
+  var congelado = campoDoRdoEstaCongelado(chaveDoCampo);
+  var explicacao = congelado
+    ? "Descongelar " + nomeDoCampo
+    : "Congelar " + nomeDoCampo + " para o próximo RDO";
+  return '<button type="button" class="botao-congelar-campo-do-rdo' +
+    (congelado ? " congelado" : "") + '" data-chave-congelada="' +
+    escaparTexto(chaveDoCampo).replace(/"/g, "&quot;") +
+    '" aria-pressed="' + congelado + '" title="' + explicacao +
+    '" aria-label="' + explicacao +
+    '" onmousedown="event.preventDefault()" ' +
+    'onclick="event.preventDefault(); event.stopPropagation(); ' +
+    'alternarCongelamentoDoCampoDoRdo(this)">❄</button>';
+}
+
+// Chave estável de nome ou quantidade de uma lista do RDO
+function chaveDoItemDaListaDoRdo(tipoDoCampo, tipoDaLista, nomeDoItem) {
+  return tipoDoCampo + "|" + tipoDaLista + "|" +
+    encodeURIComponent(normalizarTextoDoColaborador(nomeDoItem));
+}
+
+// Chave estável de um campo da atividade, pela posição dela
+function chaveDaAtividadeDoRdo(posicaoDaAtividade, campoDaAtividade) {
+  return "atividade|" + posicaoDaAtividade + "|" + campoDaAtividade;
+}
+
+// Atualiza floco, campo e contêiner depois de congelar ou descongelar
+function atualizarVisualDoCampoCongeladoDoRdo(chaveDoCampo) {
+  var congelado = campoDoRdoEstaCongelado(chaveDoCampo);
+  document.querySelectorAll(".botao-congelar-campo-do-rdo")
+    .forEach(function (botao) {
+      if (botao.dataset.chaveCongelada != chaveDoCampo) return;
+      botao.classList.toggle("congelado", congelado);
+      botao.setAttribute("aria-pressed", congelado);
+      var nomeDoCampo = botao.getAttribute("aria-label")
+        .replace(/^(Descongelar|Congelar) /, "")
+        .replace(/ para o próximo RDO$/, "");
+      var explicacao = congelado
+        ? "Descongelar " + nomeDoCampo
+        : "Congelar " + nomeDoCampo + " para o próximo RDO";
+      botao.title = explicacao;
+      botao.setAttribute("aria-label", explicacao);
+      var contenedor = botao.closest(".campo-congelavel-do-rdo");
+      if (contenedor) {
+        contenedor.classList.toggle("campo-congelado-do-rdo", congelado);
+      }
+    });
+  document.querySelectorAll("[data-campo-congelavel]")
+    .forEach(function (campo) {
+      if (campo.dataset.campoCongelavel != chaveDoCampo) return;
+      campo.classList.toggle("campo-congelado-do-rdo", congelado);
+      var contenedor = campo.closest(".campo-congelavel-do-rdo");
+      if (contenedor) {
+        contenedor.classList.toggle("campo-congelado-do-rdo", congelado);
+      }
+    });
+}
+
+// Valor que está na tela para guardar ao congelar ou ao editar
+function valorAtualDoCampoCongelavelDoRdo(chaveDoCampo) {
+  if (chaveDoCampo.indexOf("condicao-do-tempo|") == 0) {
+    var periodo = chaveDoCampo.split("|")[1];
+    var marcada = document.querySelector(
+      '.condicao-do-tempo-do-rdo[data-periodo="' + periodo + '"]:checked');
+    return marcada ? marcada.dataset.condicao : "";
+  }
+  var campo = Array.from(document.querySelectorAll(
+    "[data-campo-congelavel]")).filter(function (item) {
+      return item.dataset.campoCongelavel == chaveDoCampo;
+    })[0];
+  return campo ? campo.value : valorCongeladoDoCampoDoRdo(chaveDoCampo);
+}
+
+// Congela o valor atual; clicar de novo descongela sem apagar a tela
+function alternarCongelamentoDoCampoDoRdo(botao) {
+  var chaveDoCampo = botao.dataset.chaveCongelada;
+  var campos = carregarCamposCongeladosDoRdo();
+  if (Object.prototype.hasOwnProperty.call(campos, chaveDoCampo)) {
+    delete campos[chaveDoCampo];
+    if (!salvarCamposCongeladosDoRdo(campos)) {
+      alert("Não coube no aparelho para descongelar este campo.");
+    }
+    atualizarVisualDoCampoCongeladoDoRdo(chaveDoCampo);
+    return;
+  }
+  var linhaDaLista = botao.closest(".linha-da-lista-do-rdo");
+  if (linhaDaLista) {
+    var nomeDoItem = linhaDaLista.querySelector(
+      ".nome-do-item-do-rdo").value.trim();
+    if (!nomeDoItem) {
+      alert("Dê um nome a esta linha antes de congelar.");
+      return;
+    }
+    chaveDoCampo = chaveDoItemDaListaDoRdo(
+      chaveDoCampo.split("|")[0], linhaDaLista.dataset.lista, nomeDoItem);
+    botao.dataset.chaveCongelada = chaveDoCampo;
+    var campoDaLinha = linhaDaLista.querySelector(
+      chaveDoCampo.indexOf("nome|") == 0
+        ? ".nome-do-item-do-rdo" : ".quantidade-do-item-do-rdo");
+    campoDaLinha.dataset.campoCongelavel = chaveDoCampo;
+  }
+  var valor = valorAtualDoCampoCongelavelDoRdo(chaveDoCampo);
+  if (chaveDoCampo.indexOf("quantidade|") == 0 && linhaDaLista) {
+    campos[chaveDoCampo] = { valor: valor, nome: nomeDoItem };
+  } else {
+    campos[chaveDoCampo] = valor;
+  }
+  if (!salvarCamposCongeladosDoRdo(campos)) {
+    alert("Não coube no aparelho para congelar este campo.");
+  }
+  atualizarVisualDoCampoCongeladoDoRdo(chaveDoCampo);
+}
+
+// Editar um campo congelado atualiza o valor guardado
+function sincronizarCampoCongeladoDoRdo(campo) {
+  if (campo.type == "radio") return;
+  var chaveDoCampo = campo.dataset.campoCongelavel;
+  if (!chaveDoCampo) return;
+  var campos = carregarCamposCongeladosDoRdo();
+  if (!Object.prototype.hasOwnProperty.call(campos, chaveDoCampo)) return;
+  if (chaveDoCampo.indexOf("quantidade|") == 0) {
+    var linhaDaLista = campo.closest(".linha-da-lista-do-rdo");
+    var nomeDoItem = linhaDaLista ? linhaDaLista.querySelector(
+      ".nome-do-item-do-rdo").value.trim() : "";
+    campos[chaveDoCampo] = { valor: campo.value, nome: nomeDoItem };
+  } else {
+    campos[chaveDoCampo] = campo.value;
+  }
+  salvarCamposCongeladosDoRdo(campos);
+}
+
+// Renomear a linha move o nome congelado e reaponta a quantidade
+function atualizarChavesCongeladasDaLinhaDoRdo(campoDoNome) {
+  var linhaDaLista = campoDoNome.closest(".linha-da-lista-do-rdo");
+  if (!linhaDaLista) return;
+  var tipoDaLista = linhaDaLista.dataset.lista;
+  var nomeNovo = campoDoNome.value.trim();
+  var chaveAntigaDoNome = campoDoNome.dataset.campoCongelavel;
+  var chaveNovaDoNome = chaveDoItemDaListaDoRdo(
+    "nome", tipoDaLista, nomeNovo);
+  var campos = carregarCamposCongeladosDoRdo();
+  if (Object.prototype.hasOwnProperty.call(campos, chaveAntigaDoNome) &&
+      chaveAntigaDoNome != chaveNovaDoNome) {
+    delete campos[chaveAntigaDoNome];
+    if (nomeNovo) campos[chaveNovaDoNome] = nomeNovo;
+    salvarCamposCongeladosDoRdo(campos);
+  } else if (Object.prototype.hasOwnProperty.call(
+      campos, chaveNovaDoNome)) {
+    campos[chaveNovaDoNome] = nomeNovo;
+    salvarCamposCongeladosDoRdo(campos);
+  }
+  campoDoNome.dataset.campoCongelavel = chaveNovaDoNome;
+  var botoes = linhaDaLista.querySelectorAll(
+    ".botao-congelar-campo-do-rdo");
+  if (botoes[0]) botoes[0].dataset.chaveCongelada = chaveNovaDoNome;
+  var campoDaQuantidade = linhaDaLista.querySelector(
+    ".quantidade-do-item-do-rdo");
+  var chaveNovaDaQuantidade = chaveDoItemDaListaDoRdo(
+    "quantidade", tipoDaLista, nomeNovo);
+  campoDaQuantidade.dataset.campoCongelavel = chaveNovaDaQuantidade;
+  if (botoes[1]) botoes[1].dataset.chaveCongelada = chaveNovaDaQuantidade;
+  atualizarVisualDoCampoCongeladoDoRdo(chaveNovaDoNome);
+  atualizarVisualDoCampoCongeladoDoRdo(chaveNovaDaQuantidade);
+}
+
+// Liga a sincronização dos campos congelados já desenhados
+function prepararCamposCongeladosDoRdo(raiz) {
+  var alcance = raiz || document;
+  alcance.querySelectorAll("[data-campo-congelavel]")
+    .forEach(function (campo) {
+      if (campo.type == "radio" ||
+          campo.dataset.congelamentoPreparado) return;
+      campo.dataset.congelamentoPreparado = "sim";
+      function aoEditar() {
+        if (campo.classList.contains("nome-do-item-do-rdo")) {
+          atualizarChavesCongeladasDaLinhaDoRdo(campo);
+        } else {
+          sincronizarCampoCongeladoDoRdo(campo);
+        }
+      }
+      campo.addEventListener("input", aoEditar);
+      campo.addEventListener("change", aoEditar);
+    });
+  alcance.querySelectorAll(".condicao-do-tempo-do-rdo")
+    .forEach(function (marcacao) {
+      if (marcacao.dataset.congelamentoPreparado) return;
+      marcacao.dataset.congelamentoPreparado = "sim";
+      marcacao.addEventListener("change", function () {
+        var chaveDoCampo = "condicao-do-tempo|" + marcacao.dataset.periodo;
+        var campos = carregarCamposCongeladosDoRdo();
+        if (!Object.prototype.hasOwnProperty.call(campos, chaveDoCampo)) {
+          return;
+        }
+        campos[chaveDoCampo] = marcacao.dataset.condicao;
+        salvarCamposCongeladosDoRdo(campos);
+      });
+    });
+}
+
+// Antes de registrar, guarda a última edição de cada campo congelado
+function sincronizarCamposCongeladosDoRdo() {
+  document.querySelectorAll("[data-campo-congelavel]")
+    .forEach(function (campo) {
+      if (campo.classList.contains("nome-do-item-do-rdo")) {
+        atualizarChavesCongeladasDaLinhaDoRdo(campo);
+      } else {
+        sincronizarCampoCongeladoDoRdo(campo);
+      }
+    });
+  ["manha", "tarde", "noiteAnterior"].forEach(function (periodo) {
+    var chaveDoCampo = "condicao-do-tempo|" + periodo;
+    var campos = carregarCamposCongeladosDoRdo();
+    if (!Object.prototype.hasOwnProperty.call(campos, chaveDoCampo)) return;
+    campos[chaveDoCampo] = valorAtualDoCampoCongelavelDoRdo(chaveDoCampo);
+    salvarCamposCongeladosDoRdo(campos);
+  });
+}
+
+// Campo com sugestões e floco de neve, no padrão da folha do RDO
+function campoComSugestoesCongelavelDoRdo(classeDoCampo, idDoCampo, rotulo,
+    textoDeExemplo, fonte, funcaoAoMudar, valorInicial, chaveDoCampo,
+    nomeDoCampo) {
+  chaveDoCampo = chaveDoCampo || idDoCampo;
+  var valor = valorCongeladoDoCampoDoRdo(chaveDoCampo, valorInicial || "");
+  var html = campoComSugestoesDaAdministracao(
+    classeDoCampo + " " + classesDoCampoCongelavelDoRdo(chaveDoCampo),
+    idDoCampo, rotulo, textoDeExemplo, fonte, funcaoAoMudar, valor, true);
+  html = html.replace('<input id="' + idDoCampo + '"',
+    '<input class="' +
+    (campoDoRdoEstaCongelado(chaveDoCampo)
+      ? "campo-congelado-do-rdo" : "") + '"' +
+    atributoDoCampoCongelavelDoRdo(chaveDoCampo) +
+    ' id="' + idDoCampo + '"');
+  return html.slice(0, -8) +
+    botaoDeCongelarCampoDoRdo(chaveDoCampo, nomeDoCampo) + "</label>";
+}
+
+// Campo de seleção com floco de neve, no padrão da folha do RDO
+function campoDeSelecaoCongelavelDoRdo(classeDoCampo, idDoCampo, rotulo,
+    opcoes, nomeDoCampo) {
+  var valor = valorCongeladoDoCampoDoRdo(idDoCampo, "");
+  var html = campoDeSelecaoDaEngenharia(
+    classeDoCampo + " " + classesDoCampoCongelavelDoRdo(idDoCampo),
+    idDoCampo, rotulo, opcoes, valor);
+  html = html.replace('<select id="' + idDoCampo + '">',
+    '<select class="' +
+    (campoDoRdoEstaCongelado(idDoCampo)
+      ? "campo-congelado-do-rdo" : "") + '"' +
+    atributoDoCampoCongelavelDoRdo(idDoCampo) +
+    ' id="' + idDoCampo + '">');
+  return html.slice(0, -8) +
+    botaoDeCongelarCampoDoRdo(idDoCampo, nomeDoCampo) + "</label>";
+}
+
+// Cadastra a equipe digitada sem redesenhar nem apagar o formulário
+function adicionarEquipeDoRdo(idDoCampo) {
+  var campo = document.getElementById(idDoCampo);
+  if (!campo) return;
+  var nome = (campo.value || "").trim() || prompt("Nome da nova equipe:");
+  if (!nome) return;
+  nome = nome.trim();
+  if (equipeCadastradaDoRdo(nome)) {
+    alert("Essa equipe já está na lista.");
+    return;
+  }
+  var equipes = carregarEquipesDoRdo();
+  equipes.push(nome);
+  salvarEquipesDoRdo(equipes);
+  campo.value = nome;
+  fecharSugestoesDoColaborador(idDoCampo);
+  alert(nome + " entrou na lista de equipes.");
+}
+
+// Remove a equipe digitada da lista, sem apagar RDOs já registrados
+function removerEquipeDoRdo(idDoCampo) {
+  var campo = document.getElementById(idDoCampo);
+  if (!campo) return;
+  var nome = equipeCadastradaDoRdo((campo.value || "").trim());
+  if (!nome) {
+    alert("Digite ou escolha uma equipe cadastrada para remover.");
+    return;
+  }
+  var equipes = carregarEquipesDoRdo();
+  if (equipes.length == 1) {
+    alert("Precisa ficar pelo menos uma equipe na lista.");
+    return;
+  }
+  if (!confirm("Remover " + nome + " da lista de equipes?")) return;
+  salvarEquipesDoRdo(equipes.filter(function (equipe) {
+    return equipe != nome;
+  }));
+  fecharSugestoesDoColaborador(idDoCampo);
 }
 
 // Soma as quantidades de uma lista do RDO
@@ -12135,12 +12723,6 @@ function diasDecorridosDoRdo(relatorio) {
   return Math.max(0, Math.round((fim - inicio) / 86400000));
 }
 
-// Último RDO guardado, para reaproveitar o cabeçalho da obra
-function ultimoRdoRegistrado() {
-  var relatorios = relatoriosDiariosDaObra();
-  return relatorios.length ? relatorios[relatorios.length - 1] : {};
-}
-
 // Funções e equipamentos que já vêm na lista para ajustar
 var funcoesIndiretasPadraoDoRdo = ["Gerente de Projetos",
   "Engenheiro Eletricista", "Engenheiro Civil", "Administrador",
@@ -12155,62 +12737,256 @@ var equipamentosPadraoDoRdo = ["Caminhão Caçamba", "Caminhão Munck",
   "Plataforma Elevatória", "Ônibus", "Pick-up", "Veículo Leve",
   "Estação Total", "Tendas", "Vibrador de Concreto", "Compactador"];
 
-// Lista inicial do formulário, do último RDO ou do padrão
-function listaInicialDoRdo(ultimo, campo, nomesPadrao, campoDoNome) {
-  if (ultimo && Array.isArray(ultimo[campo]) && ultimo[campo].length) {
-    return ultimo[campo];
-  }
+// Lista padrão do formulário, nomes sem quantidade
+function listaInicialDoRdo(nomesPadrao, campoDoNome) {
   return nomesPadrao.map(function (nome) {
-    var item = { quantidade: 0 };
+    var item = { quantidade: "" };
     item[campoDoNome] = nome;
     return item;
   });
 }
 
+// Itens do RDO em ordem alfabética, vazios por último
+function ordenarItensDoRdo(itens, campoDoNome) {
+  return (itens || []).slice().sort(function (primeiro, segundo) {
+    var nomePrimeiro = String(primeiro[campoDoNome] || "").trim();
+    var nomeSegundo = String(segundo[campoDoNome] || "").trim();
+    if (!nomePrimeiro) return nomeSegundo ? 1 : 0;
+    if (!nomeSegundo) return -1;
+    var a = normalizarTextoDoColaborador(nomePrimeiro);
+    var b = normalizarTextoDoColaborador(nomeSegundo);
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+}
+
+// Grade alfabética descendo pelas colunas, sem buraco no fim
+function organizarGradeDaListaDoRdo(grade) {
+  var linhas = Array.from(grade.querySelectorAll(".linha-da-lista-do-rdo"));
+  if (!linhas.length || !grade.clientWidth) return;
+  var ordenadas = linhas.slice().sort(function (primeira, segunda) {
+    var nomePrimeira = primeira.querySelector(".nome-do-item-do-rdo").value.trim();
+    var nomeSegunda = segunda.querySelector(".nome-do-item-do-rdo").value.trim();
+    if (!nomePrimeira) return nomeSegunda ? 1 : 0;
+    if (!nomeSegunda) return -1;
+    var a = normalizarTextoDoColaborador(nomePrimeira);
+    var b = normalizarTextoDoColaborador(nomeSegunda);
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+  var larguraMinima = 360;
+  var espaco = parseFloat(getComputedStyle(grade).columnGap) || 0;
+  var colunas = Math.max(1, Math.min(ordenadas.length,
+    Math.floor((grade.clientWidth + espaco) / (larguraMinima + espaco))));
+  // Colunas equilibradas: alturas diferem no máximo um item
+  var itensPorColuna = Math.floor(ordenadas.length / colunas);
+  var colunasComItemAMais = ordenadas.length % colunas;
+  var fileiras = itensPorColuna + (colunasComItemAMais ? 1 : 0);
+  var inicioDeCadaColuna = [];
+  var inicio = 0;
+  for (var coluna = 0; coluna < colunas; coluna++) {
+    inicioDeCadaColuna.push(inicio);
+    inicio += itensPorColuna + (coluna < colunasComItemAMais ? 1 : 0);
+  }
+  grade.style.setProperty("--colunas-da-lista-do-rdo", colunas);
+  grade.dataset.larguraOrganizada = grade.clientWidth;
+  for (var fileira = 0; fileira < fileiras; fileira++) {
+    // Última fileira pode ter menos itens: o último estica até a borda,
+    // sem deslocar o início dos campos das suas colunas
+    var itensNaFileira = fileira < itensPorColuna
+      ? colunas : colunasComItemAMais;
+    for (var colunaDaFileira = 0;
+        colunaDaFileira < itensNaFileira; colunaDaFileira++) {
+      var linha = ordenadas[inicioDeCadaColuna[colunaDaFileira] + fileira];
+      linha.style.gridColumn = "";
+      if (itensNaFileira < colunas &&
+          colunaDaFileira == itensNaFileira - 1) {
+        linha.style.gridColumn =
+          "span " + (colunas - itensNaFileira + 1);
+      }
+      grade.appendChild(linha);
+    }
+  }
+}
+
+// Reorganiza as listas quando a largura da tela muda
+function organizarListasDoRdo() {
+  document.querySelectorAll(".grade-da-lista-do-rdo").forEach(function (grade) {
+    organizarGradeDaListaDoRdo(grade);
+    if (grade.dataset.observada || typeof ResizeObserver == "undefined") return;
+    grade.dataset.observada = "sim";
+    new ResizeObserver(function () {
+      if (Math.abs(grade.clientWidth -
+          Number(grade.dataset.larguraOrganizada || 0)) > 1) {
+        organizarGradeDaListaDoRdo(grade);
+      }
+    }).observe(grade);
+  });
+}
+
+// Nome do que a linha representa, para o botão de remover
+function nomeDoTipoDaListaDoRdo(tipoDaLista) {
+  return tipoDaLista == "equipamentos" ? "este equipamento" : "esta função";
+}
+
+// Junta nomes e quantidades congelados às linhas padrão da lista
+function aplicarCamposCongeladosNaListaDoRdo(tipoDaLista, itens,
+    campoDoNome) {
+  var campos = carregarCamposCongeladosDoRdo();
+  var resultado = (itens || []).map(function (item) {
+    var copia = Object.assign({}, item);
+    var nome = copia[campoDoNome] || "";
+    var chaveDoNome = chaveDoItemDaListaDoRdo("nome", tipoDaLista, nome);
+    if (Object.prototype.hasOwnProperty.call(campos, chaveDoNome)) {
+      copia[campoDoNome] = valorCongeladoDoCampoDoRdo(chaveDoNome, nome);
+    }
+    var chaveDaQuantidade = chaveDoItemDaListaDoRdo(
+      "quantidade", tipoDaLista, copia[campoDoNome]);
+    if (Object.prototype.hasOwnProperty.call(campos, chaveDaQuantidade)) {
+      copia.quantidade = valorCongeladoDoCampoDoRdo(
+        chaveDaQuantidade, copia.quantidade);
+    }
+    return copia;
+  });
+  Object.keys(campos).forEach(function (chaveDoCampo) {
+    var partes = chaveDoCampo.split("|");
+    if (partes.length != 3 || partes[1] != tipoDaLista ||
+        (partes[0] != "nome" && partes[0] != "quantidade")) return;
+    var valor = campos[chaveDoCampo];
+    var nome = partes[0] == "nome"
+      ? valorCongeladoDoCampoDoRdo(chaveDoCampo)
+      : valor && typeof valor == "object" ? valor.nome || "" : "";
+    if (!String(nome).trim()) return;
+    var existente = resultado.filter(function (item) {
+      return normalizarTextoDoColaborador(item[campoDoNome]) ==
+        normalizarTextoDoColaborador(nome);
+    })[0];
+    if (existente) return;
+    var itemNovo = { quantidade: valorCongeladoDoCampoDoRdo(
+      chaveDoItemDaListaDoRdo("quantidade", tipoDaLista, nome), "") };
+    itemNovo[campoDoNome] = nome;
+    resultado.push(itemNovo);
+  });
+  return resultado;
+}
+
 // Linha editável de função ou equipamento, com quantidade
 function linhaDaListaDoRdo(tipoDaLista, item, campoDoNome) {
   var nome = item[campoDoNome] || "";
+  var tipoDoItem = nomeDoTipoDaListaDoRdo(tipoDaLista);
+  var chaveDoNome = chaveDoItemDaListaDoRdo("nome", tipoDaLista, nome);
+  var chaveDaQuantidade = chaveDoItemDaListaDoRdo(
+    "quantidade", tipoDaLista, nome);
+  var quantidade = valorCongeladoDoCampoDoRdo(
+    chaveDaQuantidade, item.quantidade);
   return '<div class="linha-da-lista-do-rdo" data-lista="' + tipoDaLista + '">' +
-    '<input class="nome-do-item-do-rdo" value="' +
-    escaparTexto(nome).replace(/"/g, "&quot;") +
-    '" placeholder="Nome" aria-label="Nome">' +
-    '<input class="quantidade-do-item-do-rdo" type="number" min="0" step="1" value="' +
-    (Number(item.quantidade) || 0) +
-    '" oninput="atualizarTotaisDoFormularioDoRdo()" aria-label="Quantidade">' +
-    '<button type="button" class="botao-remover-linha-do-rdo" ' +
-    'title="Remover linha" onclick="removerLinhaDoRdo(this)">×</button></div>';
+    '<input type="checkbox" class="selecao-da-linha-do-rdo" ' +
+    'title="Selecionar ' + tipoDoItem + '" aria-label="Selecionar ' +
+    tipoDoItem + '" onchange="marcarSelecaoDaLinhaDoRdo(this)">' +
+    '<input class="nome-do-item-do-rdo' +
+    (campoDoRdoEstaCongelado(chaveDoNome)
+      ? " campo-congelado-do-rdo" : "") +
+    '" autocomplete="off" value="' +
+    escaparTexto(nome).replace(/"/g, "&quot;") + '"' +
+    atributoDoCampoCongelavelDoRdo(chaveDoNome) +
+    ' placeholder="Nome" aria-label="Nome">' +
+    botaoDeCongelarCampoDoRdo(chaveDoNome,
+      tipoDaLista == "equipamentos"
+        ? "o nome deste equipamento" : "o nome desta função") +
+    '<input class="quantidade-do-item-do-rdo' +
+    (campoDoRdoEstaCongelado(chaveDaQuantidade)
+      ? " campo-congelado-do-rdo" : "") +
+    '" type="number" min="0" step="1" ' +
+    'autocomplete="off" value="' +
+    (quantidade === "" || quantidade === null ||
+      quantidade === undefined ? "" : Number(quantidade) || 0) + '"' +
+    atributoDoCampoCongelavelDoRdo(chaveDaQuantidade) +
+    ' oninput="atualizarTotaisDoFormularioDoRdo()" ' +
+    'aria-label="Quantidade">' +
+    botaoDeCongelarCampoDoRdo(chaveDaQuantidade,
+      tipoDaLista == "equipamentos"
+        ? "a quantidade deste equipamento"
+        : "a quantidade desta função") + '</div>';
 }
 
-// Bloco editável de efetivo ou equipamentos, com total
-function blocoDaListaDoRdo(titulo, tipoDaLista, itens, campoDoNome, rotuloDoBotao) {
-  return '<section class="campo-inteiro bloco-do-formulario-do-rdo">' +
-    '<div class="cabecalho-do-bloco-do-rdo"><h2>' + titulo + '</h2>' +
-    '<strong>Total: <span id="total-' + tipoDaLista + '-do-rdo">' +
-    totalDaListaDoRdo(itens) + '</span></strong></div>' +
+// Bloco editável de efetivo ou equipamentos, como na planilha
+function blocoDaListaDoRdo(titulo, tipoDaLista, itens, campoDoNome,
+    rotuloDoBotao, rotuloDoTotal) {
+  itens = aplicarCamposCongeladosNaListaDoRdo(
+    tipoDaLista, itens, campoDoNome);
+  return '<section class="secao-da-folha-do-rdo bloco-do-formulario-do-rdo">' +
+    faixaDaFolhaDoRdo(titulo) +
+    '<div class="subfaixa-da-folha-do-rdo"><span>Contratada</span>' +
+    '<span>Qtd.</span></div>' +
     '<div class="grade-da-lista-do-rdo" id="lista-' + tipoDaLista + '-do-rdo">' +
-    itens.map(function (item) {
+    ordenarItensDoRdo(itens, campoDoNome).map(function (item) {
       return linhaDaListaDoRdo(tipoDaLista, item, campoDoNome);
     }).join("") + '</div>' +
+    '<div class="total-da-folha-do-rdo"><span>' +
+    (rotuloDoTotal || "Total") + '</span><strong id="total-' +
+    tipoDaLista + '-do-rdo">' +
+    (itens.some(function (item) {
+      return item.quantidade !== "" && item.quantidade !== null &&
+        item.quantidade !== undefined;
+    }) ? totalDaListaDoRdo(itens) : "") +
+    '</strong></div>' +
+    '<div class="acoes-da-lista-do-rdo">' +
     '<button type="button" class="botao-oval botao-adicionar-linha-do-rdo" ' +
     'onclick="adicionarLinhaDaListaDoRdo(\'' + tipoDaLista + '\', \'' +
-    campoDoNome + '\')">' + rotuloDoBotao + '</button></section>';
+    campoDoNome + '\')">' + rotuloDoBotao + '</button>' +
+    '<button type="button" class="botao-apagar" ' +
+    'onclick="apagarSelecionadasDoRdo(\'' + tipoDaLista +
+    '\')">Apagar selecionadas</button></div></section>';
 }
 
 // Adiciona linha em branco sem redesenhar o formulário
 function adicionarLinhaDaListaDoRdo(tipoDaLista, campoDoNome) {
   var lista = document.getElementById("lista-" + tipoDaLista + "-do-rdo");
   if (!lista) return;
-  var item = { quantidade: 0 };
+  var item = { quantidade: "" };
   item[campoDoNome] = "";
   lista.insertAdjacentHTML("beforeend",
     linhaDaListaDoRdo(tipoDaLista, item, campoDoNome));
-  lista.lastElementChild.querySelector(".nome-do-item-do-rdo").focus();
+  var linhaNova = lista.lastElementChild;
+  prepararCamposCongeladosDoRdo(linhaNova);
+  organizarGradeDaListaDoRdo(lista);
+  linhaNova.querySelector(".nome-do-item-do-rdo").focus();
 }
 
-// Remove a linha clicada e acerta os totais
-function removerLinhaDoRdo(botao) {
-  var linha = botao.closest(".linha-da-lista-do-rdo, .linha-de-atividade-do-rdo");
-  if (linha) linha.remove();
+// Marcar a caixinha só destaca a linha, não apaga nada
+function marcarSelecaoDaLinhaDoRdo(caixinha) {
+  var linha = caixinha.closest(
+    ".linha-da-lista-do-rdo, .linha-de-atividade-do-rdo");
+  if (linha) linha.classList.toggle("selecionada", caixinha.checked);
+}
+
+// Nome das linhas de cada lista, para a confirmação
+function nomeDasLinhasDoRdo(tipoDaLista, quantidade) {
+  if (tipoDaLista == "atividades") {
+    return quantidade == 1 ? "1 atividade" : quantidade + " atividades";
+  }
+  if (tipoDaLista == "equipamentos") {
+    return quantidade == 1 ? "1 equipamento" : quantidade + " equipamentos";
+  }
+  return quantidade == 1 ? "1 função" : quantidade + " funções";
+}
+
+// Apaga as linhas marcadas da lista, com confirmação
+function apagarSelecionadasDoRdo(tipoDaLista) {
+  var seletor = tipoDaLista == "atividades" ?
+    ".linha-de-atividade-do-rdo" :
+    '.linha-da-lista-do-rdo[data-lista="' + tipoDaLista + '"]';
+  var marcadas = Array.from(document.querySelectorAll(seletor))
+    .filter(function (linha) {
+      var caixinha = linha.querySelector(".selecao-da-linha-do-rdo");
+      return caixinha && caixinha.checked;
+    });
+  if (!marcadas.length) {
+    alert("Selecione pelo menos uma linha para apagar.");
+    return;
+  }
+  if (!confirm("Apagar " + nomeDasLinhasDoRdo(tipoDaLista, marcadas.length) +
+      " selecionada" + (marcadas.length == 1 ? "" : "s") + "?")) return;
+  marcadas.forEach(function (linha) { linha.remove(); });
+  organizarListasDoRdo();
   atualizarTotaisDoFormularioDoRdo();
 }
 
@@ -12227,20 +13003,64 @@ function lerListaDoFormularioDoRdo(tipoDaLista, campoDoNome) {
     }).filter(function (item) { return item[campoDoNome]; });
 }
 
-// Totais do formulário acompanham a digitação
+// Totais, chuva, dia da semana e datas acompanham a digitação
 function atualizarTotaisDoFormularioDoRdo() {
+  var totais = {};
+  var preenchidos = {};
   [["efetivo-indireto", "efetivoIndireto"],
    ["efetivo-direto", "efetivoDireto"],
    ["equipamentos", "equipamentos"]].forEach(function (par) {
-    var campoDoTotal = document.getElementById("total-" + par[0] + "-do-rdo");
-    if (!campoDoTotal) return;
-    campoDoTotal.textContent = totalDaListaDoRdo(
+    totais[par[1]] = totalDaListaDoRdo(
       lerListaDoFormularioDoRdo(par[0], "nome"));
+    preenchidos[par[1]] = Array.from(document.querySelectorAll(
+      '.linha-da-lista-do-rdo[data-lista="' + par[0] +
+      '"] .quantidade-do-item-do-rdo')).some(function (campo) {
+        return campo.value.trim() !== "";
+      });
+    var campoDoTotal = document.getElementById("total-" + par[0] + "-do-rdo");
+    if (campoDoTotal) {
+      campoDoTotal.textContent = preenchidos[par[1]] ? totais[par[1]] : "";
+    }
   });
+  var resumo = {
+    "resumo-indireta-do-rdo":
+      preenchidos.efetivoIndireto ? totais.efetivoIndireto : "",
+    "resumo-direta-do-rdo":
+      preenchidos.efetivoDireto ? totais.efetivoDireto : "",
+    "resumo-total-do-rdo": preenchidos.efetivoIndireto ||
+      preenchidos.efetivoDireto
+        ? totais.efetivoIndireto + totais.efetivoDireto : "",
+    "resumo-equipamentos-do-rdo":
+      preenchidos.equipamentos ? totais.equipamentos : ""
+  };
+  Object.keys(resumo).forEach(function (idDoCampo) {
+    var campoDoResumo = document.getElementById(idDoCampo);
+    if (campoDoResumo) campoDoResumo.textContent = resumo[idDoCampo];
+  });
+  var campoDaChuva = document.getElementById("campo-chuva-do-rdo");
+  if (campoDaChuva) {
+    var idsDaChuva = ["campo-chuva-noite-anterior-do-rdo",
+      "campo-chuva-manha-do-rdo", "campo-chuva-tarde-do-rdo"];
+    var digitouChuva = idsDaChuva.some(function (idDoCampo) {
+      var campo = document.getElementById(idDoCampo);
+      return campo && campo.value.trim() !== "";
+    });
+    var chuvaDoDia = idsDaChuva.reduce(function (total, idDoCampo) {
+      return total + numeroDoCampoDaAdministracao(idDoCampo);
+    }, 0);
+    campoDaChuva.value = digitouChuva
+      ? Math.round(chuvaDoDia * 10) / 10 : "";
+  }
+  var dataDoRdo = textoDoCampoDaSeguranca("campo-data-do-rdo");
+  var campoDoDiaDaSemana =
+    document.getElementById("campo-dia-da-semana-do-rdo");
+  if (campoDoDiaDaSemana) {
+    campoDoDiaDaSemana.value = diaDaSemanaDoRdo(dataDoRdo);
+  }
   var campoDosDias = document.getElementById("dias-decorridos-do-rdo");
   if (campoDosDias) {
     var dias = diasDecorridosDoRdo({
-      data: textoDoCampoDaSeguranca("campo-data-do-rdo"),
+      data: dataDoRdo,
       dataAssinaturaContrato:
         textoDoCampoDaSeguranca("campo-assinatura-contrato-do-rdo")
     });
@@ -12250,28 +13070,99 @@ function atualizarTotaisDoFormularioDoRdo() {
 
 var contadorDeAtividadesDoRdo = 0;
 
-// Linha de atividade por frente, alimentando o cronograma
-function linhaDeAtividadeDoRdo(atividade) {
+// Próxima posição livre de atividade, sem repetir chave congelada
+function proximaPosicaoDeAtividadeDoRdo() {
+  var maior = 0;
+  document.querySelectorAll(".linha-de-atividade-do-rdo")
+    .forEach(function (linha) {
+      maior = Math.max(maior,
+        Number(linha.dataset.posicaoDaAtividade) || 0);
+    });
+  return maior + 1;
+}
+
+// Linha de atividade nova, zerada salvo nos campos congelados
+function linhaDeAtividadeDoRdo(atividade, posicaoDaAtividade) {
   contadorDeAtividadesDoRdo += 1;
   var numero = contadorDeAtividadesDoRdo;
   atividade = atividade || {};
-  return '<div class="linha-de-atividade-do-rdo">' +
-    campoComSugestoesDaAdministracao("campo-da-atividade-do-rdo",
-      "campo-frente-da-atividade-" + numero, "Frente",
-      "Ex.: Fundações", "frentesDoRdo", "", atividade.frente || "", true) +
-    campoComSugestoesDaAdministracao("campo-da-atividade-do-rdo",
+  posicaoDaAtividade = posicaoDaAtividade ||
+    proximaPosicaoDeAtividadeDoRdo();
+  var chaveDaEquipe = chaveDaAtividadeDoRdo(posicaoDaAtividade, "equipe");
+  var chaveDoServico = chaveDaAtividadeDoRdo(posicaoDaAtividade, "servico");
+  var chaveDoAvanco = chaveDaAtividadeDoRdo(
+    posicaoDaAtividade, "percentualDeAvanco");
+  var chaveDaDescricao = chaveDaAtividadeDoRdo(
+    posicaoDaAtividade, "descricao");
+  var avancoPadrao = percentualDeAvancoRegistradoDaAtividade(atividade);
+  var avanco = valorCongeladoDoCampoDoRdo(chaveDoAvanco,
+    avancoPadrao === null ? "" : avancoPadrao);
+  var descricao = valorCongeladoDoCampoDoRdo(
+    chaveDaDescricao, atividade.descricao || "");
+  return '<div class="linha-de-atividade-do-rdo" ' +
+    'data-posicao-da-atividade="' + posicaoDaAtividade + '">' +
+    '<input type="checkbox" class="selecao-da-linha-do-rdo" ' +
+    'title="Selecionar esta atividade" ' +
+    'aria-label="Selecionar esta atividade" ' +
+    'onchange="marcarSelecaoDaLinhaDoRdo(this)">' +
+    '<div class="campo-da-atividade-do-rdo campo-da-equipe-do-rdo">' +
+    campoComSugestoesCongelavelDoRdo("campo-interno-da-equipe-do-rdo",
+      "campo-equipe-da-atividade-" + numero, "Equipe",
+      "Escolha ou digite a equipe", "equipesDoRdo", "", "",
+      chaveDaEquipe, "a equipe desta atividade") +
+    '<div class="botoes-da-equipe-do-rdo">' +
+    '<button type="button" class="botao-oval botao-da-equipe-do-rdo" ' +
+    'onclick="adicionarEquipeDoRdo(\'campo-equipe-da-atividade-' +
+    numero + '\')">＋ Adicionar equipe</button>' +
+    '<button type="button" class="botao-oval botao-da-equipe-do-rdo" ' +
+    'onclick="removerEquipeDoRdo(\'campo-equipe-da-atividade-' +
+    numero + '\')">－ Remover equipe</button></div></div>' +
+    campoComSugestoesCongelavelDoRdo(
+      "campo-da-atividade-do-rdo campo-do-servico-da-atividade-do-rdo",
       "campo-servico-da-atividade-" + numero, "Serviço / etapa",
       "Mesmo nome da etapa do cronograma", "servicosDoRdo", "",
-      atividade.servico || "", true) +
-    '<label class="campo-da-atividade-do-rdo">Quantidade executada' +
-    '<input class="quantidade-da-atividade-do-rdo" type="number" min="0" ' +
-    'step="any" value="' + (Number(atividade.quantidade) || 0) + '"></label>' +
-    '<label class="campo-da-atividade-do-rdo descricao-da-atividade-do-rdo">' +
-    'Descrição da atividade<input class="texto-da-atividade-do-rdo" value="' +
-    escaparTexto(atividade.descricao || "").replace(/"/g, "&quot;") +
-    '" placeholder="O que foi realizado nesta frente"></label>' +
-    '<button type="button" class="botao-remover-linha-do-rdo" ' +
-    'title="Remover atividade" onclick="removerLinhaDoRdo(this)">×</button></div>';
+      atividade.servico || "", chaveDoServico,
+      "o serviço desta atividade") +
+    '<label class="campo-da-atividade-do-rdo ' +
+    'campo-do-avanco-da-atividade-do-rdo ' +
+    classesDoCampoCongelavelDoRdo(chaveDoAvanco) + '">% de Avanço' +
+    '<input class="percentual-de-avanco-da-atividade-do-rdo' +
+    (campoDoRdoEstaCongelado(chaveDoAvanco)
+      ? " campo-congelado-do-rdo" : "") +
+    '" type="number" min="0" max="100" step="any" autocomplete="off" ' +
+    'placeholder="Ex.: 10" value="' +
+    escaparTexto(avanco).replace(/"/g, "&quot;") + '"' +
+    atributoDoCampoCongelavelDoRdo(chaveDoAvanco) + '>' +
+    botaoDeCongelarCampoDoRdo(chaveDoAvanco,
+      "o % de avanço desta atividade") + '</label>' +
+    '<label class="campo-da-atividade-do-rdo ' +
+    'descricao-da-atividade-do-rdo ' +
+    classesDoCampoCongelavelDoRdo(chaveDaDescricao) + '">' +
+    'Descrição da atividade<input class="texto-da-atividade-do-rdo' +
+    (campoDoRdoEstaCongelado(chaveDaDescricao)
+      ? " campo-congelado-do-rdo" : "") +
+    '" autocomplete="off" value="' +
+    escaparTexto(descricao).replace(/"/g, "&quot;") + '"' +
+    atributoDoCampoCongelavelDoRdo(chaveDaDescricao) +
+    ' placeholder="O que foi realizado por esta equipe">' +
+    botaoDeCongelarCampoDoRdo(chaveDaDescricao,
+      "a descrição desta atividade") + '</label></div>';
+}
+
+// Atividades iniciais, incluindo posições com algum campo congelado
+function linhasDeAtividadesIniciaisDoRdo() {
+  var maiorPosicao = 1;
+  Object.keys(carregarCamposCongeladosDoRdo()).forEach(function (chave) {
+    var partes = chave.split("|");
+    if (partes[0] == "atividade") {
+      maiorPosicao = Math.max(maiorPosicao, Number(partes[1]) || 1);
+    }
+  });
+  var linhas = "";
+  for (var posicao = 1; posicao <= maiorPosicao; posicao++) {
+    linhas += linhaDeAtividadeDoRdo({}, posicao);
+  }
+  return linhas;
 }
 
 // Adiciona outra atividade sem perder o formulário
@@ -12279,19 +13170,31 @@ function adicionarAtividadeDoRdo() {
   var lista = document.getElementById("lista-de-atividades-do-rdo");
   if (!lista) return;
   lista.insertAdjacentHTML("beforeend", linhaDeAtividadeDoRdo({}));
+  prepararCamposCongeladosDoRdo(lista.lastElementChild);
 }
 
 // Lê as atividades digitadas, só com algum campo preenchido
 function lerAtividadesDoFormularioDoRdo() {
   return Array.from(document.querySelectorAll(".linha-de-atividade-do-rdo"))
     .map(function (linha) {
-      var campos = linha.querySelectorAll("input");
-      return { frente: campos[0].value.trim(),
+      var campos = linha.querySelectorAll("input:not(.selecao-da-linha-do-rdo)");
+      return { equipe: campos[0].value.trim(),
         servico: campos[1].value.trim(),
-        quantidade: parseFloat(campos[2].value) || 0,
+        percentualDeAvanco: Math.min(Math.max(
+          parseFloat(campos[2].value) || 0, 0), 100),
         descricao: campos[3].value.trim() };
     }).filter(function (atividade) {
-      return atividade.frente || atividade.servico || atividade.descricao;
+      return atividade.equipe || atividade.servico ||
+        atividade.percentualDeAvanco || atividade.descricao;
+    }).sort(function (primeira, segunda) {
+      var equipeA = normalizarTextoDoColaborador(primeira.equipe);
+      var equipeB = normalizarTextoDoColaborador(segunda.equipe);
+      if (equipeA != equipeB) return equipeA < equipeB ? -1 : 1;
+      var servicoA = normalizarTextoDoColaborador(
+        primeira.servico || primeira.descricao);
+      var servicoB = normalizarTextoDoColaborador(
+        segunda.servico || segunda.descricao);
+      return servicoA < servicoB ? -1 : servicoA > servicoB ? 1 : 0;
     });
 }
 
@@ -12317,20 +13220,31 @@ function preencherCabecalhoDoRdoPelaObra() {
       ["campo-representantes-cliente-do-rdo", relatorio.representantesCliente]];
     pares.forEach(function (par) {
       var campo = document.getElementById(par[0]);
-      if (campo && par[1]) campo.value = par[1];
+      if (campo && par[1] && !campoDoRdoEstaCongelado(par[0])) {
+        campo.value = par[1];
+      }
     });
     atualizarTotaisDoFormularioDoRdo();
     return;
   }
 }
 
-// Campo simples do cabeçalho, já com o valor reaproveitado
+// Campo simples do cabeçalho, zerado salvo se estiver congelado
 function campoDoCabecalhoDoRdo(classe, idDoCampo, rotulo, valor, tipo) {
-  return '<label class="' + classe + '">' + rotulo +
-    '<input id="' + idDoCampo + '" type="' + (tipo || "text") + '" value="' +
-    escaparTexto(valor || "").replace(/"/g, "&quot;") + '"' +
+  var valorMostrado = valorCongeladoDoCampoDoRdo(idDoCampo, valor || "");
+  return '<label class="' + classe + " " +
+    classesDoCampoCongelavelDoRdo(idDoCampo) +
+    (tipo == "date" ? " campo-de-data-congelavel-do-rdo" : "") +
+    '">' + rotulo +
+    '<input class="' +
+    (campoDoRdoEstaCongelado(idDoCampo)
+      ? "campo-congelado-do-rdo" : "") + '" id="' + idDoCampo +
+    '" type="' + (tipo || "text") + '" autocomplete="off" value="' +
+    escaparTexto(valorMostrado).replace(/"/g, "&quot;") + '"' +
+    atributoDoCampoCongelavelDoRdo(idDoCampo) +
     (tipo == "date" ? ' onchange="atualizarTotaisDoFormularioDoRdo()"' : "") +
-    '></label>';
+    '>' + botaoDeCongelarCampoDoRdo(idDoCampo,
+      "o campo " + rotulo.replace(/:$/, "").toLowerCase()) + '</label>';
 }
 
 // Colunas da tabela de RDOs
@@ -12346,15 +13260,13 @@ function colunasDoRdo() {
     colunaDeDataDaSeguranca("data", "Data"),
     colunaDeTextoDaSeguranca("obra", "Obra"),
     colunaDeTextoDaSeguranca("cliente", "Cliente"),
-    { campo: "frentesDoRdo", nome: "Frente(s)",
+    { campo: "equipesDoRdo", nome: "Equipe(s)",
       valorDoFiltro: function (linha) {
-        return atividadesDoRdo(linha.registro).map(function (atividade) {
-          return atividade.frente;
-        }).filter(Boolean).join("; ");
+        return equipesDoRdo(linha.registro).join("; ");
       },
       valorDaOrdenacao: function (linha) {
-        var atividades = atividadesDoRdo(linha.registro);
-        return atividades.length ? atividades[0].frente : "";
+        var equipes = equipesDoRdo(linha.registro);
+        return equipes.length ? equipes[0] : "";
       } },
     { campo: "servicosDoRdo", nome: "Serviço(s)",
       valorDoFiltro: function (linha) {
@@ -12366,16 +13278,12 @@ function colunasDoRdo() {
         var atividades = atividadesDoRdo(linha.registro);
         return atividades.length ? atividades[0].servico : "";
       } },
-    { campo: "quantidadeTotalDoRdo", nome: "Quantidade",
+    { campo: "percentualDeAvancoTotalDoRdo", nome: "% de Avanço",
       valorDoFiltro: function (linha) {
-        return atividadesDoRdo(linha.registro).reduce(function (total, a) {
-          return total + (Number(a.quantidade) || 0);
-        }, 0);
+        return percentualDeAvancoTotalDoRdo(linha.registro);
       },
       valorDaOrdenacao: function (linha) {
-        return atividadesDoRdo(linha.registro).reduce(function (total, a) {
-          return total + (Number(a.quantidade) || 0);
-        }, 0);
+        return percentualDeAvancoTotalDoRdo(linha.registro);
       } },
     { campo: "efetivoTotalDoRdo", nome: "Efetivo",
       valorDoFiltro: function (linha) {
@@ -12394,12 +13302,13 @@ function colunasDoRdo() {
     colunaDeTextoDaSeguranca("conferidoPor", "Quem conferiu"),
     colunaDeNumeroDaSeguranca("chuvaMm", "Chuva (mm)"),
     colunaDeTextoDaSeguranca("situacaoDoDia", "Situação do dia"),
-    { campo: "fotoDoDia", nome: "Foto",
+    { campo: "fotoDoDia", nome: "Fotos",
       valorDoFiltro: function (linha) {
-        return linha.registro.foto ? "Com foto" : "Sem foto";
+        var total = fotosDoRegistro(linha.registro).length;
+        return total ? total + (total == 1 ? " foto" : " fotos") : "Sem foto";
       },
       valorDaOrdenacao: function (linha) {
-        return linha.registro.foto ? 1 : 0;
+        return fotosDoRegistro(linha.registro).length;
       } }
   ];
 }
@@ -12429,12 +13338,10 @@ function desenharPainelDoRdo() {
   });
   var grafico = gruposPorPeriodoDaAdministracao(
     relatorios, "data", "periodoDoGraficoDoRdo", [
-      { nome: "Quantidade executada", classeDaColuna: "coluna-de-entrada",
+      { nome: "% de Avanço", classeDaColuna: "coluna-de-entrada",
         classeDaLegenda: "cor-entrada", cor: "#2f9e6e",
         valorDoRegistro: function (relatorio) {
-          return atividadesDoRdo(relatorio).reduce(function (total, a) {
-            return total + (Number(a.quantidade) || 0);
-          }, 0);
+          return percentualDeAvancoTotalDoRdo(relatorio);
         } },
       { nome: "Chuva (mm)", classeDaColuna: "coluna-de-transferencia",
         classeDaLegenda: "cor-transferencia", cor: "#2f7df6",
@@ -12451,14 +13358,17 @@ function desenharPainelDoRdo() {
           function (total, r) { return total + (Number(r.chuvaMm) || 0); },
           0) * 10) / 10 }
     ]) + '<div class="grade-do-painel">' +
-    cartaoDeBarrasDaAdministracao("Atividades por frente",
-      somarAtividadesDoRdo("frente", function () { return 1; }),
+    cartaoDeBarrasDaAdministracao("Atividades por equipe",
+      somarAtividadesDoRdo("equipe", function () { return 1; }),
       "barra-de-transferencia", "Nenhum RDO registrado ainda.", false) +
-    cartaoDeBarrasDaAdministracao("Quantidade executada por serviço",
+    cartaoDeBarrasDaAdministracao("% de Avanço por serviço",
       somarAtividadesDoRdo("servico", function (a) {
-        return Number(a.quantidade) || 0;
+        return percentualDeAvancoDaAtividade(a);
+      }).map(function (item) {
+        return { nome: item.nome,
+          valor: percentualDeAvancoArredondado(Math.min(item.valor, 100)) };
       }), "barra-de-entrada", "Nenhum serviço registrado ainda.", false) +
-    desenharGraficoPorPeriodoDaAdministracao("Execução e chuva por período",
+    desenharGraficoPorPeriodoDaAdministracao("Avanço e chuva por período",
       grafico, "periodoDoGraficoDoRdo", "trocarPeriodoDoGraficoDoRdo",
       false) + "</div>";
 }
@@ -12468,110 +13378,362 @@ function trocarPeriodoDoGraficoDoRdo(periodo) {
   desenharTela();
 }
 
-// Tela do RDO no modelo: cabeçalho, efetivo, atividades e foto
+// Faixa azul de seção da folha do RDO, como na planilha modelo
+function faixaDaFolhaDoRdo(titulo) {
+  return '<div class="faixa-da-folha-do-rdo">' + titulo + '</div>';
+}
+
+// Dia da semana da data do RDO, por extenso
+function diaDaSemanaDoRdo(data) {
+  var dia = new Date(String(data || "") + "T12:00:00");
+  if (isNaN(dia)) return "";
+  var nome = dia.toLocaleDateString("pt-BR", { weekday: "long" });
+  return nome.charAt(0).toUpperCase() + nome.slice(1);
+}
+
+// Célula numérica editável da folha do RDO
+function campoNumericoDaFolhaDoRdo(idDoCampo, rotulo, valor, passo) {
+  var valorMostrado = valorCongeladoDoCampoDoRdo(idDoCampo, valor);
+  return '<label class="celula-da-folha-do-rdo ' +
+    classesDoCampoCongelavelDoRdo(idDoCampo) +
+    ' campo-numerico-congelavel-do-rdo">' + rotulo +
+    '<input class="' +
+    (campoDoRdoEstaCongelado(idDoCampo)
+      ? "campo-congelado-do-rdo" : "") + '" id="' + idDoCampo +
+    '" type="number" min="0" step="' + (passo || "1") +
+    '" autocomplete="off" value="' +
+    (valorMostrado === "" || valorMostrado === null ||
+      valorMostrado === undefined ? "" : Number(valorMostrado) || 0) + '"' +
+    atributoDoCampoCongelavelDoRdo(idDoCampo) +
+    ' oninput="atualizarTotaisDoFormularioDoRdo()">' +
+    botaoDeCongelarCampoDoRdo(idDoCampo,
+      "o campo " + rotulo.toLowerCase()) + '</label>';
+}
+
+// Célula de texto editável da folha do RDO
+function campoDeTextoDaFolhaDoRdo(idDoCampo, rotulo, valor, exemplo) {
+  var valorMostrado = valorCongeladoDoCampoDoRdo(idDoCampo, valor || "");
+  return '<label class="celula-da-folha-do-rdo ' +
+    classesDoCampoCongelavelDoRdo(idDoCampo) + '">' + rotulo +
+    '<input class="' +
+    (campoDoRdoEstaCongelado(idDoCampo)
+      ? "campo-congelado-do-rdo" : "") + '" id="' + idDoCampo +
+    '" autocomplete="off" value="' +
+    escaparTexto(valorMostrado).replace(/"/g, "&quot;") + '"' +
+    atributoDoCampoCongelavelDoRdo(idDoCampo) +
+    ' placeholder="' + exemplo + '">' +
+    botaoDeCongelarCampoDoRdo(idDoCampo,
+      "o campo " + rotulo.toLowerCase()) + '</label>';
+}
+
+// Condições do tempo por período, como na planilha modelo
+function condicoesDoTempoDaFolhaDoRdo() {
+  var periodos = [["manha", "Manhã"], ["tarde", "Tarde"],
+    ["noiteAnterior", "Noite anterior"]];
+  var condicoes = ["Bom", "Reflexo da chuva", "Chuva pesada"];
+  return '<div class="tabela-do-tempo-do-rdo">' +
+    '<div class="linha-do-tempo-do-rdo cabecalho-do-tempo-do-rdo">' +
+    '<span>Condição</span>' + periodos.map(function (periodo) {
+      var chaveDoCampo = "condicao-do-tempo|" + periodo[0];
+      return '<span class="periodo-do-tempo-do-rdo ' +
+        classesDoCampoCongelavelDoRdo(chaveDoCampo) + '">' + periodo[1] +
+        botaoDeCongelarCampoDoRdo(chaveDoCampo,
+          "a condição do tempo de " + periodo[1].toLowerCase()) +
+        '</span>';
+    }).join("") + '</div>' + condicoes.map(function (condicao) {
+      return '<div class="linha-do-tempo-do-rdo"><span>' + condicao +
+        '</span>' + periodos.map(function (periodo) {
+          var chaveDoCampo = "condicao-do-tempo|" + periodo[0];
+          var marcada = valorCongeladoDoCampoDoRdo(chaveDoCampo, "") ==
+            condicao;
+          return '<span><input type="radio" ' +
+            'class="condicao-do-tempo-do-rdo' +
+            (campoDoRdoEstaCongelado(chaveDoCampo)
+              ? " campo-congelado-do-rdo" : "") +
+            '" name="condicao-do-tempo-' + periodo[0] +
+            '" data-periodo="' + periodo[0] +
+            '" data-condicao="' + condicao + '"' +
+            atributoDoCampoCongelavelDoRdo(chaveDoCampo) +
+            (marcada ? " checked" : "") +
+            ' aria-label="' + condicao + ' — ' + periodo[1] +
+            '"></span>';
+        }).join("") + '</div>';
+    }).join("") + '</div>';
+}
+
+// Lê a condição marcada de cada período do dia
+function lerCondicoesDoTempoDoRdo() {
+  var condicoes = { manha: "", tarde: "", noiteAnterior: "" };
+  document.querySelectorAll(".condicao-do-tempo-do-rdo:checked")
+    .forEach(function (marcada) {
+      condicoes[marcada.dataset.periodo] = marcada.dataset.condicao;
+    });
+  return condicoes;
+}
+
+// Condições do tempo em texto, para o documento impresso
+function textoDasCondicoesDoTempoDoRdo(relatorio) {
+  var condicoes = relatorio.condicoesDoTempo || {};
+  var partes = [];
+  if (condicoes.manha) partes.push("Manhã: " + condicoes.manha);
+  if (condicoes.tarde) partes.push("Tarde: " + condicoes.tarde);
+  if (condicoes.noiteAnterior) {
+    partes.push("Noite anterior: " + condicoes.noiteAnterior);
+  }
+  return partes.join(" · ");
+}
+
+// Linha do resumo do efetivo, atualizada ao digitar
+function linhaDoResumoDoEfetivoDoRdo(rotulo, idDoCampo, valor) {
+  return '<div class="linha-do-resumo-do-rdo"><span>' + rotulo +
+    '</span><strong id="' + idDoCampo + '">' + valor + '</strong></div>';
+}
+
+// Tela do RDO como folha editável, igual à planilha modelo
 function desenharTelaDoRdo() {
-  var ultimo = ultimoRdoRegistrado();
+  fotosPendentesDoRdo = [];
   var dias = diasDecorridosDoRdo({ data: dataDeHoje(),
-    dataAssinaturaContrato: ultimo.dataAssinaturaContrato });
+    dataAssinaturaContrato: "" });
+  var efetivoIndireto = listaInicialDoRdo(
+    funcoesIndiretasPadraoDoRdo, "funcao");
+  var efetivoDireto = listaInicialDoRdo(
+    funcoesDiretasPadraoDoRdo, "funcao");
+  var equipamentos = listaInicialDoRdo(
+    equipamentosPadraoDoRdo, "equipamento");
   return cabecalhoDaEngenharia("RDO — Relatório Diário de Obra",
       "gerarDashboardDoRdoEmPdf") + desenharPainelDoRdo() +
-    '<div class="formulario-de-entrada formulario-da-seguranca formulario-do-rdo">' +
-    '<h2 class="campo-inteiro titulo-do-bloco-do-rdo">Cabeçalho da obra</h2>' +
-    '<label class="campo-de-dois">Data do RDO<input id="campo-data-do-rdo" type="date" value="' +
-      dataDeHoje() + '" onchange="atualizarTotaisDoFormularioDoRdo()"></label>' +
-    '<label class="campo-de-dois">Nº do RDO<input value="' +
+    '<div class="formulario-de-entrada formulario-da-seguranca ' +
+    'formulario-do-rdo folha-do-rdo-na-tela">' +
+    '<div class="titulo-da-folha-do-rdo">RELATÓRIO DIÁRIO DE OBRA</div>' +
+    '<div class="cabecalho-da-folha-do-rdo">' +
+    '<div class="coluna-da-folha-do-rdo">' +
+    campoComSugestoesCongelavelDoRdo("celula-da-folha-do-rdo",
+      "campo-cliente-do-rdo", "CLIENTE:", "Quem contratou a obra",
+      "clientesDoRdo", "", "", "", "o cliente") +
+    campoComSugestoesCongelavelDoRdo("celula-da-folha-do-rdo",
+      "campo-local-do-rdo", "LOCAL:", "Cidade / local da obra",
+      "locaisDoRdo", "", "", "", "o local") +
+    campoComSugestoesCongelavelDoRdo("celula-da-folha-do-rdo",
+      "campo-obra-do-rdo", "OBRA:", "Nome único da obra", "obrasDoRdo",
+      "preencherCabecalhoDoRdoPelaObra()", "", "", "a obra") +
+    campoComSugestoesCongelavelDoRdo("celula-da-folha-do-rdo",
+      "campo-contrato-do-rdo", "CONTRATO Nº:", "Número do contrato",
+      "contratosDoRdo", "", "", "", "o contrato") +
+    '</div><div class="coluna-da-folha-do-rdo">' +
+    '<label class="celula-da-folha-do-rdo">R.D.O. Nº:<input value="' +
       proximoNumeroDoRdo() + '" readonly></label>' +
-    campoComSugestoesDaAdministracao("campo-de-dois", "campo-cliente-do-rdo",
-      "Cliente", "Quem contratou a obra", "clientesDoRdo", "",
-      ultimo.cliente || "", true) +
-    campoComSugestoesDaAdministracao("campo-de-dois", "campo-local-do-rdo",
-      "Local", "Cidade / local da obra", "locaisDoRdo", "",
-      ultimo.local || "", true) +
-    campoComSugestoesDaAdministracao("campo-descricao", "campo-obra-do-rdo",
-      "Obra", "Nome único da obra", "obrasDoRdo",
-      "preencherCabecalhoDoRdoPelaObra()", ultimo.obra || "", true) +
-    campoComSugestoesDaAdministracao("campo-de-dois", "campo-contrato-do-rdo",
-      "Contrato nº", "Número do contrato", "contratosDoRdo", "",
-      ultimo.contrato || "", true) +
-    '<h2 class="campo-inteiro titulo-do-bloco-do-rdo">Informações contratuais</h2>' +
-    campoDoCabecalhoDoRdo("campo-de-dois", "campo-assinatura-contrato-do-rdo",
-      "Data de assinatura do contrato", ultimo.dataAssinaturaContrato, "date") +
-    campoDoCabecalhoDoRdo("campo-de-dois", "campo-conclusao-contratual-do-rdo",
-      "Data da conclusão contratual", ultimo.dataConclusaoContratual, "date") +
-    campoDoCabecalhoDoRdo("campo-de-dois", "campo-ordem-inicio-do-rdo",
-      "Data da ordem de início definitiva", ultimo.dataOrdemInicio, "date") +
-    campoDoCabecalhoDoRdo("campo-de-dois", "campo-mobilizacao-do-rdo",
-      "Data da mobilização", ultimo.dataMobilizacao, "date") +
-    '<label class="campo-de-dois">Dias decorridos<input id="dias-decorridos-do-rdo" readonly value="' +
-      (dias === "" ? "" : dias + " dias") + '"></label>' +
-    campoComSugestoesDaAdministracao("campo-de-dois",
-      "campo-conferido-do-rdo", "Quem conferiu", "Quem conferiu o dia",
-      "conferentesDoRdo", "", ultimo.conferidoPor || "", true) +
-    '<h2 class="campo-inteiro titulo-do-bloco-do-rdo">Representantes</h2>' +
-    campoComSugestoesDaAdministracao("campo-de-dois",
-      "campo-gestor-contratual-do-rdo", "Gestor contratual",
+    '<label class="celula-da-folha-do-rdo">DATA:' +
+      '<input id="campo-data-do-rdo" type="date" value="' + dataDeHoje() +
+      '" onchange="atualizarTotaisDoFormularioDoRdo()"></label>' +
+    '<label class="celula-da-folha-do-rdo">DIA DA SEMANA:' +
+      '<input id="campo-dia-da-semana-do-rdo" readonly value="' +
+      diaDaSemanaDoRdo(dataDeHoje()) + '"></label>' +
+    '<label class="celula-da-folha-do-rdo">FOLHA:' +
+      '<input value="1/2" readonly></label>' +
+    '</div></div>' +
+    '<div class="topo-da-folha-do-rdo">' +
+    '<div class="coluna-da-folha-do-rdo">' +
+    '<section class="secao-da-folha-do-rdo">' +
+    faixaDaFolhaDoRdo("Informações contratuais") +
+    campoDoCabecalhoDoRdo("celula-da-folha-do-rdo",
+      "campo-assinatura-contrato-do-rdo",
+      "Data de assinatura do contrato", "",
+      "date") +
+    campoDoCabecalhoDoRdo("celula-da-folha-do-rdo",
+      "campo-conclusao-contratual-do-rdo",
+      "Data da conclusão contratual", "",
+      "date") +
+    campoDoCabecalhoDoRdo("celula-da-folha-do-rdo",
+      "campo-ordem-inicio-do-rdo",
+      "Data da ordem de início definitiva", "",
+      "date") +
+    campoDoCabecalhoDoRdo("celula-da-folha-do-rdo",
+      "campo-mobilizacao-do-rdo", "Data da mobilização",
+      "", "date") +
+    '<label class="celula-da-folha-do-rdo">Dias decorridos:' +
+      '<input id="dias-decorridos-do-rdo" readonly value="' +
+      (dias === "" ? "" : dias + " dias") + '"></label></section>' +
+    '<section class="secao-da-folha-do-rdo secao-que-cresce-do-rdo">' +
+    faixaDaFolhaDoRdo("Representantes") +
+    campoComSugestoesCongelavelDoRdo("celula-da-folha-do-rdo",
+      "campo-gestor-contratual-do-rdo", "Gestor contratual - contratada",
       "Nome do gestor", "representantesDoRdo", "",
-      ultimo.gestorContratual || "", true) +
-    campoComSugestoesDaAdministracao("campo-de-dois",
-      "campo-engenheiro-residente-do-rdo", "Engenheiro residente",
-      "Nome do engenheiro", "representantesDoRdo", "",
-      ultimo.engenheiroResidente || "", true) +
-    campoComSugestoesDaAdministracao("campo-de-dois",
-      "campo-gestor-cliente-do-rdo", "Gestor do cliente",
+      "", "", "o gestor contratual") +
+    campoComSugestoesCongelavelDoRdo("celula-da-folha-do-rdo",
+      "campo-engenheiro-residente-do-rdo",
+      "Engenheiro residente - contratada", "Nome do engenheiro",
+      "representantesDoRdo", "", "", "", "o engenheiro residente") +
+    campoComSugestoesCongelavelDoRdo("celula-da-folha-do-rdo",
+      "campo-gestor-cliente-do-rdo", "Gestor contratual - contratante",
       "Nome do gestor do cliente", "representantesDoRdo", "",
-      ultimo.gestorCliente || "", true) +
-    campoComSugestoesDaAdministracao("campo-de-dois",
-      "campo-representantes-cliente-do-rdo", "Representantes do cliente",
-      "Nomes dos representantes", "representantesDoRdo", "",
-      ultimo.representantesCliente || "", true) +
+      "", "", "o gestor contratual do cliente") +
+    campoComSugestoesCongelavelDoRdo("celula-da-folha-do-rdo",
+      "campo-representantes-cliente-do-rdo",
+      "Representantes - contratante", "Nomes dos representantes",
+      "representantesDoRdo", "", "", "",
+      "os representantes do cliente") +
+    '</section></div>' +
+    '<div class="coluna-da-folha-do-rdo">' +
+    '<section class="secao-da-folha-do-rdo">' +
+    faixaDaFolhaDoRdo("Pluviometria") +
+    campoNumericoDaFolhaDoRdo("campo-chuva-noite-anterior-do-rdo",
+      "Noite anterior (mm)", "", "any") +
+    campoNumericoDaFolhaDoRdo("campo-chuva-manha-do-rdo",
+      "Das 07:00 às 12:00 (mm)", "", "any") +
+    campoNumericoDaFolhaDoRdo("campo-chuva-tarde-do-rdo",
+      "Das 12:00 às 16:00 ou 17:00 (mm)", "", "any") +
+    '<label class="celula-da-folha-do-rdo celula-de-total-do-rdo">' +
+      'Chuva do dia (mm)<input id="campo-chuva-do-rdo" type="number" ' +
+      'min="0" step="any" value="" readonly></label>' +
+    campoDeSelecaoCongelavelDoRdo("celula-da-folha-do-rdo",
+      "campo-situacao-do-rdo", "Situação do dia",
+      ["", "Trabalhado", "Parcial", "Parado"],
+      "a situação do dia") +
+    '</section>' +
+    '<section class="secao-da-folha-do-rdo">' +
+    faixaDaFolhaDoRdo("Informe de acidentes de trabalho") +
+    campoNumericoDaFolhaDoRdo("campo-acidentes-com-afastamento-do-rdo",
+      "Acidentes com afastamento", "") +
+    campoNumericoDaFolhaDoRdo("campo-acidentes-sem-afastamento-do-rdo",
+      "Acidentes sem afastamento", "") +
+    '</section>' +
+    '<section class="secao-da-folha-do-rdo secao-que-cresce-do-rdo">' +
+    faixaDaFolhaDoRdo("Horário de trabalho") +
+    campoDeTextoDaFolhaDoRdo("campo-horario-segunda-a-quinta-do-rdo",
+      "Segunda a quinta", "", "Ex.: 07:00 às 17:00") +
+    campoDeTextoDaFolhaDoRdo("campo-horario-sexta-feira-do-rdo",
+      "Sexta-feira", "", "Ex.: 07:00 às 16:00") +
+    '</section></div>' +
+    '<div class="coluna-da-folha-do-rdo">' +
+    '<section class="secao-da-folha-do-rdo">' +
+    faixaDaFolhaDoRdo("Condições do tempo") +
+    condicoesDoTempoDaFolhaDoRdo() + '</section>' +
+    '<section class="secao-da-folha-do-rdo secao-que-cresce-do-rdo">' +
+    faixaDaFolhaDoRdo("Resumo efetivo") +
+    linhaDoResumoDoEfetivoDoRdo("Mão de obra indireta",
+      "resumo-indireta-do-rdo", "") +
+    linhaDoResumoDoEfetivoDoRdo("Mão de obra direta",
+      "resumo-direta-do-rdo", "") +
+    linhaDoResumoDoEfetivoDoRdo("Total geral dia (indir. + dir.)",
+      "resumo-total-do-rdo", "") +
+    linhaDoResumoDoEfetivoDoRdo("Equipamentos",
+      "resumo-equipamentos-do-rdo", "") +
+    campoComSugestoesCongelavelDoRdo("celula-da-folha-do-rdo",
+      "campo-conferido-do-rdo", "Quem conferiu", "Quem conferiu o dia",
+      "conferentesDoRdo", "", "", "", "quem conferiu") +
+    '</section></div></div>' +
     blocoDaListaDoRdo("Efetivo do dia — mão de obra indireta",
-      "efetivo-indireto",
-      listaInicialDoRdo(ultimo, "efetivoIndireto",
-        funcoesIndiretasPadraoDoRdo, "funcao"), "funcao", "＋ Adicionar função") +
+      "efetivo-indireto", efetivoIndireto, "funcao",
+      "＋ Adicionar função", "Total mão de obra indireta") +
     blocoDaListaDoRdo("Efetivo do dia — mão de obra direta",
-      "efetivo-direto",
-      listaInicialDoRdo(ultimo, "efetivoDireto",
-        funcoesDiretasPadraoDoRdo, "funcao"), "funcao", "＋ Adicionar função") +
+      "efetivo-direto", efetivoDireto, "funcao",
+      "＋ Adicionar função", "Total mão de obra direta") +
     blocoDaListaDoRdo("Efetivo — equipamentos", "equipamentos",
-      listaInicialDoRdo(ultimo, "equipamentos",
-        equipamentosPadraoDoRdo, "equipamento"), "equipamento",
-      "＋ Adicionar equipamento") +
-    '<section class="campo-inteiro bloco-do-formulario-do-rdo">' +
-    '<div class="cabecalho-do-bloco-do-rdo"><h2>Descrição das atividades realizadas</h2></div>' +
-    '<div id="lista-de-atividades-do-rdo">' + linhaDeAtividadeDoRdo({}) +
-    '</div><button type="button" class="botao-oval botao-adicionar-linha-do-rdo" ' +
-    'onclick="adicionarAtividadeDoRdo()">＋ Adicionar atividade</button></section>' +
-    '<label class="campo-de-dois">Chuva do dia (mm)<input id="campo-chuva-do-rdo" type="number" min="0" step="any" value="0"></label>' +
-    campoDeSelecaoDaEngenharia("campo-de-dois", "campo-situacao-do-rdo",
-      "Situação do dia", ["Trabalhado", "Parcial", "Parado"], "Trabalhado") +
-    '<label class="campo-descricao">Pendência<input id="campo-pendencia-do-rdo" placeholder="O que ficou pendente"></label>' +
-    '<label class="campo-descricao">Observações da contratada<textarea id="campo-observacoes-contratada-do-rdo" rows="3" placeholder="Observações do dia"></textarea></label>' +
-    '<label class="campo-descricao">Observações do cliente<textarea id="campo-observacoes-cliente-do-rdo" rows="3" placeholder="Observações do cliente"></textarea></label>' +
-    campoDeFotoDaEngenharia("rdo", "Foto do dia") +
-    '<label class="campo-descricao">Legenda da foto<input id="campo-legenda-foto-do-rdo" placeholder="Principal atividade da foto"></label>' +
-    '<h2 class="campo-inteiro titulo-do-bloco-do-rdo">Assinaturas</h2>' +
-    campoComSugestoesDaAdministracao("campo-de-dois",
-      "campo-responsavel-contratada-do-rdo", "Responsável da contratada",
-      "Quem assina pela contratada", "representantesDoRdo", "",
-      ultimo.responsavelContratada || ultimo.engenheiroResidente || "", true) +
-    campoComSugestoesDaAdministracao("campo-de-dois",
-      "campo-responsavel-cliente-do-rdo", "Responsável do cliente",
-      "Quem assina pelo cliente", "representantesDoRdo", "",
-      ultimo.responsavelCliente || ultimo.gestorCliente || "", true) +
-    '<label class="campo-descricao">Visto<input id="campo-visto-do-rdo" placeholder="Visto do responsável"></label>' +
-    '<button class="botao-registrar botao-registrar-no-fim" onclick="registrarRdo()">Registrar RDO</button>' +
+      equipamentos, "equipamento", "＋ Adicionar equipamento",
+      "Total equipamentos") +
+    '<div class="divisor-da-folha-do-rdo"><span>RELATÓRIO DIÁRIO DE ' +
+    'OBRA</span><span>FOLHA 2/2</span></div>' +
+    '<section class="secao-da-folha-do-rdo bloco-do-formulario-do-rdo">' +
+    faixaDaFolhaDoRdo("Descrição das atividades realizadas") +
+    '<div id="lista-de-atividades-do-rdo">' + linhasDeAtividadesIniciaisDoRdo() +
+    '</div><div class="acoes-da-lista-do-rdo">' +
+    '<button type="button" class="botao-oval botao-adicionar-linha-do-rdo" ' +
+    'onclick="adicionarAtividadeDoRdo()">＋ Adicionar atividade</button>' +
+    '<button type="button" class="botao-apagar" ' +
+    'onclick="apagarSelecionadasDoRdo(\'atividades\')">' +
+    'Apagar selecionadas</button></div></section>' +
+    '<div class="observacoes-da-folha-do-rdo">' +
+    '<section class="secao-da-folha-do-rdo ' +
+    classesDoCampoCongelavelDoRdo(
+      "campo-observacoes-contratada-do-rdo") + '">' +
+    faixaDaFolhaDoRdo("Observações - contratada") +
+    '<textarea class="' +
+    (campoDoRdoEstaCongelado("campo-observacoes-contratada-do-rdo")
+      ? "campo-congelado-do-rdo" : "") +
+    '" id="campo-observacoes-contratada-do-rdo" rows="4" ' +
+    'autocomplete="off"' +
+    atributoDoCampoCongelavelDoRdo(
+      "campo-observacoes-contratada-do-rdo") +
+    ' placeholder="Observações do dia">' +
+    escaparTexto(valorCongeladoDoCampoDoRdo(
+      "campo-observacoes-contratada-do-rdo", "")) +
+    '</textarea>' + botaoDeCongelarCampoDoRdo(
+      "campo-observacoes-contratada-do-rdo",
+      "as observações da contratada") + '</section>' +
+    '<section class="secao-da-folha-do-rdo ' +
+    classesDoCampoCongelavelDoRdo(
+      "campo-observacoes-cliente-do-rdo") + '">' +
+    faixaDaFolhaDoRdo("Observações - contratante") +
+    '<textarea class="' +
+    (campoDoRdoEstaCongelado("campo-observacoes-cliente-do-rdo")
+      ? "campo-congelado-do-rdo" : "") +
+    '" id="campo-observacoes-cliente-do-rdo" rows="4" ' +
+    'autocomplete="off"' +
+    atributoDoCampoCongelavelDoRdo(
+      "campo-observacoes-cliente-do-rdo") +
+    ' placeholder="Observações do cliente">' +
+    escaparTexto(valorCongeladoDoCampoDoRdo(
+      "campo-observacoes-cliente-do-rdo", "")) +
+    '</textarea>' + botaoDeCongelarCampoDoRdo(
+      "campo-observacoes-cliente-do-rdo",
+      "as observações da contratante") + '</section></div>' +
+    '<label class="celula-da-folha-do-rdo celula-inteira-do-rdo ' +
+    classesDoCampoCongelavelDoRdo("campo-pendencia-do-rdo") + '">' +
+    'Pendência<input class="' +
+    (campoDoRdoEstaCongelado("campo-pendencia-do-rdo")
+      ? "campo-congelado-do-rdo" : "") +
+    '" id="campo-pendencia-do-rdo" autocomplete="off" value="' +
+    escaparTexto(valorCongeladoDoCampoDoRdo(
+      "campo-pendencia-do-rdo", "")).replace(/"/g, "&quot;") + '"' +
+    atributoDoCampoCongelavelDoRdo("campo-pendencia-do-rdo") +
+    ' placeholder="O que ficou pendente">' +
+    botaoDeCongelarCampoDoRdo("campo-pendencia-do-rdo",
+      "a pendência") + '</label>' +
+    '<section class="secao-da-folha-do-rdo">' +
+    faixaDaFolhaDoRdo("Registro fotográfico principais atividades") +
+    '<div class="grade-de-fotos-da-folha-do-rdo">' +
+    campoDeFotoDaEngenharia("rdo", "Fotos do dia") +
+    '</div></section>' +
+    '<div class="acoes-do-registrar-rdo">' +
+    '<button class="botao-registrar botao-registrar-no-fim" ' +
+    'id="botao-registrar-e-exportar-rdo" ' +
+    'onclick="registrarEExportarRdoParaExcel()">' +
+    'Registrar RDO e exportar para Excel</button>' +
+    '</div>' +
     "</div>" +
     "<p>O RDO alimenta sozinho o Cronograma, o Controle Pluviométrico " +
     "e a galeria de Fotos.</p>" + desenharTabelaDoRdo();
 }
 
-// Registra o RDO completo, com a foto já reduzida
+// Registra o RDO e exporta a mesma folha para Excel
+async function registrarEExportarRdoParaExcel() {
+  var folhaPreenchida = lerFolhaDoRdoPreenchida();
+  if (!registrarRdo()) return;
+  var botao = document.getElementById(
+    "botao-registrar-e-exportar-rdo");
+  if (botao) {
+    botao.disabled = true;
+    botao.textContent = "Gerando Excel...";
+  }
+  try {
+    await exportarRdoPreenchidoParaExcel(folhaPreenchida,
+      "RDO registrado, mas não consegui gerar o Excel neste navegador.");
+  } finally {
+    if (botao) {
+      botao.disabled = false;
+      botao.textContent = "Registrar RDO e exportar para Excel";
+    }
+  }
+}
+
+// Registra o RDO completo, com as fotos já reduzidas
 function registrarRdo() {
+  sincronizarCamposCongeladosDoRdo();
   var data = textoDoCampoDaSeguranca("campo-data-do-rdo");
   var atividades = lerAtividadesDoFormularioDoRdo();
   if (!data || !atividades.length) {
     alert("Informe a data e pelo menos uma atividade do RDO.");
-    return;
+    return false;
   }
   var primeira = atividades[0];
   var relatorios = relatoriosDiariosDaObra();
@@ -12597,8 +13759,9 @@ function registrarRdo() {
     efetivoDireto: lerListaDoFormularioDoRdo("efetivo-direto", "funcao"),
     equipamentos: lerListaDoFormularioDoRdo("equipamentos", "equipamento"),
     atividades: atividades,
-    frente: primeira.frente, servico: primeira.servico,
-    quantidade: primeira.quantidade,
+    equipe: primeira.equipe, frente: primeira.equipe,
+    servico: primeira.servico,
+    percentualDeAvanco: primeira.percentualDeAvanco,
     conferidoPor: textoDoCampoDaSeguranca("campo-conferido-do-rdo"),
     pendencia: textoDoCampoDaSeguranca("campo-pendencia-do-rdo"),
     observacoesContratada:
@@ -12606,24 +13769,40 @@ function registrarRdo() {
     observacoesCliente:
       textoDoCampoDaSeguranca("campo-observacoes-cliente-do-rdo"),
     chuvaMm: numeroDoCampoDaAdministracao("campo-chuva-do-rdo"),
+    chuvaNoiteAnteriorMm:
+      numeroDoCampoDaAdministracao("campo-chuva-noite-anterior-do-rdo"),
+    chuvaManhaMm:
+      numeroDoCampoDaAdministracao("campo-chuva-manha-do-rdo"),
+    chuvaTardeMm:
+      numeroDoCampoDaAdministracao("campo-chuva-tarde-do-rdo"),
+    condicoesDoTempo: lerCondicoesDoTempoDoRdo(),
+    acidentesComAfastamento: numeroDoCampoDaAdministracao(
+      "campo-acidentes-com-afastamento-do-rdo"),
+    acidentesSemAfastamento: numeroDoCampoDaAdministracao(
+      "campo-acidentes-sem-afastamento-do-rdo"),
+    horarioSegundaAQuinta:
+      textoDoCampoDaSeguranca("campo-horario-segunda-a-quinta-do-rdo"),
+    horarioSextaFeira:
+      textoDoCampoDaSeguranca("campo-horario-sexta-feira-do-rdo"),
     situacaoDoDia: textoDoCampoDaSeguranca("campo-situacao-do-rdo"),
-    foto: fotoPendenteDoRdo,
-    legendaDaFoto: textoDoCampoDaSeguranca("campo-legenda-foto-do-rdo"),
-    responsavelContratada:
-      textoDoCampoDaSeguranca("campo-responsavel-contratada-do-rdo"),
-    responsavelCliente:
-      textoDoCampoDaSeguranca("campo-responsavel-cliente-do-rdo"),
-    visto: textoDoCampoDaSeguranca("campo-visto-do-rdo"),
+    fotos: imagensDasFotosPendentes(fotosPendentesDoRdo),
+    nomesDasFotos: nomesDasFotosPendentes(fotosPendentesDoRdo),
+    foto: imagensDasFotosPendentes(fotosPendentesDoRdo)[0] || "",
+    nomeDaFoto: nomesDasFotosPendentes(fotosPendentesDoRdo)[0] || "",
+    // Assinaturas saíram da tela; registros antigos mantêm os dados
+    responsavelContratada: "", responsavelCliente: "",
+    visto: "", vistoCliente: "",
     dataEHora: new Date().toISOString()
   });
   try {
     salvarRegistrosDaAdministracao("relatoriosDiariosDaObra", relatorios);
   } catch (erro) {
-    alert("Não coube no aparelho. Tente uma foto menor.");
-    return;
+    alert("Não coube no aparelho. Tente fotos menores ou menos fotos.");
+    return false;
   }
-  fotoPendenteDoRdo = "";
+  fotosPendentesDoRdo = [];
   desenharTela();
+  return true;
 }
 
 // Tabela editável dos RDOs, com gerar documento dos selecionados
@@ -12634,7 +13813,8 @@ function desenharTabelaDoRdo() {
     classeDeSelecao: "selecao-do-rdo", idDoBotaoGerar: "botao-gerar-do-rdo",
     rotuloDoBotaoGerar: "Gerar RDO",
     aoGerar: "gerarDocumentosDoRdoSelecionados()",
-    aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDoRdo()",
+    rotuloDaPlanilhaEmBranco: "Planilha em branco em Excel",
+    aoGerarPlanilhaEmBranco: "baixarPlanilhaEmBrancoDoRdoEmExcel()",
     aoApagar: "apagarRegistrosDaSeguranca('selecao-do-rdo', " +
       "'relatoriosDiariosDaObra', 'um RDO', 'RDOs')",
     mensagemVazia: "Nenhum RDO registrado ainda.",
@@ -12645,17 +13825,16 @@ function desenharTabelaDoRdo() {
         return atividades.map(function (a) { return a[campo]; })
           .filter(Boolean).join("; ");
       }
-      var quantidadeTotal = atividades.reduce(function (total, a) {
-        return total + (Number(a.quantidade) || 0);
-      }, 0);
+      var percentualTotal = percentualDeAvancoTotalDoRdo(relatorio);
       return '<td class="celula-de-quantidade">' +
         numeroDoRdoDoRegistro(relatorio, posicao) + "</td>" +
         celulaDeDataDaSeguranca(relatorio, posicao, "data", editar) +
         celulaDeTextoDaSeguranca(relatorio, posicao, "obra", editar) +
         celulaDeTextoDaSeguranca(relatorio, posicao, "cliente", editar) +
-        "<td>" + escaparTexto(textoDaColuna("frente")) + "</td>" +
+        "<td>" + escaparTexto(textoDaColuna("equipe")) + "</td>" +
         "<td>" + escaparTexto(textoDaColuna("servico")) + "</td>" +
-        '<td class="celula-de-quantidade">' + quantidadeTotal + "</td>" +
+        '<td class="celula-de-quantidade">' +
+        formatarPercentualDeAvanco(percentualTotal) + "</td>" +
         '<td class="celula-de-quantidade">' +
         totalDoEfetivoDoRdo(relatorio) + "</td>" +
         '<td class="celula-de-quantidade">' +
@@ -12664,9 +13843,8 @@ function desenharTabelaDoRdo() {
         celulaDeNumeroDaSeguranca(relatorio, posicao, "chuvaMm", editar) +
         celulaDeSelecaoDaSeguranca(relatorio, posicao, "situacaoDoDia",
           ["Trabalhado", "Parcial", "Parado"], editar) +
-        "<td>" + (relatorio.foto
-          ? '<img class="miniatura-da-foto" src="' + relatorio.foto + '" alt="Foto do RDO">'
-          : "Sem foto") + "</td>";
+        "<td>" + celulaDasFotosDoRegistro(relatorio,
+          "Foto do RDO") + "</td>";
     }
   });
 }
@@ -12685,7 +13863,8 @@ function valorImpressoDoRdo(valor, emBranco) {
 }
 
 // Tabela impressa de efetivo ou equipamentos, com total
-function tabelaImpressaDaListaDoRdo(titulo, lista, campoDoNome, emBranco) {
+function tabelaImpressaDaListaDoRdo(titulo, lista, campoDoNome, emBranco,
+    dividirEmDuasColunas) {
   var itens = emBranco
     ? lista.map(function (item) {
         var copia = { quantidade: "" };
@@ -12699,25 +13878,44 @@ function tabelaImpressaDaListaDoRdo(titulo, lista, campoDoNome, emBranco) {
     itens = [{ quantidade: "" }, { quantidade: "" }, { quantidade: "" }];
     itens.forEach(function (item) { item[campoDoNome] = ""; });
   }
-  var linhas = itens.map(function (item) {
-    return "<tr><td>" + valorImpressoDoRdo(item[campoDoNome], false) +
+  var itensOrdenados = ordenarItensDoRdo(itens, campoDoNome);
+  function celulasDoItem(item) {
+    if (!item) return "<td></td>" +
+      '<td class="quantidade-impressa-do-rdo"></td>';
+    return "<td>" + valorImpressoDoRdo(item[campoDoNome], false) +
       '</td><td class="quantidade-impressa-do-rdo">' +
       (emBranco ? linhaPontilhadaDoRdo()
-        : (Number(item.quantidade) || 0)) + "</td></tr>";
-  }).join("");
-  return '<table class="tabela-impressa-do-rdo"><thead><tr><th colspan="2">' +
+        : (Number(item.quantidade) || 0)) + "</td>";
+  }
+  var linhas = "";
+  if (dividirEmDuasColunas) {
+    var metade = Math.ceil(itensOrdenados.length / 2);
+    for (var posicao = 0; posicao < metade; posicao++) {
+      linhas += "<tr>" + celulasDoItem(itensOrdenados[posicao]) +
+        celulasDoItem(itensOrdenados[posicao + metade]) + "</tr>";
+    }
+  } else {
+    linhas = itensOrdenados.map(function (item) {
+      return "<tr>" + celulasDoItem(item) + "</tr>";
+    }).join("");
+  }
+  var totalDeColunas = dividirEmDuasColunas ? 4 : 2;
+  return '<table class="tabela-impressa-do-rdo' +
+    (dividirEmDuasColunas ? " tabela-em-duas-colunas-do-rdo" : "") +
+    '"><thead><tr><th colspan="' + totalDeColunas + '">' +
     titulo + "</th></tr></thead><tbody>" + linhas +
-    '<tr class="total-impresso-do-rdo"><td>Total</td>' +
+    '<tr class="total-impresso-do-rdo"><td colspan="' +
+    (totalDeColunas - 1) + '">Total</td>' +
     '<td class="quantidade-impressa-do-rdo">' +
     (emBranco ? linhaPontilhadaDoRdo() : totalDaListaDoRdo(lista)) +
     "</td></tr></tbody></table>";
 }
 
-// Atividades impressas, agrupadas pela frente
+// Atividades impressas, agrupadas pela equipe
 function atividadesImpressasDoRdo(relatorio, emBranco) {
   if (emBranco) {
     return [1, 2, 3].map(function () {
-      return '<h3 class="frente-impressa-do-rdo">' +
+      return '<h3 class="equipe-impressa-do-rdo">' +
         linhaPontilhadaDoRdo() + "</h3>" +
         '<p class="linha-de-atividade-impressa-do-rdo">' +
         linhaPontilhadaDoRdo() + "</p>" +
@@ -12728,21 +13926,36 @@ function atividadesImpressasDoRdo(relatorio, emBranco) {
   var atividades = atividadesDoRdo(relatorio);
   if (!atividades.length) return '<p class="linha-de-atividade-impressa-do-rdo">' +
     linhaPontilhadaDoRdo() + "</p>";
-  var frentes = [];
+  var equipes = [];
   atividades.forEach(function (atividade) {
-    var frente = atividade.frente || "Atividades";
-    if (frentes.indexOf(frente) == -1) frentes.push(frente);
+    var equipe = atividade.equipe || "Atividades";
+    if (equipes.indexOf(equipe) == -1) equipes.push(equipe);
   });
-  return frentes.map(function (frente) {
-    return '<h3 class="frente-impressa-do-rdo">' + escaparTexto(frente) +
+  equipes.sort(function (primeira, segunda) {
+    var a = normalizarTextoDoColaborador(primeira);
+    var b = normalizarTextoDoColaborador(segunda);
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+  return equipes.map(function (equipe) {
+    return '<h3 class="equipe-impressa-do-rdo">' + escaparTexto(equipe) +
       "</h3><ul class=\"atividades-impressas-do-rdo\">" +
       atividades.filter(function (a) {
-        return (a.frente || "Atividades") == frente;
+        return (a.equipe || "Atividades") == equipe;
+      }).sort(function (primeira, segunda) {
+        var a = normalizarTextoDoColaborador(
+          primeira.servico || primeira.descricao);
+        var b = normalizarTextoDoColaborador(
+          segunda.servico || segunda.descricao);
+        return a < b ? -1 : a > b ? 1 : 0;
       }).map(function (atividade) {
         var texto = atividade.descricao || atividade.servico || "";
-        var quantidade = Number(atividade.quantidade) || 0;
+        var percentual = percentualDeAvancoRegistradoDaAtividade(atividade);
+        var quantidadeAntiga = Number(atividade.quantidade) || 0;
         return "<li>" + escaparTexto(texto) +
-          (quantidade ? " — quantidade executada: " + quantidade : "") +
+          (percentual ? " — % de avanço: " +
+              formatarPercentualDeAvanco(percentual)
+            : quantidadeAntiga
+              ? " — quantidade executada: " + quantidadeAntiga : "") +
           "</li>";
       }).join("") + "</ul>";
   }).join("");
@@ -12756,16 +13969,22 @@ function fotosImpressasDoRdo(relatorio, emBranco) {
         "<figcaption>" + linhaPontilhadaDoRdo() + "</figcaption></figure>";
     }).join("");
   }
-  var fotos = [];
-  if (relatorio.foto) fotos.push({ foto: relatorio.foto,
-    legenda: relatorio.legendaDaFoto || relatorio.servico ||
-      "Principal atividade do dia" });
+  var fotos = fotosGuardadasDoRegistro(relatorio).map(
+    function (foto, indiceDaFoto) {
+      return { foto: imagemDaFotoGuardada(foto),
+        legenda: nomeDaFotoGuardada(relatorio, foto, indiceDaFoto,
+          relatorio.servico || "Principal atividade do dia") };
+    });
   carregarRegistrosDaAdministracao("concretagensRegistradas")
     .forEach(function (concretagem) {
-      if (concretagem.foto && concretagem.data == relatorio.data) {
-        fotos.push({ foto: concretagem.foto,
-          legenda: "Concretagem — " +
-            (concretagem.estrutura || concretagem.local || "") });
+      if (concretagem.data == relatorio.data) {
+        fotosGuardadasDoRegistro(concretagem).forEach(
+          function (foto, indiceDaFoto) {
+            fotos.push({ foto: imagemDaFotoGuardada(foto),
+              legenda: nomeDaFotoGuardada(concretagem, foto, indiceDaFoto,
+                "Concretagem — " +
+                  (concretagem.estrutura || concretagem.local || "")) });
+          });
       }
     });
   if (!fotos.length) {
@@ -12792,14 +14011,14 @@ function documentoDoRdo(relatorio, posicao, emBranco) {
       : escaparTexto(formatarData(valor));
   }
   var efetivoIndireto = emBranco
-    ? listaInicialDoRdo({}, "efetivoIndireto",
-        funcoesIndiretasPadraoDoRdo, "funcao") : relatorio.efetivoIndireto;
+    ? listaInicialDoRdo(funcoesIndiretasPadraoDoRdo, "funcao")
+      : relatorio.efetivoIndireto;
   var efetivoDireto = emBranco
-    ? listaInicialDoRdo({}, "efetivoDireto",
-        funcoesDiretasPadraoDoRdo, "funcao") : relatorio.efetivoDireto;
+    ? listaInicialDoRdo(funcoesDiretasPadraoDoRdo, "funcao")
+      : relatorio.efetivoDireto;
   var equipamentos = emBranco
-    ? listaInicialDoRdo({}, "equipamentos",
-        equipamentosPadraoDoRdo, "equipamento") : relatorio.equipamentos;
+    ? listaInicialDoRdo(equipamentosPadraoDoRdo, "equipamento")
+      : relatorio.equipamentos;
   return '<article class="documento-do-rdo">' +
     '<header class="cabecalho-impresso-do-rdo"><h1>RELATÓRIO DIÁRIO DE OBRA</h1>' +
     '<div class="numero-impresso-do-rdo">RDO Nº ' +
@@ -12832,6 +14051,27 @@ function documentoDoRdo(relatorio, posicao, emBranco) {
     campo("Gestor do cliente", relatorio.gestorCliente) +
     campo("Representantes do cliente", relatorio.representantesCliente) +
     "</tbody></table>" +
+    '<h2 class="faixa-impressa-do-rdo">Pluviometria, tempo e acidentes</h2>' +
+    '<table class="dados-impressos-do-rdo"><tbody>' +
+    campo("Pluviometria — noite anterior",
+      relatorio.chuvaNoiteAnteriorMm === undefined ? ""
+        : (Number(relatorio.chuvaNoiteAnteriorMm) || 0) + " mm") +
+    campo("Pluviometria — das 07:00 às 12:00",
+      relatorio.chuvaManhaMm === undefined ? ""
+        : (Number(relatorio.chuvaManhaMm) || 0) + " mm") +
+    campo("Pluviometria — das 12:00 às 16:00 ou 17:00",
+      relatorio.chuvaTardeMm === undefined ? ""
+        : (Number(relatorio.chuvaTardeMm) || 0) + " mm") +
+    campo("Condições do tempo", textoDasCondicoesDoTempoDoRdo(relatorio)) +
+    campo("Acidentes com afastamento",
+      relatorio.acidentesComAfastamento === undefined ? ""
+        : Number(relatorio.acidentesComAfastamento) || 0) +
+    campo("Acidentes sem afastamento",
+      relatorio.acidentesSemAfastamento === undefined ? ""
+        : Number(relatorio.acidentesSemAfastamento) || 0) +
+    campo("Horário — segunda a quinta", relatorio.horarioSegundaAQuinta) +
+    campo("Horário — sexta-feira", relatorio.horarioSextaFeira) +
+    "</tbody></table>" +
     '<h2 class="faixa-impressa-do-rdo">Efetivo do dia</h2>' +
     '<div class="duas-colunas-impressas-do-rdo">' +
     tabelaImpressaDaListaDoRdo("Mão de obra indireta",
@@ -12843,7 +14083,7 @@ function documentoDoRdo(relatorio, posicao, emBranco) {
     "</p>" +
     '<h2 class="faixa-impressa-do-rdo">Efetivo — equipamentos</h2>' +
     tabelaImpressaDaListaDoRdo("Equipamentos", equipamentos,
-      "equipamento", emBranco) +
+      "equipamento", emBranco, true) +
     '<h2 class="faixa-impressa-do-rdo">Descrição das atividades realizadas</h2>' +
     atividadesImpressasDoRdo(relatorio, emBranco) +
     '<p class="clima-impresso-do-rdo">Chuva do dia: ' +
@@ -12854,32 +14094,27 @@ function documentoDoRdo(relatorio, posicao, emBranco) {
     " · Quem conferiu: " +
     valorImpressoDoRdo(relatorio.conferidoPor, emBranco) + "</p>" +
     '<h2 class="faixa-impressa-do-rdo">Observações</h2>' +
-    '<h3 class="frente-impressa-do-rdo">Observações da contratada</h3>' +
+    '<h3 class="equipe-impressa-do-rdo">Observações da contratada</h3>' +
     '<div class="observacao-impressa-do-rdo">' +
     (emBranco ? linhaPontilhadaDoRdo() + linhaPontilhadaDoRdo()
       : textoImpressoComQuebras(relatorio.observacoesContratada ||
           relatorio.pendencia || "")) + "</div>" +
-    '<h3 class="frente-impressa-do-rdo">Observações do cliente</h3>' +
+    '<h3 class="equipe-impressa-do-rdo">Observações do cliente</h3>' +
     '<div class="observacao-impressa-do-rdo">' +
     (emBranco ? linhaPontilhadaDoRdo() + linhaPontilhadaDoRdo()
       : textoImpressoComQuebras(relatorio.observacoesCliente || "")) +
     "</div>" +
     '<h2 class="faixa-impressa-do-rdo">Registro fotográfico das principais atividades</h2>' +
     '<div class="fotos-impressas-do-rdo">' +
-    fotosImpressasDoRdo(relatorio, emBranco) + "</div>" +
-    '<h2 class="faixa-impressa-do-rdo">Assinaturas</h2>' +
-    '<div class="assinaturas-impressas-do-rdo">' +
-    '<div class="assinatura-impressa-do-rdo"><div class="linha-da-assinatura-do-rdo"></div>' +
-    "<p>Responsável da contratada: " +
-    valorImpressoDoRdo(relatorio.responsavelContratada, emBranco) +
-    "</p><p>Data: " + dataImpressa(relatorio.data) +
-    " · Visto: " + valorImpressoDoRdo(relatorio.visto, emBranco) +
-    "</p></div>" +
-    '<div class="assinatura-impressa-do-rdo"><div class="linha-da-assinatura-do-rdo"></div>' +
-    "<p>Responsável do cliente: " +
-    valorImpressoDoRdo(relatorio.responsavelCliente, emBranco) +
-    "</p><p>Data: " + (emBranco ? linhaPontilhadaDoRdo()
-      : dataImpressa(relatorio.data)) + "</p></div></div></article>";
+    fotosImpressasDoRdo(relatorio, emBranco) + "</div></article>";
+}
+
+// Imprime o RDO em A4 em pé, sem depender da orientação anterior
+function imprimirFolhasDoRdo(paginas) {
+  imprimirFolhasDaSeguranca("RDO — Relatório Diário de Obra", paginas,
+    "impressao-do-rdo",
+    "@page{size:A4 portrait;margin:6.5mm}" +
+    "html,body{height:auto;min-height:0;margin:0;padding:0}");
 }
 
 // Imprime o RDO de cada registro selecionado na tabela
@@ -12890,16 +14125,1854 @@ function gerarDocumentosDoRdoSelecionados() {
     .map(function (caixa) { return parseInt(caixa.value); })
     .filter(function (posicao) { return relatorios[posicao]; });
   if (!posicoes.length) return;
-  imprimirFolhasDaSeguranca("RDO — Relatório Diário de Obra",
-    posicoes.map(function (posicao) {
-      return documentoDoRdo(relatorios[posicao], posicao, false);
-    }), "impressao-do-rdo");
+  imprimirFolhasDoRdo(posicoes.map(function (posicao) {
+    return documentoDoRdo(relatorios[posicao], posicao, false);
+  }));
 }
 
-// RDO em branco no modelo, com linhas pontilhadas
-function gerarPlanilhaEmBrancoDoRdo() {
-  imprimirFolhasDaSeguranca("RDO — Relatório Diário de Obra",
-    [documentoDoRdo({}, 0, true)], "impressao-do-rdo");
+// Linha pontilhada larga para preencher à mão
+function linhaLargaEmBrancoDoRdo() {
+  return '<span class="linha-larga-em-branco-do-rdo"></span>';
+}
+
+// Grupo de itens do RDO em branco, nome e quantidade pontilhada
+function grupoDeItensEmBrancoDoRdo(titulo, nomes, totalDeLinhas) {
+  var linhas = "";
+  for (var posicao = 0; posicao < totalDeLinhas; posicao++) {
+    linhas += "<tr><td>" +
+      (nomes[posicao] ? escaparTexto(nomes[posicao])
+        : linhaLargaEmBrancoDoRdo()) +
+      '</td><td class="quantidade-em-branco-do-rdo">' +
+      linhaLargaEmBrancoDoRdo() + "</td></tr>";
+  }
+  return '<table class="grupo-em-branco-do-rdo">' +
+    (titulo ? '<thead><tr><th>' + titulo + "</th>" +
+      '<th class="quantidade-em-branco-do-rdo">Qtd.</th></tr></thead>' : "") +
+    "<tbody>" + linhas + "</tbody></table>";
+}
+
+// Cabeçalho do RDO em branco, sem logo, como na planilha modelo
+function cabecalhoEmBrancoDoRdo(numeroDaFolha) {
+  return '<div class="espaco-do-logo-em-branco-do-rdo"></div>' +
+    '<div class="titulo-em-branco-do-rdo">RELATÓRIO DIÁRIO DE OBRA</div>' +
+    '<table class="cabecalho-em-branco-do-rdo"><tbody>' +
+    '<tr><td class="rotulo-esquerdo-em-branco-do-rdo">' +
+    "<strong>CLIENTE:</strong></td><td>" + linhaLargaEmBrancoDoRdo() +
+    '</td><td class="rotulo-direito-em-branco-do-rdo">' +
+    "<strong>R.D.O. Nº:</strong></td><td>" + linhaLargaEmBrancoDoRdo() +
+    "</td></tr>" +
+    '<tr><td class="rotulo-esquerdo-em-branco-do-rdo">' +
+    "<strong>LOCAL:</strong></td><td>" + linhaLargaEmBrancoDoRdo() +
+    '</td><td class="rotulo-direito-em-branco-do-rdo">' +
+    "<strong>DATA:</strong></td><td>" + linhaLargaEmBrancoDoRdo() +
+    "</td></tr>" +
+    '<tr><td class="rotulo-esquerdo-em-branco-do-rdo">' +
+    "<strong>OBRA:</strong></td><td>" + linhaLargaEmBrancoDoRdo() +
+    '</td><td class="rotulo-direito-em-branco-do-rdo">' +
+    "<strong>DIA DA SEMANA:</strong></td><td>" +
+    linhaLargaEmBrancoDoRdo() + "</td></tr>" +
+    '<tr><td class="rotulo-esquerdo-em-branco-do-rdo">' +
+    "<strong>CONTRATO Nº:</strong></td><td>" + linhaLargaEmBrancoDoRdo() +
+    '</td><td class="rotulo-direito-em-branco-do-rdo">' +
+    "<strong>FOLHA:</strong></td><td>" + numeroDaFolha + "/2</td></tr>" +
+    "</tbody></table>";
+}
+
+// Faixa de seção do RDO em branco, azul como na planilha modelo
+function faixaEmBrancoDoRdo(titulo) {
+  return '<div class="faixa-em-branco-do-rdo">' + titulo + "</div>";
+}
+
+// Tabela simples de rótulo e linha pontilhada do RDO em branco
+function tabelaDeRotulosEmBrancoDoRdo(rotulos) {
+  return '<table class="rotulos-em-branco-do-rdo"><tbody>' +
+    rotulos.map(function (rotulo) {
+      return "<tr><td>" + rotulo + "</td><td>" +
+        linhaLargaEmBrancoDoRdo() + "</td></tr>";
+    }).join("") + "</tbody></table>";
+}
+
+// Primeira folha do RDO em branco, no layout da planilha modelo
+function primeiraFolhaEmBrancoDoRdo() {
+  var indiretas = funcoesIndiretasPadraoDoRdo;
+  var diretas = funcoesDiretasPadraoDoRdo;
+  var equipamentos = equipamentosPadraoDoRdo;
+  var condicoesDoTempo = ["Bom", "Reflexo da chuva", "Chuva pesada"]
+    .map(function (condicao) {
+      return "<tr><td>" + condicao + "</td><td>☐</td><td>☐</td><td>☐</td></tr>";
+    }).join("");
+  return '<article class="folha-em-branco-do-rdo">' +
+    cabecalhoEmBrancoDoRdo(1) +
+    '<div class="tres-blocos-em-branco-do-rdo">' +
+    '<div class="bloco-contratual-em-branco-do-rdo">' +
+    faixaEmBrancoDoRdo("INFORMAÇÕES CONTRATUAIS") +
+    tabelaDeRotulosEmBrancoDoRdo([
+      "Data de assinatura do contrato:", "Data da conclusão contratual:",
+      "Data da ordem de início definitiva:", "Data da mobilização:",
+      "Dias decorridos:"]) +
+    faixaEmBrancoDoRdo("REPRESENTANTES") +
+    tabelaDeRotulosEmBrancoDoRdo([
+      "Gestor contratual — contratada:",
+      "Engenheiro residente — contratada:",
+      "Gestor contratual — cliente:", "Representantes — cliente:"]) +
+    "</div>" +
+    '<div class="bloco-da-chuva-em-branco-do-rdo">' +
+    faixaEmBrancoDoRdo("PLUVIOMETRIA") +
+    tabelaDeRotulosEmBrancoDoRdo([
+      "Noite anterior (mm):", "Das 07:00 às 12:00 (mm):",
+      "Das 12:00 às 17:00 (mm):"]) +
+    faixaEmBrancoDoRdo("INFORME DE ACIDENTES DE TRABALHO") +
+    tabelaDeRotulosEmBrancoDoRdo([
+      "Acidentes com afastamento:", "Acidentes sem afastamento:"]) +
+    tabelaDeRotulosEmBrancoDoRdo([
+      "Horário segunda a quinta:", "Horário sexta-feira:"]) +
+    "</div>" +
+    '<div class="bloco-do-tempo-em-branco-do-rdo">' +
+    '<table class="tempo-em-branco-do-rdo"><thead><tr>' +
+    '<th class="faixa-em-branco-do-rdo">CONDIÇÕES DO TEMPO</th>' +
+    '<th class="faixa-em-branco-do-rdo">Manhã</th>' +
+    '<th class="faixa-em-branco-do-rdo">Tarde</th>' +
+    '<th class="faixa-em-branco-do-rdo">Noite anterior</th>' +
+    "</tr></thead><tbody>" + condicoesDoTempo + "</tbody></table>" +
+    faixaEmBrancoDoRdo("RESUMO EFETIVO") +
+    tabelaDeRotulosEmBrancoDoRdo([
+      "Mão de obra indireta:", "Mão de obra direta:",
+      "Total geral do dia (indireta + direta):",
+      "Total geral (subcontratadas):"]) +
+    "</div></div>" +
+    faixaEmBrancoDoRdo("EFETIVO DO DIA — MÃO DE OBRA INDIRETA") +
+    '<div class="dois-blocos-em-branco-do-rdo blocos-indiretos-em-branco-do-rdo">' +
+    "<div>" + faixaEmBrancoDoRdo("CONTRATADA") +
+    '<div class="grupos-em-branco-do-rdo tres-grupos-em-branco-do-rdo grupos-indiretos-em-branco-do-rdo">' +
+    grupoDeItensEmBrancoDoRdo("", indiretas.slice(0, 4), 4) +
+    grupoDeItensEmBrancoDoRdo("", indiretas.slice(4, 8), 4) +
+    grupoDeItensEmBrancoDoRdo("", indiretas.slice(8), 4) +
+    "</div></div>" +
+    "<div>" + faixaEmBrancoDoRdo("SUBCONTRATADAS") +
+    '<div class="grupos-em-branco-do-rdo dois-grupos-em-branco-do-rdo grupos-indiretos-em-branco-do-rdo">' +
+    grupoDeItensEmBrancoDoRdo("", [], 4) +
+    grupoDeItensEmBrancoDoRdo("", [], 4) +
+    "</div></div></div>" +
+    '<table class="total-em-branco-do-rdo"><tbody><tr>' +
+    "<td><strong>TOTAL MÃO DE OBRA INDIRETA — CONTRATADA</strong></td>" +
+    "<td>" + linhaLargaEmBrancoDoRdo() + "</td>" +
+    "<td><strong>TOTAL MÃO DE OBRA INDIRETA — SUBCONTRATADAS</strong></td>" +
+    "<td>" + linhaLargaEmBrancoDoRdo() + "</td></tr></tbody></table>" +
+    faixaEmBrancoDoRdo("EFETIVO DO DIA — MÃO DE OBRA DIRETA") +
+    faixaEmBrancoDoRdo("CONTRATADA") +
+    '<div class="grupos-em-branco-do-rdo cinco-grupos-em-branco-do-rdo grupos-diretos-em-branco-do-rdo">' +
+    grupoDeItensEmBrancoDoRdo("INSTALAÇÃO CANTEIRO",
+      ["Encarregado Civil", "Carpinteiro", "Pedreiro", "Servente",
+        "Montador Eletromecânico"], 10) +
+    grupoDeItensEmBrancoDoRdo("OBRAS CIVIS", diretas, 10) +
+    grupoDeItensEmBrancoDoRdo("MONT. ELETROMECÂNICA",
+      ["Encarregado de Elétrica", "Encarregado Eletromecânico",
+        "Auxiliar de Montagem", "Montador Eletromecânico",
+        "Eletricista"], 10) +
+    grupoDeItensEmBrancoDoRdo("INSTALAÇÕES ELÉTRICAS",
+      ["Eletricista", "Auxiliar de Eletricista"], 10) +
+    grupoDeItensEmBrancoDoRdo("SUBCONTRATADAS", [], 10) +
+    "</div>" +
+    '<table class="total-em-branco-do-rdo"><tbody><tr>' +
+    "<td><strong>TOTAL MÃO DE OBRA DIRETA — CONTRATADA</strong></td>" +
+    "<td>" + linhaLargaEmBrancoDoRdo() + "</td>" +
+    "<td><strong>TOTAL MÃO DE OBRA DIRETA — SUBCONTRATADAS</strong></td>" +
+    "<td>" + linhaLargaEmBrancoDoRdo() + "</td></tr></tbody></table>" +
+    faixaEmBrancoDoRdo("EFETIVO — EQUIPAMENTOS") +
+    '<div class="dois-blocos-em-branco-do-rdo blocos-de-equipamentos-em-branco-do-rdo">' +
+    "<div>" + faixaEmBrancoDoRdo("EQUIPAMENTOS — CONTRATADA") +
+    '<div class="grupos-em-branco-do-rdo tres-grupos-em-branco-do-rdo grupos-de-equipamentos-em-branco-do-rdo">' +
+    grupoDeItensEmBrancoDoRdo("OBRAS CIVIS E APOIO",
+      equipamentos.slice(0, 6), 7) +
+    grupoDeItensEmBrancoDoRdo("MONT. ELETROMECÂNICA",
+      equipamentos.slice(6, 12), 7) +
+    grupoDeItensEmBrancoDoRdo("INST. ELÉTRICAS",
+      equipamentos.slice(12), 7) +
+    "</div></div>" +
+    "<div>" + faixaEmBrancoDoRdo("EQUIPAMENTOS — SUBCONTRATADAS") +
+    '<div class="grupos-em-branco-do-rdo dois-grupos-em-branco-do-rdo grupos-de-equipamentos-em-branco-do-rdo">' +
+    grupoDeItensEmBrancoDoRdo("TERRAPLENAGEM", [], 7) +
+    grupoDeItensEmBrancoDoRdo("VIGILÂNCIA PATRIMONIAL", [], 7) +
+    "</div></div></div>" +
+    '<table class="total-em-branco-do-rdo"><tbody><tr>' +
+    "<td><strong>TOTAL EQUIPAMENTOS — CONTRATADA</strong></td>" +
+    "<td>" + linhaLargaEmBrancoDoRdo() + "</td>" +
+    "<td><strong>TOTAL EQUIPAMENTOS — SUBCONTRATADAS</strong></td>" +
+    "<td>" + linhaLargaEmBrancoDoRdo() + "</td></tr></tbody></table>" +
+    '<table class="total-geral-em-branco-do-rdo"><tbody><tr>' +
+    "<td><strong>TOTAL EQUIPAMENTOS CONTRATADA + SUBCONTRATADAS</strong></td>" +
+    "<td>" + linhaLargaEmBrancoDoRdo() + "</td></tr></tbody></table>" +
+    "</article>";
+}
+
+// Segunda folha do RDO em branco, no layout da planilha modelo
+function segundaFolhaEmBrancoDoRdo() {
+  var colunasDeAtividades = [1, 2, 3].map(function () {
+    var linhas = "";
+    for (var posicao = 0; posicao < 4; posicao++) {
+      linhas += "<tr><td>" + linhaLargaEmBrancoDoRdo() + "</td></tr>";
+    }
+    return '<table class="atividades-em-branco-do-rdo"><thead><tr><th>' +
+      linhaLargaEmBrancoDoRdo() + "</th></tr></thead><tbody>" +
+      linhas + "</tbody></table>";
+  }).join("");
+  var blocosDeAtividades = [1, 2, 3].map(function () {
+    return '<div class="grupos-em-branco-do-rdo tres-grupos-em-branco-do-rdo bloco-de-atividades-em-branco-do-rdo">' +
+      colunasDeAtividades + "</div>";
+  }).join("");
+  var linhasDeObservacao = "";
+  for (var linha = 0; linha < 3; linha++) {
+    linhasDeObservacao += "<tr><td>" + linhaLargaEmBrancoDoRdo() +
+      "</td></tr>";
+  }
+  var fotosEmBranco = [1, 2, 3, 4, 5, 6].map(function () {
+    return '<figure class="foto-em-branco-do-rdo">' +
+      '<div class="caixa-em-branco-do-rdo"></div><figcaption>' +
+      linhaLargaEmBrancoDoRdo() + "</figcaption></figure>";
+  }).join("");
+  return '<article class="folha-em-branco-do-rdo">' +
+    cabecalhoEmBrancoDoRdo(2) +
+    faixaEmBrancoDoRdo("DESCRIÇÃO DAS ATIVIDADES REALIZADAS") +
+    blocosDeAtividades +
+    faixaEmBrancoDoRdo("OBSERVAÇÕES — CONTRATADA") +
+    '<table class="observacoes-em-branco-do-rdo"><tbody>' +
+    linhasDeObservacao + "</tbody></table>" +
+    faixaEmBrancoDoRdo("OBSERVAÇÕES — CLIENTE") +
+    '<table class="observacoes-em-branco-do-rdo"><tbody>' +
+    linhasDeObservacao + "</tbody></table>" +
+    faixaEmBrancoDoRdo("REGISTRO FOTOGRÁFICO — PRINCIPAIS ATIVIDADES") +
+    '<div class="fotos-em-branco-do-rdo">' + fotosEmBranco + "</div>" +
+    faixaEmBrancoDoRdo("ASSINATURAS") +
+    '<table class="assinaturas-em-branco-do-rdo"><tbody>' +
+    '<tr><td><div class="linha-com-rotulo-em-branco-do-rdo">' +
+    "<strong>RESPONSÁVEL — CONTRATADA:</strong>" +
+    linhaLargaEmBrancoDoRdo() + "</div></td>" +
+    '<td><div class="linha-com-rotulo-em-branco-do-rdo">' +
+    "<strong>RESPONSÁVEL — CLIENTE:</strong>" +
+    linhaLargaEmBrancoDoRdo() + "</div></td></tr>" +
+    '<tr><td><div class="linha-com-rotulo-em-branco-do-rdo">' +
+    "<strong>DATA:</strong>" + linhaLargaEmBrancoDoRdo() +
+    "<strong>VISTO:</strong>" + linhaLargaEmBrancoDoRdo() +
+    "</div></td>" +
+    '<td><div class="linha-com-rotulo-em-branco-do-rdo">' +
+    "<strong>DATA:</strong>" + linhaLargaEmBrancoDoRdo() +
+    "<strong>VISTO:</strong>" + linhaLargaEmBrancoDoRdo() +
+    "</div></td></tr></tbody></table></article>";
+}
+
+// Planilha em branco do RDO em Excel, embutida para baixar sem internet
+var planilhaEmBrancoDoRdoEmExcel =
+  "UEsDBBQABgAIAAAAIQBQIf4m2wEAADMIAAATAAgCW0NvbnRlbnRfVHlwZXNdLnhtbCCiBAIooAACAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACslU1v2kAQhu+V+h+svVb2khyqqsLkkKTHNlJSqdfN" +
+  "7oBX7Jd2BgL/vmMbUFUBBpmLbeyd93lndpaZPmy8K9aQ0cZQi7tqIgoIOhobFrX4/faj/CYKJBWMcjFALbaA4mH2+dP0bZsAC44O" +
+  "WIuGKH2XEnUDXmEVEwT+Mo/ZK+KfeSGT0ku1AHk/mXyVOgaCQCW1GmI2fYK5Wjkqnjf8unfyboMoHvt1LaoWKiVntSI2KtfB/Acp" +
+  "43xuNZioV56lK0wZlMEGgLyrUrZMzK9AxImhkEeZGRxeB91lVXFkZwwbm/ALp36CsOYvY7Li+KesPjiHE4AWfRqwM/aL9ztbA8WL" +
+  "yvRTeS6u3Dj5EfPyPcZldV7k2tp3e1B5ZcO+MGf43WKU3e3uxkba/DrhAR/ETQyyu4630MkMAJG2DvDWZe9Eh8iNymBeiY/H4uYG" +
+  "/tUe8GH6pka5exhf953QAFdTdi85JpT7p0vIHkvYaHBV+z+Wo0usAJksHI7+iQ7nVRgDyv5+wYYfSH3EUDbK6ceGD9qNW0nvdc/x" +
+  "9Qop+j/eSUvgu6KO38WDaKs3XOIjHu5H1+JKDzyBdh0VM1wP308UzdHlZY11IPKEHJ0ttCPYgDnClt3In/0FAAD//wMAUEsDBBQA" +
+  "BgAIAAAAIQC1VTAj9AAAAEwCAAALAAgCX3JlbHMvLnJlbHMgogQCKKAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArJJNT8MwDIbvSPyHyPfV3ZAQQkt3QUi7IVR+gEncD7WNoyQb3b8nHBBUGoMD" +
+  "R3+9fvzK2908jerIIfbiNKyLEhQ7I7Z3rYaX+nF1ByomcpZGcazhxBF21fXV9plHSnkodr2PKqu4qKFLyd8jRtPxRLEQzy5XGgkT" +
+  "pRyGFj2ZgVrGTVneYviuAdVCU+2thrC3N6Dqk8+bf9eWpukNP4g5TOzSmRXIc2Jn2a58yGwh9fkaVVNoOWmwYp5yOiJ5X2RswPNE" +
+  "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" +
+  "7WADABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWy0ndlyHEfSpe/HbN6BhosxtRlFoqqAAsAR9VvUvu/7HQRCEkwkoR+Elp6x" +
+  "effxzAz3cE8/RYJqoq27BX3lGRnLyVMRkV6ZP/zX3x/ev/jz9uHT3f3HtyeVV6cnL24/3ty/u/v4y9uT9arz/eXJi0+P1x/fXb+/" +
+  "/3j79uTft59O/uvH//k/fvjr/uG3T7/e3j6+oBI+fnp78uvj4+9vXr/+dPPr7YfrT6/uf7/9SJ/8fP/w4fqR/vXhl9effn+4vX6X" +
+  "H/Th/evq6Wn99Yfru48nRQlvHp5Sxv3PP9/d3Lbub/74cPvxsSjk4fb99SPV/9Ovd79/4tL+fvek8t49XP9FbeX6qCq2ik+kvMqZ" +
+  "q9+Hu5uH+0/3Pz++urn/8Lqomm/l1esr084PN09p6Ifrh9/++P17Kvh3atxPd+/vHv+dN/fkxYebN/1fPt4/XP/0nkbk78rZ9c2L" +
+  "vx/ov1X6X01V+Nqf6elVvr6RknxPPqmYytnrh9s/7zJppaKq/6wXK+dSVjUVVvuHhdWlsKy7Ht78cffu7cn/rV3Uz+pX7Yvv683Q" +
+  "+v7svNX+/rKS/Wu9enF+cVmvNs6a/+/kxx9yBc8efvzh8fqn5v37+4cXD7/89Pak0zk9rZ7WT09e//jDa4l5d0dCzbrgxcPtz29P" +
+  "QuVNY1KpV7KgPGZzd/vXJ/X3i0+/3v/Vfbh7N7r7eEuXFV2QdJrl7fvbm8dbqmXl5MWfdMjbk9+vf7lt0AX12yzr5Nu/Tl78n/v7" +
+  "D8ub60wUV3X1r5PsGnz/9uTyXMFldu2Orv99/8djVoXikOyi/un+/reM9Olkp1lr81NnDbi+ebz787Z5+57KaoRKNbOG/85bVfyb" +
+  "tDs7nPtAt6+Tm8Hs4cW725+v/3j/uLj/q3d798uvj9Qsqluu5Dfv/t26/XRDFzed/lX1POuom/v31EX0/y8+3GUuRZfA9d/5P/+6" +
+  "e/f469uTs1dnVRqhCoW/uPnj0+P9h23xQd7PciApJz+Q/hkPrL26qJxe1S4+fxyJJD+OGizHPemEV/FA+udXnbBCo140kdoaj6w+" +
+  "qaoVbmP2h/RO5ey0/oW+qXAjsz/4wM/2ZuWMK0l/fF2/ZKNdjMTXtq8qY5jad/6qenleOf9SC6vcwuwP6dSnHcpNreqmnl+c1nLJ" +
+  "/Xr37t1tIczPqU8a/dU6qrKQsj9kVJ9U9RpLqZY67GlSqnF/1bR8n3TSMz5p9kesb+WV9NdnOumML+7sj69S/hkrI/vj6/rojFt6" +
+  "dvG1Sj6jscyVnP0h9X1SS3lMz1T3fvaCO+dePdd986QBOefOyf7gAaFS/Ei8Lsw2/25qXT9e//jDw/1fL2gGQNGffr/OZnrVN1kF" +
+  "Ctd+lVnn4693N7817jMbhy5ey0w8FkPnd8VUL19ljlBURr4Rjn0h0DdBVp9GVtLbk9oVjRmd+RN9Vf35Y+W0/sPrP+m75yZGNTmq" +
+  "+CbIDmx51Pao41HXo55HfY8GHg09Gnk09mji0dSjmUdzjxYFusinLHmnLh1ZObJ2ZOPI1pGdI3tHDo6E4FEceFXrEEdZozjKGsVR" +
+  "1iiOskZxlDWKo6xRHGWN1Ch/RpABjHwAQx/A2Acw+AGMfgDDH8D4hyiA2lW6OkKUgGFRBIZFGRgWhWBYlIJhUQyGRTnUrqr5BJrs" +
+  "QjyD7PkbeUZWUuYZl/m0MnODJqPcpPKLoOVR26OOR12Peh71PRp4NPRo5NHYo4lHU49mHs09CqBiAdQsgKoFULcAKhdA7QKoXkD1" +
+  "W4A6LwFbAbYGbAPYFrAdYHtmZ07ANGt8soC//GXKX4BZqZmYr5KYGRXLpvzbzqO2Rx2Puh71POp7NPBo6NHIo7FHE4+mHs08mnu0" +
+  "KBDNXbIlZdY3S0dWjqwd2TiydWTnyN6RgyMheNTwqOlRy6M4yqq5IY6yRnGUNYqjrFEcZY3AKAcwzAGMcwADHcBIBzDUAYx1AIMd" +
+  "4mjXrtKlEOJ4GxZH3LA45obFUTcsjrthceQNi2Nfo12ZbI9Ef7XRtNc4A13QMi0vtktykE22q+ev0CT56X6RnYv2eWhGJfPl09Js" +
+  "OYao70JH2o50HOk60nOk78jAkaEjI0fGjkwcmToyc2TuyMKRpSMrR9aObBzZOrJzZO/IwZEQPGp41PSo5ZEf2OBHNvihDX5sgx/c" +
+  "4Ec3+OENfnyDH+DgRzj4IQ5+jIMf5OBHOfhhDn6cgx/o4Ec6+KEOPNZn+ZK1dAkGHvfct4xX0J5u2SvoWi5WzSWvqNBuxFcup7PS" +
+  "aTZxSd8kajl9UTKIGHWuJhgetT3qeNT1qOdR36OBR0OPRh6NPZp4NPVo5tHco4VHS49WHq092ni09Wjn0d6jg0chANYArAlYCzAw" +
+  "5EHGPP/ay2dcQQbd7NpYkQWRwYVM1YLoQDERgmKiBMVECoqJFhQTMSgmalBM5HBJV/DPP9IF/cPrn7Ptp/K1LCJJ680gKlFMZKKY" +
+  "6EQxEYpiohTFRCqKiVYUE7HkSwhjNjQ+z2g2WelkNnSzTJvNZclsOErt3XnU9qjjUdejnkd9jwYeDT0aeTT2aOLR1KOZR3OPFh4t" +
+  "PVp5tPZo49HWo51He48OHoUAWAOwJmAtwMCQBxnzfPsomk1x7DltsMtXWrXsNUVMcdu2OCyqQKOoAo2iCjSKKtAoqkCjqAKNogqK" +
+  "28JFJUQFtcxjXtxcZ+uAH1fTVth/969oN2f1Wv2q1B6RSr4LUZQlWlFMxKKYqEUxkYtiohfFRDCKiWIUE8n4+U12P1nfYchuNXy7" +
+  "+U1WurecUvc1OUpZjkdtjzoedT3qedT3aODR0KORR2OPJh5NPZp5NPdo4dHSo5VHa482Hm092nm09+jgUQiANQADAx5aIA4MeZAx" +
+  "15aTjk2eUyt7DjgB0EEAQghACQFIIQAtBCCGANQQWA4X0TgfH7QHjabb9uK7VXu3+i7MLl6etOg/J/9iT3p3Tzkav9yXXSm2mErk" +
+  "zbfActKM9aQZC0ozVpRmLCnNWFOasag0Y1VdFtk7eoeG+uAZXSkr3blSpbwtw1HKlTxqe9TxqOtRz6O+RwOPhh6NPBp7NPFo6tHM" +
+  "o7lHC4+WHq08Wnu08Wjr0c6jvUcHj0IArAFYE7AWYGDIg4y5dqV0bHKls7IrgRMAHQQghACUEIAUAtBCAGIIQA2B5XBJG6QynaOV" +
+  "l77dH1ggl6r1rBDNWCKasUY0Y5FoxirRjGWiGetEMxbKZb7FalZcWdLXU/eCs6yer9zfyYvPrIZW79J95WwJCUqr3RZgbcA6gHUB" +
+  "6wHWB2wA2BCwEWBjwCaATQGbATYHbAHYErCVMPoOlI6/Kk081xKVviE3gG0B2wG2B+wAWAgINhBsIpjUob7ZkzwUFH2YZAsu80Jf" +
+  "1KVNxyCSoSiZPohmNBTRaCiq0VBko6HoRkMRjoaiHA1FOhf6HktpVyOImC7SbZYgarrQazTpHdqtT9IpWZ4I7ELts4meLtS+lQgq" +
+  "T9pKOVOlAkVjuoIiMg1FZRf5ppK1s3LC2OeWc7VX9OXztYaWnYDuZ9ECPvVN6UutWYlBadOr5VHbo45HXY96HvU9Gng09Gjk0dij" +
+  "iUdTRtSFaee+UrGjOktRfAnNPVp4tPRoFVHlVOuyclqatq4lLAlzA9gWsB1ge8AOgJGnFaNO2YDJLxoC1RXB+qicanOunJZXbCwa" +
+  "ShZPJbJsDGThVOjaFa9i6VROtTGUh4h8juutZi8sqOxYKZAlZSCLykCWlYEsLANZWgayuAwULdWLpMvyHIwVo3pfhKWYKAsXwyor" +
+  "7poXO1ksKc2SpLKtMsoBdXbGvar8NulLwSQwn8KT5dM/eR34j+ysyHS0dlaa3jbzWpDnaTuLxyXU9lEdj7oe9TzqezTwaOjRyKOx" +
+  "RxOPpoy+YGex2el6nKcD+TpZeLT0aBVR2c5KQlpLmLazohraabYgbgfYHrADYGRn/iShIdDYGUd+yc44ztgZgCyckp1xpLazKz9t" +
+  "S2Fq2gYgS6pkZyCSZVWyMxDJ0irZGYicsSSUN4mYjIdFzRkP84z1ZI3Lx21kCJUHJfUYt+JqG7diCNwqy0V86l76P3KrItnRupVb" +
+  "TcYg7VYOtbMfHGXzuBTV8ajrUc+jvkcDj4YejTwaezTxaMroC24V26jdyqFFKksyFD1aRVR2q9KNrbWEabcqzmndyrMdOHYP2AEw" +
+  "citfILkVQ+NWDL/kVhxn3ApAFk7JrTjSuFV5WcZyMn7BgipNvlKB4mssqtLkC0SysEqTLxDJ4ipNvqJwjFt5JmoybuXjWE/WrXzc" +
+  "RobQuBVX27gVgEk/wK2y7NVndasiPdb+VKh0wTSz3zNaH2p51Pao41HXo55HfY8GHg09Gnk09mji0ZTRF9wq9oR2K4cWqazkVi5q" +
+  "FaNocahXp6X11VpFcWEbwLaA7QDbA3YAjMyqqHFWPbmUGwiyPEwkC8RAloiBLJLKqdrCEpkoJjoxW12xXxUTpSgmUlFMtKKYiEUx" +
+  "UYtiIhfFZtw5tMiTHpsL1NvuApU3LNHhIhKaEEmZognyHYEiCn12UYU+XGShoeiCalHOxM5+gfi8JhRTbvV+VcXtV8UgPWVyqJ3X" +
+  "tTRlclFdH9XzqO/RwKOhRyOPxh5NPJpGVDvPEmAltaXfaS8W08V32U3l72nb4V//6/rD7//75N3d9aeTl6d8e7m0xTRTZaVtraIr" +
+  "svLTQtCzJTh2FVmlqvejK6Vl+Fqikl43gG0B2wG2B+wAGNlV0YwK/Qxe2RVDdaE0OZL+iTITW/K5mh6wrioVBTsSqaZurK3SJLS0" +
+  "AKANrVg1vRHHijO7c6w5A1l1BrLuDGTlGcjaM5DVVznVCZ0iBT3sV+VcsbkKk+5fIJi0pVySxVXTv6NhLRnIYjKQ1WQgy8lA1lON" +
+  "fu3tbC5L3n3WuRZnB9MkMG1Hl/PISWHZZEt/R7YAawPWAawLWA+wPmADwIaAjQAbA0aPd3FtmwI2A2wO2AKwJWArZta7SuuctURp" +
+  "74o1VrayBXE7wPaAHQAj7/InoXUhQ+NdEdKvGLB38edmPQigSKVqNuN5fMzdi3IiZZKPMsOkHwWTgBRMClIwSUjBpCEFk4gUTCoy" +
+  "3sUXnPGu8h0MVpYxCpaWgawtA1lcJe9Kp1ZTNABZTSXvApGsJ+hdWa7us3pXTDbOnpSUvKvqVooclsamVfGsDVgHsC5gPcD6gA0A" +
+  "GwpLMhkxo2ed8FCNhaWJ0gSwKWAzwOaALQBbArYCbA3YBrAtYDvA9oAdACOrioN5pm7GNxBsIiha0IeLGDQUNWgocsgeKZPy1su/" +
+  "LRGF0PNj5OITiWgoGtFQRKJhUokqM8lEwaQTBZNQFExKUTBJRcGkFQWTWBRMalEwyUXBpBcFk2AUTIpRUCRDz95xM6ksp/VZ3Sgm" +
+  "zV6a7dFqydmb2W/98l/upXq3AGsD1gGsC1gPsD5gA8CGzK7Sd/CImXGj2A51LUwkLl2IU8BmgM0BWwC2BGwF2BqwDWBbwHaA7QE7" +
+  "AEZu5DuGJk4AihS0nYgWrBuBw0UN1o2KSLvSq5ZvsrNCzFqLJVJa6XGBZrYEIKuktNIDkayT0kqPI81sKTacnm6W/XZvuR5/F1q1" +
+  "ysuwq1WObDJQxhYfpL4PREs1k7EFIkVNOlLkpKHoSUMRlIaiKA1FUjX/45pKlt37rG4V04dLbuU2uDhMu5Vn7by+2e+RU1wHsC5g" +
+  "PcD6gA0AGzIzbhXrZ9yKmZ47eTbl8tQ1NQNsDtgCsCVgK8DWgG0A2wK2A2wP2AEwcivfCeRWADYRbCEoYrBzJ1Amy6HkVu5Hf/Es" +
+  "JbcqCiy5FYAsktK+FIgcoxNNEGShlPalYhu1W03qmVvVP+NWfJBxKwBFTNpERE3WrcDhoifrViBSFGXdiiO9W9F6/XndKj9BZi92" +
+  "pVfOt5IwtdIDrA1YB7AuYD3A+oANABsKUys9ZtqthCm3AmwK2AywOWALwJaArQBbA7YBbAvYDrA9YAfA6PGCmdBIB2alh2ATwRaC" +
+  "IgbjViiS5VByK/dzwXisdSsEWSN2Fx1FjhAcIzhBkIVi3YrbqN2KpuZvAn17HJ1byUHarRAUMRm3QpEiJzO3QpEiKDO3QpEiKTC3" +
+  "yjZcn3VulZ8gU2l67EpTmLamItO1dpZYG8R1AOsC1gOsD9gAsCFgI8DGgE0AmwI2A2wO2AKwJWArwNaAbQDbArYDbA/YATCyJj+Y" +
+  "oYEgkkJooUgkhpDUoG/wxcNL1uR+MyhhepMcQdZIyZpAoj6rxC77UJmsE7vsk0i97OPeiNaUzZ+OPbNFQo0hxcEwiz0UKRoy0ycU" +
+  "KSoy0ycUKToy0yeJBNOnLDP0qYs9mgF97ZOXi8TTWk3/lLDq5k4cpX5LmD2+Pfu6rSXWBqwDWBewHmB9wAaADQEbATYGbALYFLAZ" +
+  "YHPAFoAtAVsBtgZsA9gWsB1ge8AOgJFB+cEkgwKwiWALQSQGMihQJpJDQHoISBABKYIezQxOhDRBD2cGkUgV9HhmEIl0QQ9oBpFI" +
+  "GfSIZhCJtBGQOAJSR0DyCEgfIQnE/+gve7XCk42n/h8+zzI/WfZczGTUTWHqAXWAtQHrANYFrAdYH7ABYEPARoCNAZsANgVsBtgc" +
+  "sAVgS8BWgK0B2wC2BWwH2B6wA2BkOkVucVU9gZBMB0AkBZoVgUgkBjIdEInkQKYDIpEgyHRAJJIEPRAeRCJR0CPhQSSSBT0UHkQi" +
+  "YdBj4UEkkkZA2iDTAYcjdZDpgEikDzIdjswnmuaXxtlLWcqmQ9HuwZj4/ULyOokix7aWve1E/Yy2vH+dnyxbiqW7WS3A2oB1AOsC" +
+  "1gOsD9gAsCFgI8DGgE0AmwI2A2wO2AKwJWArwNaAbQDbArYDbA/YATAymKgDNcBkMAA2EURaCEgMZDBcps7bqZZTKJNAdJK4Ojbd" +
+  "+0cwaUTniaPIpBKdKY4ik050rjiKTErRyeIoMmlFRSax6CxKdHiSi4pMelEwCUbBpBgFk2R8FmX2Mq2nWE7+kpx/8vu6/ARkM1l+" +
+  "ScoBKWdRSpRKFwesDVgHsC5gPcD6gA2YVYtfc5fSVYbysd6pjknZ2ZvkUiNLCYtjOTLdCZwANgVsBtgcsAVgS2b0rB2+xlbM6HEB" +
+  "IDNxrT7mQzaRpTnqNpI0Q905snfk4AhZVdF/6gn3DY+aEakNmtbnm0F+FQeGmin2IoLRidOiGA1FMhqKZjQU0WgoUtFwJFVSuzoi" +
+  "DR0p2sBjRAsy0DgRik5UF6Xo4kUqGopWNExiUVVOElGQNVLTh7NMDGSl1I40jnVTK55TYadJ5czvf25OMW/TmlP5UZpkBPleDyVP" +
+  "sIhagLUB6wDWBawHWB+wQWRVGntw3Q75Y3o2Fld1JMXo+WCtZGtjFcVHTgCbAjYDbA7YArAlYCtuBT3yB5pTMR5V9dzDTTxEm1MR" +
+  "pc2pTPbxqBRzcITMqXwYzaIcakZkzInrCZtB5uTbQZOpKDZrTgCKZKw5gUgWjbkAWSoGilZ0mSINa06x8lfFs0rKSZ2skyp9Ls4r" +
+  "QqmZWVSssoYiFQ1FKxqyWGoarrkXNWSNmMitRKofIu1kEHDePusGmlM5tfufm1PM3c32yGRSUSvlqzWrMYpSMZI5edYGcR3AuoD1" +
+  "AOtHVqFJLJ93ENlRcyqqVTXmlKqqGllKcxmDCkwAmwI2A2wO2AKwJWArbuQxc4qNNObEI5muha0UrQ2KOyOxPYg7AEY25Q8mowIw" +
+  "ScaYFdf7mFn5dpFZxeKtWQEoErJmBSJZRCWzApEjdHaRijUrHgD8phLRDX2rKrPic6puEuXYmRSonWjHzqRA5Bq1Y4OgiEaXuZPI" +
+  "Y2bF58wdws6ksiRP9y7Uf7TMi+miZiZVK2d452/azhaDeibFR6rnPoG4DmBdwHqA9QEbRJZ9QcGZVFGtqnrs4EiKMTOp0sbaWEWl" +
+  "mRQ3Mrn0FMTNAJsDtgBsCdiKG3nMrLiRqVobLkZpbAvYDrA9YAfAyKxif2ghNxBsItj6fLNoZuXbRWYFzikK0hURCVmzAoeziEpm" +
+  "BSJFO3ZmBSInXPmjM6vYODuziiVRxo84mCiHbrALFOloKNrRkMVT03DNvaihaEbDJBrln0k1x8yKewSYVZZl+W3MKuZrGrO6Kj+r" +
+  "PHtFeXaL35iVZ20Q1wGsC1gPsD5gg8iOmlVRLWtWXNV0bY+laL0D5eOmIG4G2BywBWBLwFbcpGPWxE3S1hSraqzJsx2fTsXtATsA" +
+  "RtbkC6R5FIBNBFuqWXLNsUT0ipX8CJQpIrF+BCJFJjqSdVLyI3D4CJ1d9GEnT3EkjvpR+lxNnvicZvIEKiJ60ecUwdjJEzh8jdqx" +
+  "QXCLYJLKMT/ic3o/yh5d/m38KC8pcxr9aKFaOQ1JopKbtwBrA9YBrAtYD7A+YIPIjvkRf6wnT5GdJ0GMGaUdxIlHU49mHs09Wni0" +
+  "ZJTmmitu3pGdcPWx7IRLj6j1HGA7wPaAHQALAcEGgk0EkzJU8l+ShoJJG2qnJolDwaQOBZM8FGR91PQjj4aoniMEWRjmcJZGjZ6D" +
+  "hB6mwDrJPk8+JMWrlR1rpUYPPEnzIhTJejGRohh9+BodvkFwK1DPi5TMUONENmA7nPa4vA9VK6/yZ6P/enfzW+Oeto8oCKQNZGuf" +
+  "/IHEjbyUtyf0igedNOA8qMgeLV76EN8x71Cby0qK6HjU9ajnUd+jgUdDj0YejT2aeDT1aObR3KOFR0uPVh6tPdp6RD/rzOejqu/3" +
+  "Hh08IitxRwYe7yoJT66BZgys0j8F0m9Ki3nwaf6Uq/yHpnS76w1dzi/pztAbUv5LSkc6fxPIXo79OIIlUaNCpGQWRZVepKA2/1zi" +
+  "gNRKVZWlYurPYjGQ5WIgC8ZAloyBLBoDWTYGsnAMZOkYyOIxkOVjIAvIQJaQgSwiAzeo61hbZpRZXdkAyc+J6Q7km0C+Sr/Sy/4i" +
+  "Ezo2vqzEGj1In8bXbDLVyjnc+Y741ydr5+VkWZI6zaRWziSQqPQt0AKsDVgHsC5gPcD6gA0AGwI2AmwM2ASwKWAzwOaALQBbArYC" +
+  "bA3YBrAtYDvA9oAdACMzK1KGq8UjwYqn6TcQbCKItEDGBcpEaghIDgHpISBBBKSIgCQRkCYCEkVAqqCLFrQI6SIgYQSkjICkEZA2" +
+  "AhJHQOoISB70AANQ+SSQfFZhHcYka1M22lGHeXz6fIjTNFVONv3mJtsR0im7LcDagHUA6wLWA6wP2ACwIWAjwMaATQCbAjYDbA7Y" +
+  "ArAlYCvA1oBtANsCtgNsD9gBMPIWkMXbQLCJINICeQsoE6mBvAVEIj2Qt4BIpAjyFhCJNEHeAiKRKshbQCTSBXkLiETKIG8BkUgb" +
+  "5C0oJxtBJA/yFnB4EojPyaZfqqnVFf3L55Ov83CyCHoI+eeSryVM/aQMsDZgHcC6gPUA6wM2AGwI2AiwMWATwKaAzQCbA7YAbAnY" +
+  "CrA1YBvAtoDtANsDdgCMnKTIia7Sk9plvdNAsIlgC0EkhoDUQE4Czo70QE4CIpEiyElAJNIEOQmIRKogJ+FIlZ6ZdEFbrymZtrwq" +
+  "RFKheQs4NRILzVtAJJILzVtAJBIMeQuIZMnUigez23mLSb6O85bs17Bf8BjO+zQLoVK2cZN+3p/fvlJv22oB1gasA1gXsB5gfWFp" +
+  "92cQWfUsSy4pnlU1qNXfDM+qRxaUQzkiKWOkzqa2C0rZmmNQpwlgU8BmgM0BWwC2BO1egXavqN3r87Mj7V6Ddm9gu89Ktyu3oE47" +
+  "wPaAHQAjC/MCom0jAJPU1BYwa02POT2frE7bRPXPbBMVxVfpiZFqmyidM437WfnBbUigtDQD9U0S1S+iQ5Esw5p+ZZ3WoVQyyU71" +
+  "AevO9MEk64Pp8T5gYZo+YGXSjwVVF7jHesc2qM5jqSrESlWIhaoQK1EhFqJCrDr1pEkWXfVK7STtskbvz+rH94/iwF+lLfkGi614" +
+  "AaF1TpMCziu++qvLK/Ofr34gQPYggGyFV9M/5DgrpzHFqIpKFyNl50dq1gasA1gXsB5gfWHpzgHZaFHjI2lM6mPW6kiKoX6TL9hy" +
+  "I8egAiRd18gpYDPA5oAtAFuCRpJnFo08kisgH6tcAdzIUq7WFlSApOoauQfsABiZpj+YTBPAJmhn5o+faygtJvlzdcGJpNSmvUhK" +
+  "/9aOz6iYSEoxlpR+M8kQHCs6Uscm1ST/ZtVkacHilyybKqVaq7t1RfPOaY2WhOnejM510Y81AUyUpOJYScVrU+KrOMGxG8BELKoZ" +
+  "LJYs8wbft4sDdpmvA6yHZXmZks/0DT0sZupaDyu/0o4eXJK/t8B4mGdtENcBrAtYD7C+MO1hscbHPCx9nDyMq2o8rHQzYAwqMAFs" +
+  "CtgMsDlgC8CWoJGryI4oZS0faw+DjSxN9LegAjvA9oAdACMP8zIgDwOwCdpJHhaH68glwYqyyVBckrpWRVJqviGSUkwkpdiAy1Ns" +
+  "CNgIMFGN8lhWTcnDYkuthxXQelj5nQyiJONhsYsVEyUZD/NxLB/taxvQpyIW42GfHzAWThV5mEkg/4YeFnNcjYedlzM0s0+zd68Y" +
+  "D/OsDeI6gHUB6wHWF6Y9LGXlonTyeIj+OdRIijEeVjLqMajABLApYDPA5oAtAFuCRq64FcfmYSCdHDbyvLR424IK7ADbA3YAjDzM" +
+  "y4A8DMAmaCd5GLfkyK9h5HMzD4vFGw/zTCSl4kRSig24ZooNARMdqThRjbrOWTUlD4sttR5WQPIwmZuJboxj+daJboxj+bg1aMkG" +
+  "MJGGcaw0PFJB1ga0qSyL8zmmWjH1Nau3TFjPy29ZyR7E4mzKszaI6wDWBawHWF+YtqnPJvMO4yHWpriq2qbKXjwGFZgANgVsBtgc" +
+  "sAVgS9DIFbfimE3FPtA/0ZNiTCNLC/8tqMAOsD1gB8DIprwMyKYAbIJ2kk1xS47ZlG8p3TGIxRubisxMtXycSMrYlI9jHenpyAic" +
+  "V1RjbCpW2i4XGZrlYgGtTfnaiG7MxMrHsW7s4tDHbUBLRBrGptLwKJuKEMym6Ek9z2JTebnlXa3z8q5WjDKzKcDagHUA6wLWA6wv" +
+  "TNkU1/jIilB9LCtCKcZcweUf54EKTACbAjYDbA7YArAlaOSKW3HEpuRjtSKMTCl+yyUnce882nt08CgEwBqANZkptbdUc0TtLBa7" +
+  "2OOj9YYVOIuoRU+UQNwAsCFgI8DGoCUsCDtR4uaZiVKExoHAWUQS2oFAHEvCOBCI2wAmQtAOhMaEtYAmSmcml/zbrefycrO0iDTk" +
+  "TWZnKlMTsDZgHcC6gPUA6wtTNyilfokNARtFlj314PiEbyxRaSgmgE0BmwE2B2wB2FJYctIVt+KYyRTJ3eZZKvEQlWC55ZK1ycQn" +
+  "Xie091EHj8hk3JGhARgLRP/MoqWao0zGNyKwRPSlxBLRjCWiGUtEswGoIUvETHNAnAhCT3O4JWaaI1BPc3g89GoMnEUkYUzG9zVL" +
+  "wpqMj9uAc4gQjMlw96tcF9YCNBmTEP4NTSamjRqTicyYjGdt+jy/8afiOoB1AesB1hemTYbrlwyPMiDi7bvERpHpR6uMhWlLKY7V" +
+  "E7YpiJsBNgdsAdhSmLaUWGf16741t0OvqfhY9Ss5RtpHYiu0jzh08AeSj7gw8hHPmszMZMW3IYgIVCPIR3yJrALrIz6OVWB9xMex" +
+  "CqyP+DhRgfGR2BLrIwyNjxTQTlb8WUQHxkd83Ar0DOvA7EODuC0Yk51oyPhIbAlaLsG07/88CYDeN5R7gfGRyKiO/L3T4jjF2oB1" +
+  "AOsC1gOsL0z7CNdP+4hno3is9ZEiTnvGROKSrKaAzQCbA7YAbClM+0iss/ERZnrRE+usfSQi7SMO7fmkKergEfmIO5J8xLMmM+Mj" +
+  "vg3kI74R5COxRLPo8YxVoO++swo0G4DyhoCJCvRdehkNdZeeK219JLbELnp834gO9O4w6EPRgd4dBnFrwDaAbcGY7KT7jY/EliAf" +
+  "ydI2n2F3mF6blfnIRbpMmxGpgWx51Pao41HXo55HfUapEoOIqvSCS/ayIWAjOTQN1liYnocU7bTzEM9m4Ng5YAvAlsK0fxTn0E89" +
+  "WXM7zDwk1kX7R0TaPxza80m1f7go8g/PGoDJ4Bv/8G0g/2Co7y4xNP4Rz6yzfLwGgohAZ/mAOFaB9hlRgfEPHl3tH7HS1j8YmnmI" +
+  "7y/RgfEPHyc6MP7h41gHdh7i47bcC2Y9A8aEtQDXMyiNu/IN5iFFTqTxjwIZ/3CoTW9Xy284pSHreNT1qOdRn5H2j5irafzDs5Ec" +
+  "qv0jVk2pZCJxev7h42Ygbg7YArClMO0fsc5m/sFMzz9iXbR/RKT9w6E9n1T7h4si//CsAViTmfEP3wbyD98Imn9EqH5EDyQQgAbI" +
+  "P5ygwgCwIWCiAuMfPLraP2L9rH8wNP7h+0t0YPzDx4kOjH/4uDXo/w1gWzAmO+l+M/+ILUHzj2dKZqaXJ/p1TGRmHeNZm49VcR3A" +
+  "uoD1AOsL0+sYzo3U8xDPRvFYu47xKbUTidM+4uNmIG4O2AKwpTDtIylpl+dTa26vmYfEumgfiUj7iEOUN1/4ufYRh8hHPGsA1mRm" +
+  "fMS3gXyEoZmHRGh8JJ7ZzEM8YxXYdYyPG3INVXmiAuMjPLraR2L9rI8wND7i+0t0YHzEx4kOjI/4ONaBnYf4uC0Yk510v/GR2BLk" +
+  "I8+UUEy/2vI+EpnxEc/afKzxER/XBXE9wPrCtI/E8i7T4A45TrFRZNZHfFrrROK0j/i4GYibA7YAbClM+0jKw0w+wkzPR1z+55aL" +
+  "0z7iovY+6uAR+YjPL20A1mRmfMS3gXzEN4LmIxEaH4lnNj7iGavA+oiPYxXY9YyPG8toaB+J9bM+wtD4iO8v0YHxER8nOjA+4uPW" +
+  "oP83gIkQzHoGjAlrAa5nsuy659gP4RRZfRM4MuMjnrXpB4H+/oxnXRDXA6wvTPtILM/4iGejeKz1kZjhaNY1nk3l2DRAM8DmgC0A" +
+  "WwrTPuKzI9fcXjMfifXT8xGXqLnjMySF7j06eEQ+4rM+G4A1mRkfARmeIgJ7fyZGqt9ysgr0dc8qsPuqsYZmX8SzIdfQzEd83FhG" +
+  "Q/sI1081j2Vgf/0E+kZ0YHzE96vowPiIj2Md2PmIj9uCMWEl6P02+k0nXyD+B05nWaabe2DzN9gXiRl05v5MZMZHPGvndaJEFDMf" +
+  "8XFdENcDrC9M+whn+Ol1jWejeKy6HzeOSIl04tHUo5lHc48WHi0ZpctnxW0y+yKcyqjnIS41csul6XmIi9r7qINH5B8+9bIBWJOZ" +
+  "8Q+QeimDb/0jRpp5SDyzmYd4xqNv5yE+buj7PfDo62Nl+JWX8fiXktFipe19Gd9fIgLjHz5OZGD8w8etQf9vABMhmHkIXwNqOcla" +
+  "qF7l/W9+IHkOH7D8n/tHXm4pGY2Z9g/A2oB1AOsC1gOsL0z5B7PLNBhDYalDR5Fp/4hI+4dHU49mHs09Wni0ZKT8g+uq/UOY8g8+" +
+  "VM0/OCyhnUd7jw4ehQBYA7AmM6X9FmhDkME3/sGRev7h+ynw6Jv5B4gbAMajb9YxIG7MTPuH1E/PPwTqdQwfrfpBRKD9A8SJDLR/" +
+  "gLg1YBvAtsy0f6CWiBboQ1o0W/8wyaz0L/ljAb+Bf8R8Nz3/yB5Kmj04wviHZ20Q1wGsC1gPsL4w7R/xvMY/mGn/iDl/6VtuHIsz" +
+  "/uGipj5q5tHco4VHS0baP3w+4ZrbqdcvfKj2j3io9g+H9lxYijp4RP7hjgwNwJoyBmnW35L6qr07GXzrH/Esxj9cn5N/eMajb+Yf" +
+  "IG4I2AgwGX7jH1w/4x8MjX/EGhr/8ExUoOJEBsY//LGsA7N+4ZaoY7fMjH+AlogWkH9kqWfPsH6hxGq3n8rM+EeM0/llIK4DWBew" +
+  "HmB9Ydo/ODcysSHHXaROHkWm1Df2aOLR1KOZR3OPFh4tGWn/8Lmda6m/nn+4nMYtl6bWLx7tPTp4RP7hcyYbgDWZ6fWL1Nf4BzdM" +
+  "34/hSL1+8f1E/hFro9Y0PPrWP3wcj76df/g4GX7jH5yKavyDofEP318iAjP/8HEiA+MfPo51YP3Dx4kQjH+AlrAWqsg/spSz5/CP" +
+  "mMpm5h+RGf/wrJ09lqI0T+kA1gWsB1hfmPYPTn/U/sFM+4fLfhzH4sz8w0VNfdTMo7lHC4+WjLR/+JzONbfTzD9cHuSWS9P+4aL2" +
+  "PurgEfmHz7NsANZkZvzDt4HWLwyNf0Ro/MP1OfmHZzz61j983BAcOwJMht/4R6yfuQ/DLTH7Hwwv9TvwBCrfYx1ULxVkJRi4QoeL" +
+  "GPThGxTJeqjSa1Xk50o7qbwaMNYE9JEsH+05fCTmuRkficz4iGftc886gHUB6wHWF6Z9hPPwtI8w0z4SmRr3MZenhmgC2BSwGWBz" +
+  "wBaALYVpP/H5hPQE0MKHjZ+4/MRtDFNfVzuP9h4dPCI/8fmPDcCazIyfgJxIEYFdz8RI4yfxzHo/lc9i5iM+bgDihoCNAGMV6DdC" +
+  "iQqsn8RKWz/xugpICAEpISQpqBaugGaCiMH6CZ9dHc56KPkJV974SYRoXpKloj2Hn8QUN+MnkRk/8aydPdjUzUs864K4HmB9YdpP" +
+  "OC1S+wkz7SecqpckPObyjJ9wXBqhKYibATYHbAHYUpj2E65zWhusOc74ictr3HJYUsrOo71HB4/IT2I9lOwagDWZqbl+S+pr1jfc" +
+  "MDM/idD4SWyZ8RPPWAV2fuLjhrE2dn3j41gF1k9i/ayfMDTrG68r8hMvIvITAJMUjJ+ASBGD9RMQKXqw8xPQoqQJsM+apaQ9h5/E" +
+  "VDfjJ5EZP/GsTa+Z9H7iWRfE9QDrC9N+Esu70H7CTPsJp+xpP2GWBnPC51DDNgVsBtgcsAVgS2HaT7jO2k+Y6f2SmLeo91sjSkfu" +
+  "4hno3co84917dPCI/MQVRvutnjW5Dco6WsKMn/hGhA5Hmv3WeBbjJ56xCqyf+Lgh11rniwA2ZmbWO7HS1k8YGj/xuiI/8cIiPwEw" +
+  "ScH4CYhco8M3CG6BvAIrwtzBZk3A9U6Wr/YcfhLz4IyfRGb8xLP2uWcdwLqA9QDrC9N+wnl62k+YaT+J+YEpbByLU+uEiUdTj2Ye" +
+  "zT1aeLRklL78V9ymqvaRWH/11soNxyVr2XJp2kdiK7WPOHTwB5KPuDDyEc+aXA/jI7G+qg20b8JQv5WAoZmXxLMYH/GMR9/6iI8b" +
+  "cq2Nj/g4GX7jI1xps+/K0PgIj5HZN2Fo9k0AZCWU9k1A5Jq7zM5LQCTrobTOAS3ac5lonZOlpj2Hj8SUN+MjkRkf8ax97lkHsC5g" +
+  "PcD6wrSPcO6k9hFm2kcKluQ/jqUZG3HJgVMfNfNo7tHCoyUjbSPcRYmtuZn0TmOeVWyYJdFvI1Kvr915tPfo4BHZSFEP/S7cBmBN" +
+  "Zuria8mwqItPxv5CXXw8+PpF2Tz4Ff00Ru4o/eBrwAaADQEbASbDr5ZfE+llYyOc02pshDNBjY0wNDYCICuhZCMgUsRgbQREsh5K" +
+  "NsKVN9slESIbydLWnsNGYjqcsZHIjI141j73rANYF7AeYH1h2kY4hVLbCDNtIwXTNuISByfxBMpZph7NPJp7tPBoyUjbCFdVz0aY" +
+  "patow4fqVY2r/86fc+/RwSOyEZ9F2QCs6ZsQWjwsKpOOZiPcCLNLEs+SWhF48M1TisCZefDNU4pA3BCwEWBj0BIef5vFyi2xu66c" +
+  "JWpshKGxEQBZCSUbAZFrPru1ERC5lUhzFydG6nUaawKtaurlbFba7sze13Tzx6fH+w+d+4cP1/QIaUpR+U+y1Gr0FpL8rSaN/HT0" +
+  "8JHUYc2I1Kyz5RG9nSvfOVFRHY+6HvU86jNK/TaISAthKCx9nYy4/vJ9P+bCkvVMPKIXaxXVT1Ezj+YeLTxaMlKuAqq/ZlZP1d9E" +
+  "Rm8b5fnK1p9g59Heo4NHIQDGQ66vYxlzfS8HtCF7KVuxYaavRRl47SrgzDL0KvtCxl4xHnxdQx588+wzcA4ZftUSHn/rKqglrAF6" +
+  "Q2N6oj04C1BBEBno3BJwLOvA5JaAOBGCagkroVpXi1HWQrWef12Z3NZ6lsumJyWfdROa3BQ207u9+yX3F3p86ZdehX2evIQT58jy" +
+  "5DH3lUr5lUJ5nbLHTCfnbgHWBqwDWBewHmB9wAaADQEbATYGbALYFLAZYHPAFoAtAVsBtgZsA9gWsB1ge8AOgJHpcEKs+mpuINhE" +
+  "EGmBfAeUidQQkBwC0kNAgghIEQFJIiBNhCQKNQMRVdSv1HtNz1/Ss9nof5cvB+fnL+nVii/pru9Lelj/+ctAb4Q89gpEkRMVJh4l" +
+  "eroge05vmHCvREO9iDRGZgb6G6ksIJkFpLOQhKb6RpRGMxB+5yu9IZf6YHd2Qf93fvxdkFzF4sFH1vayFLyy7dGWNZ5EXb2S+ZUy" +
+  "vs+/XLcek/yyBOLU4c7qOCrNbFpyZGJtwDqAdQHrAdYHbADYELARYGPAJoBNAZsBNgdsAdgSsBVga8A2gG0B2wG2B+wAGFmdH+DQ" +
+  "QLCJINICWR0oE6mBrA5EIj2Q1YFIpAiyOhCJNEFWByKRKugttiAS6SIgYQSkDDIoUCbSBhkUiETqIIMCkUgfIQkkn/Ja78kSEZ/s" +
+  "Pch5vjjlSjOumPRI6UL8XdCsM0vzxhZgbcA6gHUB6wHWB2wA2BCwEWBjwCaATQGbATYHbAHYErAVYGvANoBtAdsBtgfsABh5jh9g" +
+  "8hwAkRQC0gJ5DjgcqYE8B0QiPZDngEikCPIcEIk0QZ4DIpEqyHNAJNIFeQ6IRMogzwGRSBvkOSASqYM8B0QifZDncGS+f2A9J8vi" +
+  "e975DucJ0s01tbYrvUm1WeewtHPaAqwNWAewLmA9wPqADQAbAjYCbAzYBLApYDPA5oAtAFsCtgJsDdgGsC1gO8D2gB0AI/PxA0zm" +
+  "AyCSApkPiExi0DvVEqkFd17SG9kRKBAphOwIRCKNkB2BSKQSsiMQiXRCdgQikVLIjkAk0grZEYhEaiE7ApFIL2RHIBIphuyII/NR" +
+  "s3aUZQY+rx3F3MNs3ywtv0qvPG7WOSotOFuAtQHrANYFrAdYX5je0I51oadx8Tp3UK+/GV5Wjqz0h1wKPTpH3l6mzqbaXXpt8BjU" +
+  "aQLYFLAZYHPAFoAtQbtX0orU7hW1e3203WvQ7o2UTN+BMt5X5dfDqijusR1ge8AOgJHbsYDUznYDwSQ1tfsrWlNjThZYfxPaR1tP" +
+  "UzEWis4iknPSh+mV96U3iJIbgvomhapGJIkqOECHiwxp+iH7TSMUmWSn+kB0p/tgkvXB9HgfiDCV9AMrk1LXUxfUS+96JvssukD/" +
+  "uIu1qhlrVTPWqmasRs1YjZpt+bxmb8tf82GXtX1/vO0iTnpcTvlJFXTn6FlSDPJy85uAqmdLF1czBqnbFiTl8k20tkcdj7oe9Tzq" +
+  "M0oLWXLMePspu+vw54+l0R/Kx/oOYaykeRdb5bT8xkc+mX4yH2BTwGaAzQFbALYUpp7MJ82A72tdy8cqPYGLSfeFth6R9ooBU8mS" +
+  "Hh08Iid0R9K0zzNWic6LZJlUTbIkaERgqVTNi5LrJSWSzfGQqltjIiB9o10kpCGLSL+IgiZ9oMwRgmMwYoEc7XPCpPkfysyWkmgq" +
+  "Ja5eL7s6khJtioH6JjGpjqFv22LQdR+whkwfbFCkyEjf8f3/zJ3ZjuRYdmV/paEPKKVHxtgoFcDweZ7Ht0aVgBIaLQHqhr6/13Hj" +
+  "Je+1vSIqJw8oH1dso5uRy3Ze0o7Rmkj1iaq8D1kczi9X5qT46PJtSmwz9snnCN2+3P7x2tc/zvjE+n+ovUT7iQ4SHSY6SnTcUF9i" +
+  "64CqllgO3561rQwl9jE6bJ75HTos2eWytfVJXQm7FnYj7HZhfYe1V/GNDmv/3HfY/FT7Dgv01P5Y32GReskUHRYxOizZ7szGDltf" +
+  "zrIKap68ezcs1ebk2GHbH8Ut9vTvysWfscPyCPIxpcBTg6s6XSecyxGjw77rJR2WYrIqm2E/htW23q0DF286tngzTEzML6xj97K9" +
+  "B2GPjQ0TE+1wdMvX5/akN3Me47lrTXi+wRgnwxmvv/I01FN8XhhT1Hvz47rG2k90kOgw0VGi44b6eloHX7Wecqj3bN5K3Ttm/f/Y" +
+  "1rWa8xZaD8RFostEV4muE90kum1odeluRrUWkRd3v/xzX0vzQelrKdBT25F9LUXqJVPUUsSopWS77bn130PpXk5XS+0IDbU0w7GW" +
+  "tq6YsLSa//BYSwIXc8allSRPbZtNmWEB0hTZ6dcaTZJvrTWaMeNNkpcd0w9yzU+uHw5tz61jTZv+azfNm541WXr2INt7XF5/d3OP" +
+  "9vz4EZjlwD0vUK7w1xjpW9TSZjx1XDVtXU/aZdTk9Yei+lVToP1MHSQ6THSU6LihvpbWQVqtpfbP/anfzPiF4raTz+ct93dgvBB2" +
+  "KexK2LWwG2G3C1vr766x/ptwC+sbaN7ZfQMFemr7rG+gSL1kigaKGA2UrHkwLozafu9qqamwtTCak0MDfdq+gLMIMjbQ/GzGhZHA" +
+  "k/a8++SpwTODTY+tBvqueiyM0j0WRikfV6ca7EbETRcu7ktyEab73gcX9yX5YPBRHOR6lBzA5yX5+pYfFkg1YvYWTfS63a2LUNt2" +
+  "7M6h/vwt0X6ig0SHiY4SHTfUNdGMvvE/pNPln7smaoxJ/qWJFrbmLoRdCrsSdi3sRtjtwtZ37N3ynLtvwSysa6K2N7omSvSU6DnR" +
+  "S6JpEvZVWPNgaCJ5DVNTYWyiZQ+wIFjWq5/iMlP7w0MTGVwkGdZClmxyDMueM0ueL7D78tzixzeuuyyuDF+VaVvqzoCaLP0QepOl" +
+  "Z02WnjVZenbf/kZ32vYg7LGx/hRtORz9KdoCpYG2h9r/oBs21yKofoi3P0X7vD3hMIeGBoob0O5n6iDRYaKjRMcN9Q203qLW1kLz" +
+  "I/oV8VljQwO1Id++gZJdLo9dc1fCroXdCLtdWN9A7SX1DdRY30Dzzu4bKNBT22fdWijRSyIaKDY2fRW2215Dfza27Pd+LbTA/mxs" +
+  "2QNDA21drZwWQcYGmp/hsBZqT3FsIEmeWrLZMZ6NLcmhgb6r3rS4MjbQ/ESGBop3zdRkGRsoc3ftmfUXiYQ9CHtsbGigJv3QQA1K" +
+  "A23Pl/9RDbQZQK2nuP5/aesq7y7z7ttnY4n2Ex0kOkx0lOi4ob6B5lFZ/x/R6fyIsYHmhwwN1FjfQMku2/Z+7hsoc9eSuxF2u7C+" +
+  "gdpL6huosb6B5v3fN1Cgp7bP+gaK1EumaKCI0UDJmgfjGihfA2ugfBFTk2H8qO1TXKZuf3hsoPnZjA0k8MQe3uTYWgPJw8+Xhw8N" +
+  "1F6Of/a0uDI20Lz5oYFm1l+mTvunJsu4BsrH3stjH4Q9NjY00Pyium+CTs+LpdJANQz6BteDuElZrIF2ftrSYndODYugzQP769SZ" +
+  "Okh0mOgo0XFDfQXN87DfqqD2z/1p2MyGCmqsr6Bkl/MzeDdUUOauJXcj7HZhfQW159xXUGN9Bc07u6+gObZe6npqf2FFz4leElFB" +
+  "sTEqKFnzoLu+Nu213PBp/wKHRVDbe8MiaOszERZB84sdK0jgIsm4CJLkqW3zzOD5AocK+q56LILSvemqbWmooPnJDRWUrMkyVlDm" +
+  "7tvfGE7DMvfYckMFtcMxLIIalAqqAdC3qKDNYOm4CIrTsE1oaKBA+/wMxdZS6SDRYaKjRMcN9Q00j8B+q4HaP/cNNLOhgRrrGyjZ" +
+  "5fwMxgbK3LXkboTdLqxvoPac+wZqrG+gec/2DTTH+gYK9Nz+6Jp6SUQDxSNpoGS7MxsbKF8Di6B8ESyC2t7ramnRYeyb+fWOSx6B" +
+  "J82T4QK0wTOD5wsc+qY9+e79uugwrnPmpzSUzMyGkknWfBhLJnP37SkOJZO5x5YbSqbt8aFkGpSS2R4l/6POtDajmWPJbM+Pcxux" +
+  "ONMKtJ+pg0SHiY4SHTfUl8w8RPqtkmn/3JfMzIaSaawvmWSX8zMYSyZz15K7EXa7sL5k2nPuS6axvmTmnd2XzBzrSybQc/ujfclE" +
+  "ipJJ9lXY7szGksnXQMnki6Bk2t4bSmZ+aWPJCFyUGBc1kjxt8vTJM4PnCxxKpj35oWQa7JJX7eFDyczPaCiZZM2HsWQyd59vjulB" +
+  "2GNjQ8m0PT6UTINSMm80V80d/OJk6tPWeOfuHBpWMjlXnamDRIeJjhIdN9SXzPfnqudHjJdz5ocMJdNYXzLJLtv2hnOpzF1L7kbY" +
+  "7cL6kmkvqS+ZxvqSmXd2XzJzrC+ZQM/tj/YlEylKJtlXYc2DsWTyNVAy+SIombb3hpKZX9pYMgIXJcaSkeRpk2csGUmeL8mhZNqT" +
+  "H0qmwaFk5m0OJTOzoWSSNR/Gksncfb45KJnMPeY7Znpa9vhQMu0wSMnUIOJbnC5tBhzHlcz23DN3BoyVTKD9TB0kOkx0lOi4ob5k" +
+  "vjtfejo/YiyZzUMYGVk/Np/R+mXRi/mRP6/oMtFVoutEN4luZ/R+HXG9a891fV737YFr6qHtg75a5n3QV0ug57b5vloiRbUk+yps" +
+  "t72AbshtL18BzTLv2m6WtwlQ14mXQbVFgbFYZqHGUySBJ22/jKdIkjyz5PkCh2JZ5VqeZ7NgHA1sDx+KJd4MfBiVrKkwFkvmmgx9" +
+  "brGhK6/H9jeG1ct8FFZruBK8YVy22f5O2KcaanyLWtkMS461sj0Y+PrHx69TJNpPdJDoMNFRouOG+lpp467+nbD5EWOtbB4y1MqM" +
+  "+loJdDlvrGuaq0TXiW4S3c5oqJX5pfS1Mj+JvlbmOda+VuYH9rUS6Lntir5WIkWtJPsqbLe9gKFW4hVQK/ESWK/MubFW5hc21orA" +
+  "RYNxvSLJ0ybMuF6R5PmSHGplfp79w5sFW7Uyb3OolZkN65VkTYWxVjJ3n28I1iuZe2xsqJX5KAy1smFWKzUV+Ba1spk2HGrl89YM" +
+  "6G59xZdBnOGUKNB+pg4SHSY6SnTcUF8r3x36PJ0fMdZKm3BdN3Pect2pzoWwS2FXwq6F3Qi7XVh/SpSjnvfL6+hPidrr6H56Y9ne" +
+  "yp6EPQt7EUbL5B/hEq/ApsO7rin5mEnGVpsSW9N+bZvDCmb2aawagYsaY9VIsimx9bm2JJsU45Tx8oqGU6P2ModTo3mbQ9XEG4QV" +
+  "TLLmxVg1mWtejCuYzD22vzFUTdvjw6lRg3lqxBfp36RsXre7PdC3fZF3DvVlk2g/0UGiw0RHiY4b6spmRt8aKV7+ubvI21h//WVh" +
+  "3fUXYZfCroRdC7sRdruwrmyW59xdf1lYVzZtb3SrmYa61Uyi50QviaZJ2Fdhu431v88hr4F7d7RbYPefZbdHd2/TZkM/rN906Fnz" +
+  "oWcn8/Z6dirsTNh5Y92772J50n25LLAvl/ZK+nJprF/HCGseDOUiuXthD8IeG+vLpT3pYVJmgVIuNcb3BisZfg8gp4W3T5Dm0FAu" +
+  "Mc/I3WDiY+pEh4mOEh031JfLd0c2uQPR618fVjIz+7we8PNEF4m4qcvrxroHXiW6TnST6DbR3fJc+1Jpz78vlflprHvhsW1tdf0p" +
+  "ETdm2Tz/NfWSiFKJ2PRV2O7M3ndvnD15DXVDoPkgDKWygf13BJsFn7u3bNOgZ82Dnp3IM2xHv8+dSW45/P3Jkb2SZsCwBlsc6E4+" +
+  "Fgk6tljQsUWDjjUPPneMO0ptDl3HHoQ1Ed53r6SZwE2K1m9jzo/lU+ztay78DKpUyqc/sUT8DTfQX+7m+rpZboz/jpVSd4/FWLC0" +
+  "UcHu/vntod099feFHQg7FHYk7FjYibBTYWfCzoVdCLsUdiXsWtiNsFthd8LuhT0IexT2JOxZ2IswyiUPMO0icHeB/SWYBvldsPVO" +
+  "c9xd/iM3VeeWZN+6sfzqS7cCWoQZnPwcX5WyZ2cSTWbRZBpN5tFkIk1m0mQqcc8x2Ysm02Q2TabTZD5NJtRkRk2m1LQ61R3YRaru" +
+  "wHLTjrpV/reP6mLdTt5OjB/bzBp79+E33A3/dUvVXP3tGHd2YjXUxiLXV7W3PHRl+8IOhB0KOxJ2LOxE2KmwM2Hnwi6EXQq7EnYt" +
+  "7EbYrbA7YffCHoQ9CnsS9izsRRjNlQeY5hK4a9BcYGUkDzcbJtNhMh8oIdmmGUEJSdKcoIQkaVZQQpJcvXi3/g7G3ud3vLk/v/tW" +
+  "Za/idCdrqzkdXNXp4OpOB1d5Orja08FVnw6u/vTXfpZXLGupmv3bPj1jB8UPEX3/9zg44Xg9G1sX/Lsz+ryuqPcS7Sc6SHSY6CjR" +
+  "caKTRKeJzhKdJ7pIdJnoKtF1optEt4nuEt0nekj0mOgp0XOil0S0yubYdgeSUkkmB3ySI06j5GPlmNMnmZOjTptkTo47XZI5OfI0" +
+  "Sebk2NMjmVuOfncr7eXwd2w5/h1bBOjYYkDHFgU6tjjQsUWCji0WdKxpwEBNnGjVzN52Ofy2Fcpm+u/9T1TLcm71eXsW73NLrefr" +
+  "e8L2hR0IOxR2JOxY2ImwU2Fnws6FXQi7FHYl7FrYjbBbYXfC7oU9CHsU9iTsWdiLMKokDzBdInDXoLlAncjDzQYKRZLmA5UiSTOC" +
+  "UpGkOUGtSNKsoFgkaV5wliRJM4OzJEmaG5wlSdLs4CxJkuYH91tuydf1wXA/G658jR3DJ8/cd9p/K4wrM7/nFxJf/xab/2m99rS7" +
+  "sPXa056wfWEHwg6FHQk7FnYi7FTYmbBzYRfCLoVdCbsWdiPsVtidsHthD8IehT0Jexb2IozO2cyEvv+pu7j41aCpwApGHm4yTGYD" +
+  "nSMPNx/oHEmaEXSOJM0JOkeSZgWdI0nzgs6RpJlB50jS3KBzJGl20DmSND/onJZ8PQEZO6fG+bZ+IOObnbPz8U8777/0//2ys6P1" +
+  "R565TF4nR+9/Wq+x7C6sv4rccivbl9yBsENhR8KOhZ0IOxV2Juxc2IWwS2FXwq6F3Qi7FXYn7F7Yg7BHYU/CnoW9CKN28mCy1BFo" +
+  "KlA7kjQZqB1Jmg5ci5GkCcEFYUmaElwQlqRJwQVhSZoWk3lB7cjDzQxqR5LmBrUjSbOD2pGk+UHttOTrZfyxdmrc71fUzuehdWzt" +
+  "IxdlutrZTBeOtdNYXzvJ9jnZ31TWmjsQdijsSNixsBNhp8LOhJ0LuxB2KexK2LWwG2G3wu6E3Qt7EPYo7EnYs7AXYdROHjhqR+Cu" +
+  "wT2DJgO1I9s0HagdSZoQ1I4kTQlqR5ImBbUjSdOC2pGkicHnUJI0NfgcSpImB59DSdL04IK0JFdBpHZq8u8H1s5m0HCsncb62km2" +
+  "/znZgbBDYUfCjoWdCDsVdibsXNiFsEthV8Kuhd0IuxV2J+xe2IOwR2FPwp6FvQijdvLAUTsCdw3uGTQZqB3ZpulA7UjShKB2JGlK" +
+  "UDuSNCmoHUmaFtSOJE0MakeSpga1I0mTg9qRpOlB7UhyFSRr58v2VPH3LuxwkvU7Vzuvf27rJGthXe0I2xd2IOxQ2JGwY2Enwk6F" +
+  "nQk7F3Yh7FLYlbBrYTfCboXdCbsX9iDsUdiTsGdhL8KmyeBXg7sG9wyaDJPZMJkOk/kwmRCTGTGZEpM5MZkUk1kxmRaTeTGZGJOZ" +
+  "MZkak7kxmRyT2TGZHpP5Ma2CSO1szxu/ce3MM6L9tZ0vjfW1k2xfcgfCDoUdCTsWdiLsVNiZsHNhF8IuhV0JuxZ2I+xW2J2we2EP" +
+  "wh6FPQl7FvYijNrJgzl9NbhrcM+gyUDtyB8yHagdSZoQ1I4kTQlqR5ImBbUjSdOC2pGkiUHtSNLUoHYkaXJQO5I0PagdSa6CSO1s" +
+  "zyS/ce1sBimHk6wvjfW1k2xfcgfCDoUdCTsWdiLsVNiZsHNhF8IuhV0JuxZ2I+xW2J2we2EPwh6FPQl7FvYijNrJg0ntCNw1uGfQ" +
+  "ZKB2ZJumA7UjSROC2pGkKUHtSNKkoHYkaVpQO5I0MagdSZoa1I4kTQ5qR5KmB7UjyVUQqZ3tGeI3rp3N6ORYO431tZNs/0uyA2GH" +
+  "wo6EHQs7EXYq7EzYubALYZfCroRdC7sRdivsTti9sAdhj8KehD0LexFG7eSBo3YE7hrcM2gyUDuyTdOB2pGkCUHtSNKUoHYkaVJQ" +
+  "O5I0LagdSZoY1I4kTQ1qR5ImB7UjSdOD2pHkKojUzvbU8BvXzmbScqydxvraSbb/JdmBsENhR8KOhZ0IOxV2Juxc2IWwS2FXwq6F" +
+  "3Qi7FXYn7F7Yg7BHYU/CnoW9CKN28sBROwJ3De4ZNBmoHdmm6UDtSNKEoHYkaUpQO5I0KagdSZoW1I4kTQxqR5KmBrUjSZOD2pGk" +
+  "6UHtSHIVRGpnex75jWunTS12cztfGutrJ9m+5A6EHQo7EnYs7ETYqbAzYefCLoRdCrsSdi3sRtitsDth98IehD0KexL2LOxFGLWT" +
+  "B5PaEbhrcM+gyUDtyDZNB2pHkiYEtSNJU4LakaRJQe1I0rSgdiRpYlA7kjQ1qB1JmhzUjiRND2pHkqsgUju/ZkT5D/gkqw0u9rXT" +
+  "WF87yfa/JDsQdijsSNixsBNhp8LOhJ0LuxB2KexK2LWwG2G3wu6E3Qt7EPYo7EnYs7AXYdROHjhqR+CuwT2DJgO1I9s0HagdSZoQ" +
+  "1I4kTQlqR5ImBbUjSdOC2pGkiUHtSNLUoHYkaXJQO5I0PagdSa6CSO38yinl3/sBukwpf8mxxz1h+8IOhB0KOxJ2LOxE2KmwM2Hn" +
+  "wi6EXQq7EnYt7EbYrbA7YffCHoQ9CnsS9izsRRi1Y1PKBncNmguTyUDt2JSyQfOBD9Dl4WYEH6BL0pzgA3RJmhV8gC5J84IP0G1K" +
+  "2aCpQe3Iw00OakeSpge1I8lVEKmdGi/8ceOCX9o0Y7/ayQnHvSXXfTlC2IGwQ2FHwo6FnQg7FXYm7FzYhbBLYVfCroXdCLsVdifs" +
+  "XtiDsEdhT8Kehb0Io3ZsStngrkFzgdqRbZoNzO1I0nygdiRpRlA7kjQnqB1JmhXUjiTNC2pHkmYGczuSNDeY25Gk2cHcjiTND+Z2" +
+  "WlJqp8YLf2DttGnGvnZywnHvS7J9YQfCDoUdCTsWdiLsVNiZsHNhF8IuhV0JuxZ2I+xW2J2we2EPwh6FPQl7FvYijNqxKWWDuwbN" +
+  "BWpHtmk2UDuSNB+oHUmaEdSOJM0JakeSZgW1I0nzgtqRpJlB7UjS3KB2JGl2UDuSND+onZbM2tn56ceOKW/+3tac8gq7yzsG9w0e" +
+  "GDw0eGTw2OCJwVODZwbPDV4YvDR4ZfDa4I3BW4N3Bu8NPhh8NPhk8Nngi8FpUvpV6a7SPaWqyaSeTCrKpKZMqsqkrkwqy6S2TKrL" +
+  "pL5MKsykxkyqzKTOTCrNpNZMqs2k3kwqzqTmTJ061lQ22Uyzbe6IcfAf//l//he31iH0e36jc/366A4jzfG19RUOTSXDzZbEwEwi" +
+  "YEL8S4h+CbEvIfIlxL2EqJcQ8xIiXkK8S4h2CbEuIdIlxLmEKJcQ4xIiXEJ8S4huCWmqhNVUQmkqoTSVUJpKKE0lVD2pppKsmlJN" +
+  "JVl1pZpKsmpLNZVk1ZdqKsmqMdVUklVnqqkkq9ZUU0lWvammkqyaU03VstZUNgz9lk0l09A7P8k4tEEUzCQGJkTAhPiXEP0SYl9C" +
+  "5EuIewlRLyHmJUS8hHiXEO0SYl1CpEuIcwlRLiHGJUS4hPiWEN0S0lQJq6mE0lRCaSqhNJVQ1aTWVJJVUWpNJVlVpdZUklVZak0l" +
+  "WdWl1lSSVWFqTSVZVabWVJJVaWpNJVnVptZUklVxak0l2U4da6oafNy+6vSWTdUGLbvLTjt1U8TX+wMNa6qEKJgQAxMiYEL8S4h+" +
+  "CbEvIfIlxL2EqJcQ8xIiXkK8S4h2CbEuIdIlxLmEKJcQ4xIiXEJ8S4huCWmqhNVUQmkqoTSVUJpKqGpSTSVZFaWaSrKqSjWVZFWW" +
+  "airJqi7VVJJVYaqpJKvKVFNJVqWpppKsalNNJVkVp5pKsp061lQ1K/kjm6rNZg5NlQObOJgQBRNiYEIETIh/CdEvIfYlRL6EuJcQ" +
+  "9RJiXkLES4h3CdEuIdYlRLqEOJcQ5RJiXEKES4hvCdEtIU2VsJpKKE0llKYSqpZMqkk1lWxBRammkqyqUk0lWZWlmkqyqks1lWRV" +
+  "mGoqyaoy1VSSVWmqqSSr2lRTSVbFqaaSbKeONZVNab/lmkrGtHd+kjltgyiYSQxMiIAJ8S8h+iXEvoTIlxD3EqJeQsxLiHgJ8S4h" +
+  "2iXEuoRIlxDnEqJcQoxLiHAJ8S0huiWkqRJWUwmlqYTSVEJpKqGqSTWVZFWUairJqirVVJJVWaqpJKu6VFNJVoWpppKsKlNNJVmV" +
+  "pppKsqpNNZVkVZxqKsl26lhT1UTmj1xTtQnQYU2VY6E4mBAFE2JgQgRMiH8J0S8h9iVEvoS4lxD1EmJeQsRLiHcJ0S4h1iVEuoQ4" +
+  "lxDlEmJcQoRLiG8J0S0hTZWwmkooTSWUphKqltSaSrLqSV1Rl6yaUlfUJauu1BV1yaotdUVdsupLXVGXrBpTV9Qlq87UFXXJqjV1" +
+  "RV2y6k1dUZesmlNX1FvWmurHzoLvcLN0+exPpsHXZDeXaRAD8+EImBD/EqJfQuxLiHwJcS8h6iXEvISIlxDvEqJdQqxLiHQJcS4h" +
+  "yiXEuIQIlxDfEqJbQpoqYTWVUJpKKE0llKYSSlMJVU+qqSSrplRTSVZdqaaSrNpSTSVZ9aWaSrJqTDWVZNWZairJqjXVVJJVb6qp" +
+  "JKvmVFO1rDXVjx0f3/lJ5sdXOFxRzzFVFEyIgQkRMCH+JUS/hNiXEPkS4l5C1EuIeQkRLyHeJUS7hFiXEOkS4lxClEuIcQkRLiG+" +
+  "JUS3hDRVwmoqoTSVUJpKKE0lVDWpsz/Jqih19idZVaXO/iSrstTZn2RVlzr7k6wKU2d/klVl6uxPsipNnf1JVrWpsz/Jqjh19ifZ" +
+  "Th1rqpoK/ZFnf20KdTj7yyFWHEyIggkxMCECJsS/hOiXEPsSIl9C3EuIegkxLyHiJcS7hGiXEOsSIl1CnEuIcgkxLiHCJcS3hOiW" +
+  "kKZKWE0llKYSSlMJVUvq7E+y6kmtqSSrptSaSrLqSq2pJKu21JpKsupLrakkq8bUmkqy6kytqSSr1tSaSrLqTa2pJKvm1JqqZaWp" +
+  "dmxGnfxbTX6+/r3tGfUF9msqgfs7Ag8MHho8Mnhs8MTgqcEzg+cGLwxeGrwyeG3wxuCtwTuD9wYfDD4afDL4bPDFIE0lh3P6qnRX" +
+  "6Z5S1YQ1lf01FYU1lWVVFdZUllVZWFNZVnVhTWVZFYY1lWVVGdZUllVpWFNZVrVhTWVZFYc1lWU7daypair0x32Lb2enTaH2a6oF" +
+  "Dk2Vs60omBADEyJgQvxLiH4JsS8h8iXEvYSolxDzEiJeQrxLiHYJsS4h0iXEuYQolxDjEiJcQnxLiG4JaaqE1VRCaSqhNJVQmkqo" +
+  "alJNJVkVpZpKsqpKNZVkVZZqKsmqLtVUklVhqqkke61UnWFNZVtQa1hTWVa9YU1lWTWHNdWStaaqWdE/tKn+39//7a//++t/bL6D" +
+  "Y7/M9uGf/vLnv/6P//yXf8LJNqk69FaOr2JkQoRMiI8J0TEhNiZExoS4mBAVE2JiQkRMiIcJ0TAhFiZEwoQ4mBAFE2JgQgRMiH8J" +
+  "0S8h9iVEvoT0VsLqLaGdI+v/xiZ6S7JqCeeCllVPOBe0rJrCuaBl1RXOBS2rtnAuaFn1hXNBy6oxnAtaVp2p3pL9q9ZUb0lWvane" +
+  "kqyaU73VstZbNTnaeuvj/JEh176+dS4Yv13793/729/+9d9fvyj4e35Le2dnM8L6jgtv/zz3GnY2+GWByJkQNxOiZkLMTIiYCfEy" +
+  "IVomxMqESJkQJxOiZEKMTIiQCfExITrOkEV325/Y2OD6/wlkzIfjYkJUTIiJCRExIR4mpMISVoUJpcKEqiSTWlIVJltQT6rCJKum" +
+  "VIXl3q6lV+7uqjDZrtpSFSZZ9aUqTLJqTFWYZFdnuHjUnKkKk6xaUxUmWfWmKkyyak5VWNuTVmE1UvrfosI2s63veLJdhTX4vq+w" +
+  "hLiZEDUTYmZCxEyIlwnRMiFWJkTKhDiZECUTYmRChEyIjwnRscEPfYU1+HGByJgPx8WEqJgQExMiYkI8TEiFJawKE0qFCaXChFJh" +
+  "QlWTOnuUrIpSZ4+S7VRZ93ZVWO7uqjDZgtpSFSZZ9aUqTLJqTFWYZDtn1rdbVZhk1ZqqMMmqN1VhklVzqsJa9lOJO/yS985OzZr+" +
+  "t6iwzdDrDnfW6iqswWEVlhA3E6JmQsxMiJgJ8TIhWibEyoRImRAnE6JkQoxMiJAJ8TEhOibExoTImBAXE6JiQkxMiIgJ8TAhFZaw" +
+  "KkwoFSaUChNKhQlVTarCJKuiVIVJVlWpCpOsylIXwCSrutQFMMmqMHUBTLKqTF2ql6xKU5fqJava1KV6yao4dalesos677jJVVZY" +
+  "nTv2FTbfNiZOGH/9WWJ3nWtzgrrziTNULoz9X/7lv/6y8+6nP//zf1Gpf13PG1tuaKyEqJgQExMiYkI8TIiGCbEwIRImxMGEKJgQ" +
+  "AxMiYEL8S4h+CbEvIfIlxL2EqJcQ8xIiXkK8S4h2CWmshNVYQmksoTSWUBpLqGpSjSVZFaUaS7KqSjWWZFWWaizJqi7VWJJVYaqx" +
+  "JKvKVGNJVqWpxpKsalONJVkVpxpLsqs6n62xauz0Vyy6fucN0Xd2NmOu77jVTbe2avD1xPb1cj4OJkTBhBiYEAET4l9C9EuIfQmR" +
+  "LyHuJUS9hJiXEPES4l1CtEuIdQmRLiHOJUS5hBiXEOES4ltCdEtIUyWsphJKUwmlqYSqJXWFS7LqSV3hkqyaUle4JKuu1OmhZNWW" +
+  "Oj2UrPpSp4eSVWPq9FCy6kydHkpWranTQ8mqN3V6KFk1p04PW3a9eDR17qyns187dzraudPRzp2Odu50tHOno507He3c6WjnTkc7" +
+  "dzraudPRzp2Odu50tHOno507r3TrRLvGen9k52/GiN/xZdKu8xtcL2FxRBJyQBJyPBJyOBJyNBJyMBJyLBJyKBJyJBJyIBJyHBLy" +
+  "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" +
+  "5HqBH9a7iGFZPhzJEuJYQhRLiGEJESwhfiVEr4Q0U8JqJqE0k1CaSSjNJFQ1qWaS7CpKt6+ZGmjZbmdXM8kW1JVqJsmqLdVMklVf" +
+  "qpkkuxrzvvvBo1WZnqozTA3YdtUapgYsq94wNWBZNYepgWWvv34zd5wa+LlGdH9xM334U934/3fdjeX1D9ZdpLgk1k0Zftye2Vxy" +
+  "/Y2vBaLlPGX8eU1iZUKkTIiTCVEyIUYmRMiE+JgQHRNiY0JkTIiLDa43fUDFBvlf0rf3JnLmFnEzIWomxMyEiJkQLxOiZUKsTEih" +
+  "JaxCE0qhCaXQhFJoQtWcKjTJdu50919e5fnEycq393913LzRD9380WpUT1elero61dNVqp6uVvV01aqnq1c9XcXq6apRT1ePerqK" +
+  "1NPVpJ6uKvV0damnq0w97Wyyjqt5zrdcfbXZUrrxe2PoP+cMKmYmRMyEeJkQLRNiZUIMTIiACfEvIfolxL6EyJcQ9xKiXoP9GHqD" +
+  "/2gMXbaIivlnMDEhIibEw4RomBALEyJhQiotYVWaUCpNKJUmVMXhazSWVXX4Go3s/lqjzX/tH46h259So2rZJi9Bnaplm2TVqlq2" +
+  "SbbzahhDtyyVJltQj+qEUrJqUp1QSlZdqhNKya422Rj6zzUI+maVhp6bQdOaH12/BPh+XKOhaxtd7YfVFzhcEMshV1xNiKoJMTUh" +
+  "oiak5RLiZEKUTIiRCREyIT4mRMeE2DjD8YLYDMcLYvlwVEyIiQkRMSEeJkTDhFiYEAkTUmkJq9KEdo50Cx8qTbJUmlDVpFZpkl1F" +
+  "2boglju7lmSyBXWl+kuyakv1l2TVl+ovya7GbF0Qkyz9JVSlqf6SrGpT/SVZFaf6S7KrOnpBrIZI33JJ1oZUh2bKyVWcS4hyCTEu" +
+  "IcIlpJkSoltCbEuIbAlxLSGqJcS0hIiWEM9mODbTDMdmyocjWUIcS4hiCTEsIYIlxK+E6JWQZkpYzSSUZhJKMwlVS2qxJVn1pBZb" +
+  "ua9rsZU7u5pJtquuVDNJVm2pZpKs+lLNJNnVmK1mkizNJFSlqWaSrGpTzSRZFaeaSbKrOtZM7994WP11+9vD6gvs10wC93cEHhg8" +
+  "NHhk8NjgicFTg2cGzw1eGLw0eLXAoZnaax+aSXbIrW3zzuC9wQeDjwafDD4bfDFIM8mzZ1jd6K7SPaWqCWsm2+4qyrhmkp1NM9kW" +
+  "1BWaybJqC81kWfWFZrLsaszYTJa90S2oNDSTbUG1oZksq+LQTJZd1dFmqiHSN1wzvW9Dqv2aaYFDM+U4K8olxLiECJeQZkqIbgmx" +
+  "LSGyJcS1hKiWENMSIlpCPJvh2EwzHJspH45kCXEsIYolxLCECJYQvxKiV0KaKWE1k1CaSSjNJJRmEqqaVDNJdhVlq5lyZ1czyRbU" +
+  "lWomyaot1UySVV+qmSS7GrPVTJKlmYSqNNVMklVtqpkkq+JUM0l2VUebqYZI37KZ2pDq0Ew5uYpzCVEuIcYlRLiENFNCdEuIbQmR" +
+  "LSGuJUS1hJiWENES4tkMx2aa4dhM+XAkS4hjCVEsIYYlRLCE+JUQvRLSTAmrmYTSTEJpJqFqCWdzllVPOJuTfc3ZXKPdzq5mkueg" +
+  "rlQzSVZtqWaSrPpSzSTZ1ZitZpIszSRUpalmkqxqU80kWRWnmkmyqzraTDVE+pbN1IZUh2bKyVWcS4hyCTEuIcIlxLeE6JYQ2xIi" +
+  "W0JcS4hqCTEtIaIlxLMZjs00w7GZ8uFIlhDHEqJYQgxLiGAJ8SsheiWkmRJWMwmlmYTSTELVkmomyaon1Uy5r6uZcmdXM8l21ZVq" +
+  "JsmqLdVMklVfqpkkuxqz1UySpZmEqjTVTJJVbaqZJKviVDNJdlVHm6mGSPtm+jsftP3S27Jwx9C//Pn192DRq02jDhWUI6rIlRC3" +
+  "EqJWQsxKiFgJ8SohWiXEqoRIlRCnEqJUQoxKiFAzHCtohmMF5cOxKSEyJcSlhKiUEJMSIlJCPEpIBSWsChLaOTJ8CGdZtaQqSLar" +
+  "nlQF5b6uCsqdXRUk21VXqoIkq7ZUBUlWfakKkuxqzFYFSZYKEqrSVAVJVrWpCpKsilMVJNlVHa2gmnlt97KrO0b95gpqw7P9+Pn7" +
+  "nKhFroS4lRC1EmJWQsRKiFcJ0SohViVEqoQ4lRClEmJUQoSa4TB+3uAwfi4Px6bcJjIlxKWEqJQQkxIiUkI8SkgFJawKEkoFCWUV" +
+  "JFQtqQqSrHpSFZT7uipopuP4uW1XXakKkuegtlQFSVZ9qQqS7GrMOH5uWSpItqDSVAVJVrWpCpKsilMVJNlVnQ8ymslX6aSCfuuY" +
+  "ebcoajO8tNr3psxf/35No/dT5gKxL6eCkS8h7iVEvYSUVELES4h3CdEuIdYlRLqEOJcQ5Rrsp8wb/P6UMw7OD/607k0UTIiBCREw" +
+  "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";
+
+
+// Lê a folha do RDO do jeito que está preenchida na tela
+function lerFolhaDoRdoPreenchida() {
+  return {
+    numeroDoRdo: proximoNumeroDoRdo(),
+    data: textoDoCampoDaSeguranca("campo-data-do-rdo"),
+    cliente: textoDoCampoDaSeguranca("campo-cliente-do-rdo"),
+    local: textoDoCampoDaSeguranca("campo-local-do-rdo"),
+    obra: textoDoCampoDaSeguranca("campo-obra-do-rdo"),
+    contrato: textoDoCampoDaSeguranca("campo-contrato-do-rdo"),
+    dataAssinaturaContrato:
+      textoDoCampoDaSeguranca("campo-assinatura-contrato-do-rdo"),
+    dataConclusaoContratual:
+      textoDoCampoDaSeguranca("campo-conclusao-contratual-do-rdo"),
+    dataOrdemInicio: textoDoCampoDaSeguranca("campo-ordem-inicio-do-rdo"),
+    dataMobilizacao: textoDoCampoDaSeguranca("campo-mobilizacao-do-rdo"),
+    gestorContratual: textoDoCampoDaSeguranca("campo-gestor-contratual-do-rdo"),
+    engenheiroResidente:
+      textoDoCampoDaSeguranca("campo-engenheiro-residente-do-rdo"),
+    gestorCliente: textoDoCampoDaSeguranca("campo-gestor-cliente-do-rdo"),
+    representantesCliente:
+      textoDoCampoDaSeguranca("campo-representantes-cliente-do-rdo"),
+    efetivoIndireto: lerListaDoFormularioDoRdo("efetivo-indireto", "funcao"),
+    efetivoDireto: lerListaDoFormularioDoRdo("efetivo-direto", "funcao"),
+    equipamentos: lerListaDoFormularioDoRdo("equipamentos", "equipamento"),
+    atividades: lerAtividadesDoFormularioDoRdo(),
+    conferidoPor: textoDoCampoDaSeguranca("campo-conferido-do-rdo"),
+    pendencia: textoDoCampoDaSeguranca("campo-pendencia-do-rdo"),
+    observacoesContratada:
+      textoDoCampoDaSeguranca("campo-observacoes-contratada-do-rdo"),
+    observacoesCliente:
+      textoDoCampoDaSeguranca("campo-observacoes-cliente-do-rdo"),
+    chuvaNoiteAnteriorMm:
+      numeroDoCampoDaAdministracao("campo-chuva-noite-anterior-do-rdo"),
+    chuvaManhaMm: numeroDoCampoDaAdministracao("campo-chuva-manha-do-rdo"),
+    chuvaTardeMm: numeroDoCampoDaAdministracao("campo-chuva-tarde-do-rdo"),
+    condicoesDoTempo: lerCondicoesDoTempoDoRdo(),
+    acidentesComAfastamento: numeroDoCampoDaAdministracao(
+      "campo-acidentes-com-afastamento-do-rdo"),
+    acidentesSemAfastamento: numeroDoCampoDaAdministracao(
+      "campo-acidentes-sem-afastamento-do-rdo"),
+    horarioSegundaAQuinta:
+      textoDoCampoDaSeguranca("campo-horario-segunda-a-quinta-do-rdo"),
+    horarioSextaFeira:
+      textoDoCampoDaSeguranca("campo-horario-sexta-feira-do-rdo"),
+    situacaoDoDia: textoDoCampoDaSeguranca("campo-situacao-do-rdo"),
+    fotos: imagensDasFotosPendentes(fotosPendentesDoRdo),
+    nomesDasFotos: nomesDasFotosPendentes(fotosPendentesDoRdo)
+  };
+}
+
+// Data da folha como número da planilha, para as fórmulas valerem
+function dataParaPlanilhaDoRdo(data) {
+  var partes = String(data || "").split("-").map(Number);
+  if (partes.length != 3 || partes.some(isNaN)) return "";
+  return Math.round((Date.UTC(partes[0], partes[1] - 1, partes[2]) -
+    Date.UTC(1899, 11, 30)) / 86400000);
+}
+
+// Fórmula do modelo com o resultado já calculado, sem chegar zerada
+function formulaDaPlanilhaDoRdo(formula, resultado) {
+  return { formulaDaPlanilha: formula, resultadoCalculado: resultado };
+}
+
+// Chuva com vírgula decimal, como se escreve na planilha
+function chuvaParaPlanilhaDoRdo(valor) {
+  return String(Number(valor) || 0).replace(".", ",") + "mm/m²";
+}
+
+// Quebra um texto longo em linhas do tamanho da planilha
+function linhasDeTextoParaPlanilhaDoRdo(texto, tamanhoDaLinha) {
+  var linhas = [];
+  String(texto || "").split("\n").forEach(function (paragrafo) {
+    var resto = paragrafo.trim();
+    if (!resto) return;
+    while (resto.length > tamanhoDaLinha) {
+      var corte = resto.lastIndexOf(" ", tamanhoDaLinha);
+      if (corte < 20) corte = tamanhoDaLinha;
+      linhas.push(resto.slice(0, corte).trim());
+      resto = resto.slice(corte).trim();
+    }
+    if (resto) linhas.push(resto);
+  });
+  return linhas;
+}
+
+// Células da planilha modelo que recebem os dados da folha
+function celulasDaPlanilhaDoRdoPreenchida(folha) {
+  var celulas = {};
+  function por(referencia, valor) { celulas[referencia] = valor; }
+  // Sem logo da empresa, como pedido
+  por("B2", ""); por("AJ2", "");
+  por("B6", "CLIENTE: " + folha.cliente);
+  por("B7", "LOCAL: " + folha.local);
+  por("B8", "OBRA: " + folha.obra);
+  por("B9", "CONTRATO Nº: " + folha.contrato);
+  // Número fora da área impressa, para não aparecer na faixa do título
+  por("AX5", "");
+  por("AZ5", folha.numeroDoRdo);
+  por("AP6", formulaDaPlanilhaDoRdo("AZ5", folha.numeroDoRdo));
+  var dataDoRdoNaPlanilha = dataParaPlanilhaDoRdo(folha.data);
+  por("AP7", dataDoRdoNaPlanilha);
+  por("AP8", dataDoRdoNaPlanilha === "" ? "" :
+    formulaDaPlanilhaDoRdo('LOWER(TEXT(AP7,"DDDD"))',
+      diaDaSemanaDoRdo(folha.data).toLowerCase()));
+  por("O11", dataParaPlanilhaDoRdo(folha.dataAssinaturaContrato));
+  por("O12", dataParaPlanilhaDoRdo(folha.dataConclusaoContratual));
+  por("O13", dataParaPlanilhaDoRdo(folha.dataOrdemInicio));
+  por("O14", dataParaPlanilhaDoRdo(folha.dataMobilizacao));
+  var dias = diasDecorridosDoRdo(folha);
+  por("O15", formulaDaPlanilhaDoRdo(
+    'IFERROR((AP7-O11)&" dias",0)', dias === "" ? 0 : dias + " dias"));
+  // Data das assinaturas acompanhando a data do RDO
+  por("D159", dataDoRdoNaPlanilha === "" ? "" :
+    formulaDaPlanilhaDoRdo("AP7", dataDoRdoNaPlanilha));
+  por("AB159", dataDoRdoNaPlanilha === "" ? "" :
+    formulaDaPlanilhaDoRdo("AP7", dataDoRdoNaPlanilha));
+  por("L17", folha.gestorContratual);
+  por("L18", folha.engenheiroResidente);
+  por("L19", folha.gestorCliente);
+  por("L20", folha.representantesCliente);
+  por("AC11", chuvaParaPlanilhaDoRdo(folha.chuvaNoiteAnteriorMm));
+  por("AC12", chuvaParaPlanilhaDoRdo(folha.chuvaManhaMm));
+  por("AC13", chuvaParaPlanilhaDoRdo(folha.chuvaTardeMm));
+  por("AC15", folha.acidentesComAfastamento);
+  por("AC16", folha.acidentesSemAfastamento);
+  por("AP15", folha.horarioSegundaAQuinta);
+  por("AP16", folha.horarioSextaFeira);
+  // Condições do tempo: 1 na condição marcada de cada período
+  var colunasDoTempo = { manha: "AP", tarde: "AS", noiteAnterior: "AV" };
+  var linhasDoTempo = { "Bom": 11, "Reflexo da chuva": 12,
+    "Chuva pesada": 13 };
+  Object.keys(colunasDoTempo).forEach(function (periodo) {
+    Object.keys(linhasDoTempo).forEach(function (condicao) {
+      por(colunasDoTempo[periodo] + linhasDoTempo[condicao],
+        folha.condicoesDoTempo[periodo] == condicao ? 1 : "");
+    });
+  });
+  // Efetivo e equipamentos nas células de quantidade do modelo
+  var mapaIndireto = { "gerente de projetos": "J25",
+    "tecnico de seguranca do trabalho": "T25",
+    "tecnico de seg. do trab.": "T25", "engenheiro eletricista": "J26",
+    "almoxarife": "T26", "engenheiro civil": "J27", "topografo": "T27",
+    "administrador": "J28", "zelador": "T28",
+    "assistente administrativo": "J29", "assistente tecnico": "J30" };
+  var mapaDireto = { "encarregado civil": "T36", "oficial armador": "T37",
+    "carpinteiro": "T38", "pedreiro": "T39", "pintor": "T40",
+    "servente": "T41", "montador eletromecanico": "AD39",
+    "encarregado de eletrica": "AD36", "encarregado de eletrom.": "AD37",
+    "auxiliar de montagem": "AD38", "motorista": "AX36",
+    "operador de maquinas": "AX37" };
+  // Função com nome escrito na linha dela, onde o modelo vem em branco
+  var mapaDiretoComNome = { "eletricista": ["AF36", "AN36"] };
+  var mapaEquipamentos = { "caminhao cacamba": "J66",
+    "caminhao munck": "T66", "container escritorio": "J67",
+    "container escritorios": "J67", "container almoxarifado": "J68",
+    "container almoxarifados": "J68", "container wc": "J69",
+    "container wcs": "J69", "escavadeira": "J70", "betoneira": "J71",
+    "betoneira 400lt": "J71", "gerador": "J72", "gerador 3 kva": "J72",
+    "guindaste": "T67", "plataforma elevatoria": "T68", "pta": "T68",
+    "onibus": "J74", "pick-up": "J75", "veiculo leve": "J79",
+    "estacao total": "J76", "tendas": "J78",
+    "vibrador de concreto": "J80", "compactador": "J81",
+    "compactador tipo sapo": "J81", "retroescavadeira": "J77" };
+  function preencherLista(lista, campoDoNome, mapa, vagasLivres,
+      mapaComNome) {
+    var vaga = 0;
+    (lista || []).forEach(function (item) {
+      var chave = normalizarTextoDoColaborador(item[campoDoNome]);
+      if (mapaComNome && mapaComNome[chave]) {
+        por(mapaComNome[chave][0], item[campoDoNome]);
+        por(mapaComNome[chave][1], item.quantidade);
+        return;
+      }
+      if (mapa[chave]) { por(mapa[chave], item.quantidade); return; }
+      if (vaga < vagasLivres.length) {
+        por(vagasLivres[vaga][0], item[campoDoNome]);
+        por(vagasLivres[vaga][1], item.quantidade);
+        vaga++;
+      }
+    });
+  }
+  preencherLista(folha.efetivoIndireto, "funcao", mapaIndireto,
+    [["V25", "AD25"], ["V26", "AD26"], ["V27", "AD27"], ["V28", "AD28"],
+     ["V29", "AD29"], ["V30", "AD30"]]);
+  preencherLista(folha.efetivoDireto, "funcao", mapaDireto,
+    [["B41", "J41"], ["B42", "J42"], ["L42", "T42"], ["L43", "T43"],
+     ["L44", "T44"], ["L45", "T45"], ["L46", "T46"], ["L47", "T47"]],
+    mapaDiretoComNome);
+  preencherLista(folha.equipamentos, "equipamento", mapaEquipamentos,
+    [["L69", "T69"], ["L70", "T70"], ["L71", "T71"], ["L72", "T72"],
+     ["L73", "T73"], ["L74", "T74"], ["L75", "T75"], ["L76", "T76"]]);
+  // Totais do modelo já calculados, para não chegarem zerados
+  function numeroDaCelula(referencia) {
+    var valor = celulas[referencia];
+    if (valor && typeof valor == "object") valor = valor.resultadoCalculado;
+    return Number(valor) || 0;
+  }
+  function somarFaixaDaPlanilha(coluna, linhaInicial, linhaFinal) {
+    var total = 0;
+    for (var linha = linhaInicial; linha <= linhaFinal; linha++) {
+      total += numeroDaCelula(coluna + linha);
+    }
+    return total;
+  }
+  function porTotal(referencia, formula, resultado) {
+    por(referencia, formulaDaPlanilhaDoRdo(formula, resultado));
+    return resultado;
+  }
+  var totalIndireta = porTotal("AD31",
+    "SUM(J25:K30,T25:U30,AD25:AE30)",
+    somarFaixaDaPlanilha("J", 25, 30) + somarFaixaDaPlanilha("T", 25, 30) +
+    somarFaixaDaPlanilha("AD", 25, 30));
+  var totalIndiretaSub = porTotal("AX31",
+    "SUM(AN25:AO30,AX25:AY30)", 0);
+  var totalCanteiro = porTotal("J35", "SUM(J36:K42)",
+    somarFaixaDaPlanilha("J", 36, 42));
+  var totalObrasCivis = porTotal("T35", "SUM(T36:U54)",
+    somarFaixaDaPlanilha("T", 36, 54));
+  var totalMontagem = porTotal("AD35", "SUM(AD36:AE60)",
+    somarFaixaDaPlanilha("AD", 36, 60));
+  var totalEletricas = porTotal("AN35", "SUM(AN36:AO60)",
+    somarFaixaDaPlanilha("AN", 36, 60));
+  var totalTerraplenagem = porTotal("AX35", "SUM(AX36:AY46)",
+    somarFaixaDaPlanilha("AX", 36, 46));
+  var totalDireta = porTotal("AN61",
+    "SUM(J35,J43,J48,J55,T35,T54,AD35,AN35)",
+    totalCanteiro + numeroDaCelula("J43") + numeroDaCelula("J48") +
+    numeroDaCelula("J55") + totalObrasCivis + numeroDaCelula("T54") +
+    totalMontagem + totalEletricas);
+  var totalDiretaSub = porTotal("AX61", "SUM(AX35,AX47,AX56)",
+    totalTerraplenagem + numeroDaCelula("AX47") +
+    numeroDaCelula("AX56"));
+  var resumoIndireta = porTotal("AP18", "SUM(AD31,AX31)",
+    totalIndireta + totalIndiretaSub);
+  var resumoDireta = porTotal("AP19", "SUM(AN61,AX61)",
+    totalDireta + totalDiretaSub);
+  porTotal("AP20", "SUM(AP18:AY19)", resumoIndireta + resumoDireta);
+  porTotal("AP21", "AX61", totalDiretaSub);
+  var totalEquipamentosCivis = porTotal("J65", "SUM(J66:K81)",
+    somarFaixaDaPlanilha("J", 66, 81));
+  var totalEquipamentosMontagem = porTotal("T65", "SUM(T66:U81)",
+    somarFaixaDaPlanilha("T", 66, 81));
+  var totalEquipamentosEletricas = porTotal("AD65", "SUM(AD66:AE81)",
+    somarFaixaDaPlanilha("AD", 66, 81));
+  var totalEquipamentosTerraplenagem = porTotal("AN65",
+    "SUM(AN66:AO81)", somarFaixaDaPlanilha("AN", 66, 81));
+  var totalEquipamentosVigilancia = porTotal("AX65", "SUM(AX66:AY81)",
+    somarFaixaDaPlanilha("AX", 66, 81));
+  var totalEquipamentos = porTotal("AD82", "SUM(J65,T65,AD65)",
+    totalEquipamentosCivis + totalEquipamentosMontagem +
+    totalEquipamentosEletricas);
+  var totalEquipamentosSub = porTotal("AX82", "SUM(AN65,AX65)",
+    totalEquipamentosTerraplenagem + totalEquipamentosVigilancia);
+  porTotal("AP83", "SUM(AD82,AX82)",
+    totalEquipamentos + totalEquipamentosSub);
+  // Atividades em faixa inteira, de ponta a ponta da folha
+  var linhasDasAtividades = [];
+  folha.atividades.forEach(function (atividade) {
+    // Equipe em maiúsculas e atividade inteira numa linha só
+    var textoDaAtividade = [
+      atividade.equipe ? atividade.equipe.toUpperCase() : "",
+      atividade.servico,
+      atividade.percentualDeAvanco
+        ? "% de avanço: " + atividade.percentualDeAvanco + "%" : "",
+      atividade.descricao].filter(Boolean).join(" - ");
+    linhasDeTextoParaPlanilhaDoRdo(textoDaAtividade, 139)
+      .forEach(function (linha, posicaoDaLinha) {
+        // Continuação recuada; próxima atividade na linha abaixo dela
+        linhasDasAtividades.push(posicaoDaLinha ? "  " + linha : linha);
+      });
+  });
+  linhasDasAtividades.slice(0, 26).forEach(function (linha, posicao) {
+    por("B" + (87 + posicao), linha);
+  });
+  // Observações, com situação, conferente e pendência junto
+  var observacoes = linhasDeTextoParaPlanilhaDoRdo(
+    folha.observacoesContratada, 132);
+  var complementosDasObservacoes = [];
+  if (folha.situacaoDoDia) {
+    complementosDasObservacoes.push(
+      "Situação do dia: " + folha.situacaoDoDia);
+  }
+  if (folha.conferidoPor) {
+    complementosDasObservacoes.push("Quem conferiu: " + folha.conferidoPor);
+  }
+  if (folha.pendencia) {
+    complementosDasObservacoes.push("Pendência: " + folha.pendencia);
+  }
+  if (complementosDasObservacoes.length) {
+    observacoes = observacoes.concat(linhasDeTextoParaPlanilhaDoRdo(
+      complementosDasObservacoes.join(" | "), 132));
+  }
+  observacoes.slice(0, 4).forEach(function (linha, posicao) {
+    por("B" + (117 + posicao), linha);
+  });
+  linhasDeTextoParaPlanilhaDoRdo(folha.observacoesCliente, 132)
+    .slice(0, 4).forEach(function (linha, posicao) {
+      por("B" + (122 + posicao), linha);
+    });
+  // Nome de cada foto embaixo do espaço dela
+  var descricoesDasFotos = ["B136", "Q136", "AH136", "B146", "Q146", "AH146"];
+  folha.fotos.slice(0, 6).forEach(function (foto, posicao) {
+    por(descricoesDasFotos[posicao],
+      folha.nomesDasFotos[posicao] || "DESCRIÇÃO");
+  });
+  return celulas;
+}
+
+// Escreve um valor numa célula do XML, mantendo o estilo do modelo
+function escreverCelulaNaPlanilhaDoRdo(xmlDaPlanilha, referencia, valor) {
+  function escapar(texto) {
+    return String(texto).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  var numeroDaLinha = referencia.match(/\d+$/)[0];
+  var expressaoDaCelula = new RegExp(
+    '<c r="' + referencia + '"([^>]*?)(/>|>[\\s\\S]*?</c>)');
+  var encontrada = xmlDaPlanilha.match(expressaoDaCelula);
+  var estilo = "";
+  if (encontrada) {
+    var estiloEncontrado = encontrada[1].match(/ s="(\d+)"/);
+    if (estiloEncontrado) estilo = ' s="' + estiloEncontrado[1] + '"';
+  }
+  var novaCelula;
+  if (valor && typeof valor == "object" && valor.formulaDaPlanilha) {
+    var resultado = valor.resultadoCalculado;
+    novaCelula = '<c r="' + referencia + '"' + estilo +
+      (typeof resultado == "string" ? ' t="str"' : "") + "><f>" +
+      escapar(valor.formulaDaPlanilha) + "</f><v>" +
+      escapar(resultado) + "</v></c>";
+  } else if (valor === "" || valor === null || valor === undefined) {
+    novaCelula = '<c r="' + referencia + '"' + estilo + "/>";
+  } else if (typeof valor == "number") {
+    novaCelula = '<c r="' + referencia + '"' + estilo + "><v>" +
+      valor + "</v></c>";
+  } else {
+    novaCelula = '<c r="' + referencia + '"' + estilo +
+      ' t="inlineStr"><is><t xml:space="preserve">' + escapar(valor) +
+      "</t></is></c>";
+  }
+  if (encontrada) return xmlDaPlanilha.replace(expressaoDaCelula, novaCelula);
+  // Célula nova entra na linha dela, na ordem das colunas
+  var expressaoDaLinha = new RegExp(
+    '(<row r="' + numeroDaLinha + '"[^>]*>)([\\s\\S]*?)(</row>)');
+  var linha = xmlDaPlanilha.match(expressaoDaLinha);
+  if (!linha) return xmlDaPlanilha;
+  function numeroDaColuna(referenciaDaCelula) {
+    var letras = referenciaDaCelula.match(/^[A-Z]+/)[0];
+    var numero = 0;
+    for (var i = 0; i < letras.length; i++) {
+      numero = numero * 26 + letras.charCodeAt(i) - 64;
+    }
+    return numero;
+  }
+  var celulasDaLinha = linha[2].match(/<c r="[A-Z]+\d+"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || [];
+  var posicao = celulasDaLinha.findIndex(function (celula) {
+    return numeroDaColuna(celula.match(/r="([A-Z]+\d+)"/)[1]) >
+      numeroDaColuna(referencia);
+  });
+  if (posicao < 0) celulasDaLinha.push(novaCelula);
+  else celulasDaLinha.splice(posicao, 0, novaCelula);
+  return xmlDaPlanilha.replace(expressaoDaLinha,
+    linha[1] + celulasDaLinha.join("") + linha[3]);
+}
+
+// Abre o zip da planilha modelo embutida
+async function abrirPlanilhaModeloDoRdo() {
+  var textoDecodificado = atob(planilhaEmBrancoDoRdoEmExcel);
+  var bytes = new Uint8Array(textoDecodificado.length);
+  for (var i = 0; i < textoDecodificado.length; i++) {
+    bytes[i] = textoDecodificado.charCodeAt(i);
+  }
+  var visao = new DataView(bytes.buffer);
+  var fimDoDiretorio = bytes.length - 22;
+  while (fimDoDiretorio > 0 &&
+      visao.getUint32(fimDoDiretorio, true) != 0x06054b50) {
+    fimDoDiretorio--;
+  }
+  var quantidade = visao.getUint16(fimDoDiretorio + 10, true);
+  var posicao = visao.getUint32(fimDoDiretorio + 16, true);
+  var arquivos = [];
+  for (var indice = 0; indice < quantidade; indice++) {
+    var metodo = visao.getUint16(posicao + 10, true);
+    var tamanhoComprimido = visao.getUint32(posicao + 20, true);
+    var tamanhoDoNome = visao.getUint16(posicao + 28, true);
+    var tamanhoExtra = visao.getUint16(posicao + 30, true);
+    var tamanhoDoComentario = visao.getUint16(posicao + 32, true);
+    var posicaoLocal = visao.getUint32(posicao + 42, true);
+    var nome = new TextDecoder().decode(
+      bytes.slice(posicao + 46, posicao + 46 + tamanhoDoNome));
+    var inicioDosDados = posicaoLocal + 30 +
+      visao.getUint16(posicaoLocal + 26, true) +
+      visao.getUint16(posicaoLocal + 28, true);
+    var dadosComprimidos = bytes.slice(
+      inicioDosDados, inicioDosDados + tamanhoComprimido);
+    var dados = dadosComprimidos;
+    if (metodo == 8) {
+      var fluxo = new Blob([dadosComprimidos]).stream()
+        .pipeThrough(new DecompressionStream("deflate-raw"));
+      dados = new Uint8Array(await new Response(fluxo).arrayBuffer());
+    }
+    arquivos.push({ nome: nome, dados: dados });
+    posicao += 46 + tamanhoDoNome + tamanhoExtra + tamanhoDoComentario;
+  }
+  return arquivos;
+}
+
+// Fecha o zip da planilha preenchida, sem compressão
+function fecharPlanilhaDoRdoEmZip(arquivos) {
+  var codificador = new TextEncoder();
+  var partes = [];
+  var diretorio = [];
+  var posicao = 0;
+  arquivos.forEach(function (arquivo) {
+    var nome = codificador.encode(arquivo.nome);
+    var dados = typeof arquivo.dados == "string"
+      ? codificador.encode(arquivo.dados) : arquivo.dados;
+    var crc = calcularCrc32(dados);
+    var cabecalho = new DataView(new ArrayBuffer(30));
+    cabecalho.setUint32(0, 0x04034b50, true);
+    cabecalho.setUint16(4, 20, true);
+    cabecalho.setUint32(14, crc, true);
+    cabecalho.setUint32(18, dados.length, true);
+    cabecalho.setUint32(22, dados.length, true);
+    cabecalho.setUint16(26, nome.length, true);
+    partes.push(new Uint8Array(cabecalho.buffer), nome, dados);
+    var registro = new DataView(new ArrayBuffer(46));
+    registro.setUint32(0, 0x02014b50, true);
+    registro.setUint16(4, 20, true);
+    registro.setUint16(6, 20, true);
+    registro.setUint32(16, crc, true);
+    registro.setUint32(20, dados.length, true);
+    registro.setUint32(24, dados.length, true);
+    registro.setUint16(28, nome.length, true);
+    registro.setUint32(42, posicao, true);
+    diretorio.push(new Uint8Array(registro.buffer), nome);
+    posicao += 30 + nome.length + dados.length;
+  });
+  var tamanhoDoDiretorio = diretorio.reduce(function (total, parte) {
+    return total + parte.length;
+  }, 0);
+  var fim = new DataView(new ArrayBuffer(22));
+  fim.setUint32(0, 0x06054b50, true);
+  fim.setUint16(8, arquivos.length, true);
+  fim.setUint16(10, arquivos.length, true);
+  fim.setUint32(12, tamanhoDoDiretorio, true);
+  fim.setUint32(16, posicao, true);
+  return new Blob(partes.concat(diretorio, [new Uint8Array(fim.buffer)]),
+    { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+
+// Texto de um arquivo da planilha, venha em bytes ou já em texto
+function textoDoArquivoDaPlanilhaDoRdo(arquivo) {
+  if (!arquivo) return "";
+  return typeof arquivo.dados == "string"
+    ? arquivo.dados : new TextDecoder().decode(arquivo.dados);
+}
+
+// Fotos da folha dentro dos espaços do registro fotográfico
+function fotosNaPlanilhaDoRdo(arquivos, folha) {
+  var nomesDasFotos = folha.nomesDasFotos || [];
+  function nomeDaFoto(posicao) {
+    return nomesDasFotos[posicao] || "foto " + (posicao + 1);
+  }
+  var fotosDeFora = [];
+  var fotos = (folha.fotos || []).map(function (foto, posicao) {
+    return { imagem: String(foto || ""), posicao: posicao };
+  });
+  fotos.slice(6).forEach(function (foto) {
+    fotosDeFora.push({ posicao: foto.posicao, nome: nomeDaFoto(foto.posicao) });
+  });
+  var espacos = [[1, 126, 15, 135], [16, 126, 32, 135], [33, 126, 50, 135],
+    [1, 136, 15, 145], [16, 136, 32, 145], [33, 136, 50, 145]];
+  var ligacoes = "";
+  var ancoras = "";
+  var extensoesUsadas = {};
+  fotos.slice(0, 6).forEach(function (foto) {
+    var posicao = foto.posicao;
+    try {
+      var partes = foto.imagem.match(
+        /^data:image\/(jpeg|jpg|png);base64,([\s\S]+)$/);
+      if (!partes) throw new Error("foto sem imagem válida");
+      var extensao = partes[1] == "png" ? "png" : "jpg";
+      var textoDecodificado = atob(partes[2].replace(/\s/g, ""));
+      if (!textoDecodificado.length) throw new Error("foto vazia");
+      var bytesDaFoto = new Uint8Array(textoDecodificado.length);
+      for (var i = 0; i < textoDecodificado.length; i++) {
+        bytesDaFoto[i] = textoDecodificado.charCodeAt(i);
+      }
+      var nomeDoArquivo = "foto-do-rdo-" + (posicao + 1) + "." + extensao;
+      arquivos.push({ nome: "xl/media/" + nomeDoArquivo,
+        dados: bytesDaFoto });
+      extensoesUsadas[extensao] = true;
+      ligacoes += '<Relationship Id="rIdFoto' + (posicao + 1) +
+        '" Type="http://schemas.openxmlformats.org/officeDocument/2006/' +
+        'relationships/image" Target="../media/' + nomeDoArquivo + '"/>';
+      var espaco = espacos[posicao];
+      ancoras += "<xdr:twoCellAnchor><xdr:from><xdr:col>" + espaco[0] +
+        "</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>" + espaco[1] +
+        "</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>" +
+        espaco[2] + "</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>" +
+        espaco[3] + "</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>" +
+        '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (3000 + posicao) +
+        '" name="Foto do RDO ' + (posicao + 1) + '"/><xdr:cNvPicPr>' +
+        '<a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+        '<xdr:blipFill><a:blip r:embed="rIdFoto' + (posicao + 1) +
+        '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+        "<xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/>" +
+        '</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>' +
+        "</xdr:pic><xdr:clientData/></xdr:twoCellAnchor>";
+    } catch (erro) {
+      // Foto com problema fica de fora, sem derrubar o Excel inteiro
+      fotosDeFora.push({ posicao: posicao, nome: nomeDaFoto(posicao) });
+    }
+  });
+  fotosDeFora.sort(function (primeira, segunda) {
+    return primeira.posicao - segunda.posicao;
+  });
+  var nomesDeFora = fotosDeFora.map(function (foto) { return foto.nome; });
+  if (!ancoras) return nomesDeFora;
+  arquivos.push({ nome: "xl/drawings/_rels/drawing1.xml.rels", dados:
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/' +
+    '2006/relationships">' + ligacoes + "</Relationships>" });
+  var desenho = arquivos.find(function (arquivo) {
+    return arquivo.nome == "xl/drawings/drawing1.xml";
+  });
+  if (desenho) {
+    var xmlDoDesenho = textoDoArquivoDaPlanilhaDoRdo(desenho);
+    if (xmlDoDesenho.indexOf("xmlns:r=") < 0) {
+      xmlDoDesenho = xmlDoDesenho.replace("<xdr:wsDr ",
+        '<xdr:wsDr xmlns:r="http://schemas.openxmlformats.org/' +
+        'officeDocument/2006/relationships" ');
+    }
+    desenho.dados = xmlDoDesenho.replace("</xdr:wsDr>", ancoras + "</xdr:wsDr>");
+  }
+  var tipos = arquivos.find(function (arquivo) {
+    return arquivo.nome == "[Content_Types].xml";
+  });
+  if (tipos) {
+    var xmlDosTipos = textoDoArquivoDaPlanilhaDoRdo(tipos);
+    Object.keys(extensoesUsadas).forEach(function (extensao) {
+      if (xmlDosTipos.indexOf('Extension="' + extensao + '"') < 0) {
+        xmlDosTipos = xmlDosTipos.replace("</Types>",
+          '<Default Extension="' + extensao + '" ContentType="image/' +
+          (extensao == "png" ? "png" : "jpeg") + '"/></Types>');
+      }
+    });
+    tipos.dados = xmlDosTipos;
+  }
+  return nomesDeFora;
+}
+
+// Atividades e observações à esquerda, com quebra, nas faixas do modelo
+function ajustarTextoDasAtividadesEObservacoesNaPlanilhaDoRdo(
+    arquivos, xmlDaPlanilha) {
+  var arquivoDeEstilos = arquivos.find(function (arquivo) {
+    return arquivo.nome == "xl/styles.xml";
+  });
+  if (!arquivoDeEstilos) return xmlDaPlanilha;
+  var xmlDosEstilos = textoDoArquivoDaPlanilhaDoRdo(arquivoDeEstilos);
+  var parteDosEstilos = xmlDosEstilos.match(
+    /<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/);
+  if (!parteDosEstilos) return xmlDaPlanilha;
+  var estilos = parteDosEstilos[2].match(
+    /<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g) || [];
+  var estilosAjustados = {};
+  var parteDasFontes = xmlDosEstilos.match(
+    /<fonts count="(\d+)"([^>]*)>([\s\S]*?)<\/fonts>/);
+  var fontes = parteDasFontes ? parteDasFontes[3].match(
+    /<font>[\s\S]*?<\/font>/g) || [] : [];
+  var parteDosFormatos = xmlDosEstilos.match(
+    /<numFmts count="(\d+)">([\s\S]*?)<\/numFmts>/);
+  // Mesmo estilo, com a data em dia/mês/ano
+  function estiloDeData(indiceOriginal) {
+    var chave = "data" + indiceOriginal;
+    if (estilosAjustados[chave] !== undefined) return estilosAjustados[chave];
+    var clone = estilos[indiceOriginal];
+    if (!clone) return indiceOriginal;
+    clone = clone.replace(/numFmtId="\d+"/, 'numFmtId="170"')
+      .replace(/\sapplyNumberFormat="[^"]*"/, "");
+    clone = /\/>$/.test(clone)
+      ? clone.replace(/\/>$/, ' applyNumberFormat="1"/>')
+      : clone.replace(/^(<xf\b[^>]*?)>/, '$1 applyNumberFormat="1">');
+    estilos.push(clone);
+    estilosAjustados[chave] = estilos.length - 1;
+    return estilosAjustados[chave];
+  }
+  // Mesmo estilo, com fonte menor para o total caber na célula
+  function estiloDeTotalGrande(indiceOriginal, tamanhoDaFonte) {
+    var chave = "total" + tamanhoDaFonte + "-" + indiceOriginal;
+    if (estilosAjustados[chave] !== undefined) return estilosAjustados[chave];
+    var clone = estilos[indiceOriginal];
+    if (!clone || !fontes.length) return indiceOriginal;
+    var fonteOriginal = Number((clone.match(/fontId="(\d+)"/) || [])[1]);
+    var fonte = fontes[fonteOriginal];
+    if (!fonte) return indiceOriginal;
+    fontes.push(fonte.replace(/<sz val="[^"]*"\/>/,
+      '<sz val="' + tamanhoDaFonte + '"/>'));
+    clone = clone.replace(/fontId="\d+"/,
+      'fontId="' + (fontes.length - 1) + '"');
+    if (!/applyFont=/.test(clone)) {
+      clone = /\/>$/.test(clone)
+        ? clone.replace(/\/>$/, ' applyFont="1"/>')
+        : clone.replace(/^(<xf\b[^>]*?)>/, '$1 applyFont="1">');
+    }
+    estilos.push(clone);
+    estilosAjustados[chave] = estilos.length - 1;
+    return estilosAjustados[chave];
+  }
+  // Mesmo estilo do modelo, só com o texto à esquerda e quebrando a linha
+  function estiloAjustado(indiceOriginal) {
+    if (estilosAjustados[indiceOriginal] !== undefined) {
+      return estilosAjustados[indiceOriginal];
+    }
+    var clone = estilos[indiceOriginal];
+    if (!clone) return indiceOriginal;
+    clone = clone.replace(/\sapplyAlignment="[^"]*"/, "");
+    var alinhamento = '<alignment horizontal="left" vertical="center" ' +
+      'wrapText="1" indent="1"/>';
+    if (/\/>$/.test(clone)) {
+      clone = clone.replace(/\/>$/,
+        ' applyAlignment="1">' + alinhamento + "</xf>");
+    } else {
+      clone = clone.replace(/^(<xf\b[^>]*?)>/, '$1 applyAlignment="1">');
+      if (/<alignment\b[^>]*\/>/.test(clone)) {
+        clone = clone.replace(/<alignment\b[^>]*\/>/, alinhamento);
+      } else {
+        clone = clone.replace(/^(<xf\b[^>]*>)/, "$1" + alinhamento);
+      }
+    }
+    estilos.push(clone);
+    estilosAjustados[indiceOriginal] = estilos.length - 1;
+    return estilosAjustados[indiceOriginal];
+  }
+  function indiceDoEstiloDaCelula(referencia) {
+    var celula = xmlDaPlanilha.match(
+      new RegExp('<c r="' + referencia + '"([^>]*)>'));
+    var estilo = celula && celula[1].match(/\ss="(\d+)"/);
+    return estilo ? Number(estilo[1]) : null;
+  }
+  function aplicarEstiloAjustado(referencia, referenciaDoEstilo,
+      ajustarEstilo) {
+    var indiceOriginal = indiceDoEstiloDaCelula(
+      referenciaDoEstilo || referencia);
+    if (indiceOriginal === null) return;
+    var indiceNovo = (ajustarEstilo || estiloAjustado)(indiceOriginal);
+    xmlDaPlanilha = xmlDaPlanilha.replace(
+      new RegExp('<c r="' + referencia + '"([^>]*?)(/?)>'),
+      function (trecho, atributos, fechamento) {
+        return '<c r="' + referencia + '"' +
+          atributos.replace(/\ss="\d+"/, "") +
+          ' s="' + indiceNovo + '"' + fechamento + ">";
+      });
+  }
+  var colunasDaFaixaDasAtividades = [];
+  for (var numeroDaColuna = 2; numeroDaColuna <= 51; numeroDaColuna++) {
+    var letrasDaColuna = "";
+    var restoDaColuna = numeroDaColuna;
+    while (restoDaColuna > 0) {
+      restoDaColuna--;
+      letrasDaColuna = String.fromCharCode(65 + restoDaColuna % 26) +
+        letrasDaColuna;
+      restoDaColuna = Math.floor(restoDaColuna / 26);
+    }
+    colunasDaFaixaDasAtividades.push(letrasDaColuna);
+  }
+  for (var linha = 87; linha <= 112; linha++) {
+    colunasDaFaixaDasAtividades.forEach(function (coluna) {
+      aplicarEstiloAjustado(coluna + linha);
+    });
+  }
+  for (var linhaDaObservacao = 117; linhaDaObservacao <= 120;
+      linhaDaObservacao++) {
+    aplicarEstiloAjustado("B" + linhaDaObservacao);
+  }
+  for (var linhaDoCliente = 122; linhaDoCliente <= 124; linhaDoCliente++) {
+    aplicarEstiloAjustado("B" + linhaDoCliente);
+  }
+  // Última linha das observações da contratante, no padrão da anterior
+  aplicarEstiloAjustado("B125", "B120");
+  // Datas contratuais e das assinaturas em dia/mês/ano
+  ["O11", "O12", "O13", "O14", "D159", "AB159"].forEach(
+    function (referencia) {
+      aplicarEstiloAjustado(referencia, null, estiloDeData);
+    });
+  // Total de quatro dígitos ou mais com fonte menor, sem virar ###
+  ["AD31", "AX31", "J35", "T35", "AD35", "AN35", "AX35", "AN61", "AX61",
+   "AP18", "AP19", "AP20", "J65", "T65", "AD65", "AN65", "AX65", "AD82",
+   "AX82", "AP83"].forEach(function (referencia) {
+    var celula = xmlDaPlanilha.match(new RegExp(
+      '<c r="' + referencia + '"[^>]*>[\\s\\S]*?<v>([^<]*)</v>'));
+    var digitos = celula ? celula[1].replace("-", "").length : 0;
+    if (digitos >= 3) {
+      aplicarEstiloAjustado(referencia, null, function (indiceOriginal) {
+        return estiloDeTotalGrande(indiceOriginal,
+          digitos >= 4 ? 8 : 11);
+      });
+    }
+  });
+  var xmlNovoDosEstilos = xmlDosEstilos.replace(parteDosEstilos[0],
+    '<cellXfs count="' + estilos.length + '">' + estilos.join("") +
+    "</cellXfs>");
+  if (parteDasFontes) {
+    xmlNovoDosEstilos = xmlNovoDosEstilos.replace(parteDasFontes[0],
+      '<fonts count="' + fontes.length + '"' + parteDasFontes[2] + ">" +
+      fontes.join("") + "</fonts>");
+  }
+  if (parteDosFormatos &&
+      parteDosFormatos[2].indexOf('numFmtId="170"') < 0) {
+    xmlNovoDosEstilos = xmlNovoDosEstilos.replace(parteDosFormatos[0],
+      '<numFmts count="' + (Number(parteDosFormatos[1]) + 1) + '">' +
+      parteDosFormatos[2] +
+      '<numFmt numFmtId="170" formatCode="dd/mm/yyyy"/></numFmts>');
+  }
+  arquivoDeEstilos.dados = xmlNovoDosEstilos;
+  // Cada atividade ocupa a largura inteira, de B até AY
+  var faixas = [];
+  for (var linhaDaFaixa = 87; linhaDaFaixa <= 112; linhaDaFaixa++) {
+    faixas.push("B" + linhaDaFaixa + ":AY" + linhaDaFaixa);
+  }
+  faixas.push("B125:AY125", "V25:AC25", "V26:AC26", "AF36:AM36");
+  var faixasNovas = faixas.filter(function (faixa) {
+    return xmlDaPlanilha.indexOf('<mergeCell ref="' + faixa + '"/>') < 0;
+  });
+  if (!faixasNovas.length) return xmlDaPlanilha;
+  var xmlDasFaixas = faixasNovas.map(function (faixa) {
+    return '<mergeCell ref="' + faixa + '"/>';
+  }).join("");
+  var parteDasFaixas = xmlDaPlanilha.match(
+    /<mergeCells count="(\d+)">([\s\S]*?)<\/mergeCells>/);
+  if (parteDasFaixas) {
+    return xmlDaPlanilha.replace(parteDasFaixas[0],
+      '<mergeCells count="' +
+      (Number(parteDasFaixas[1]) + faixasNovas.length) + '">' +
+      parteDasFaixas[2] + xmlDasFaixas + "</mergeCells>");
+  }
+  return xmlDaPlanilha.replace("</sheetData>",
+    '</sheetData><mergeCells count="' + faixasNovas.length + '">' +
+    xmlDasFaixas + "</mergeCells>");
+}
+
+// Exporta a folha preenchida na planilha modelo, em Excel
+async function exportarRdoPreenchidoParaExcel(
+    folhaPreenchida, mensagemDeErro) {
+  var folha = folhaPreenchida || lerFolhaDoRdoPreenchida();
+  try {
+    var arquivos = await abrirPlanilhaModeloDoRdo();
+    arquivos = arquivos.filter(function (arquivo) {
+      return arquivo.nome != "xl/calcChain.xml";
+    });
+    var planilha = arquivos.find(function (arquivo) {
+      return arquivo.nome == "xl/worksheets/sheet1.xml";
+    });
+    var xmlDaPlanilha = new TextDecoder().decode(planilha.dados);
+    var celulas = celulasDaPlanilhaDoRdoPreenchida(folha);
+    Object.keys(celulas).forEach(function (referencia) {
+      xmlDaPlanilha = escreverCelulaNaPlanilhaDoRdo(
+        xmlDaPlanilha, referencia, celulas[referencia]);
+    });
+    xmlDaPlanilha = ajustarTextoDasAtividadesEObservacoesNaPlanilhaDoRdo(
+      arquivos, xmlDaPlanilha);
+    planilha.dados = xmlDaPlanilha;
+    var livro = arquivos.find(function (arquivo) {
+      return arquivo.nome == "xl/workbook.xml";
+    });
+    if (livro) {
+      livro.dados = new TextDecoder().decode(livro.dados)
+        .replace(/<mc:AlternateContent[\s\S]*?<\/mc:AlternateContent>/, "")
+        .replace("<calcPr ", '<calcPr fullCalcOnLoad="1" ');
+    }
+    var tipos = arquivos.find(function (arquivo) {
+      return arquivo.nome == "[Content_Types].xml";
+    });
+    if (tipos) {
+      tipos.dados = new TextDecoder().decode(tipos.dados).replace(
+        /<Override PartName="\/xl\/calcChain\.xml"[^>]*\/>/, "");
+    }
+    var fotosDeFora = fotosNaPlanilhaDoRdo(arquivos, folha);
+    var ligacao = document.createElement("a");
+    ligacao.href = URL.createObjectURL(fecharPlanilhaDoRdoEmZip(arquivos));
+    ligacao.download = "rdo-" + folha.numeroDoRdo +
+      (folha.data ? "-" + folha.data : "") + ".xlsx";
+    ligacao.click();
+    URL.revokeObjectURL(ligacao.href);
+    if (fotosDeFora.length) {
+      alert("Excel do RDO gerado, mas estas fotos ficaram de fora: " +
+        fotosDeFora.join(", ") + ".");
+    }
+    return true;
+  } catch (erro) {
+    alert(mensagemDeErro ||
+      "Não consegui gerar o Excel do RDO neste navegador.");
+    return false;
+  }
+}
+
+// Baixa a planilha em branco do RDO exatamente como foi enviada
+function baixarPlanilhaEmBrancoDoRdoEmExcel() {
+  var textoDecodificado = atob(planilhaEmBrancoDoRdoEmExcel);
+  var partesDoArquivo = [];
+  for (var posicao = 0; posicao < textoDecodificado.length; posicao += 8192) {
+    var trecho = textoDecodificado.slice(posicao, posicao + 8192);
+    var bytesDoTrecho = new Uint8Array(trecho.length);
+    for (var indice = 0; indice < trecho.length; indice++) {
+      bytesDoTrecho[indice] = trecho.charCodeAt(indice);
+    }
+    partesDoArquivo.push(bytesDoTrecho);
+  }
+  var arquivo = new Blob(partesDoArquivo, {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  });
+  var ligacao = document.createElement("a");
+  ligacao.href = URL.createObjectURL(arquivo);
+  ligacao.download = "rdo.xlsx";
+  ligacao.click();
+  URL.revokeObjectURL(ligacao.href);
 }
 
 // Dashboard do RDO em PDF colorido
@@ -12918,29 +15991,31 @@ function gerarDashboardDoRdoEmPdf() {
             return total + (Number(r.chuvaMm) || 0); }, 0) * 10) / 10) }
     ],
     paineis: [
-      { titulo: "Atividades por frente", cor: "#2f7df6",
-        itens: somarAtividadesDoRdo("frente", function () { return 1; }) },
-      { titulo: "Quantidade executada por serviço", cor: "#2f9e6e",
+      { titulo: "Atividades por equipe", cor: "#2f7df6",
+        itens: somarAtividadesDoRdo("equipe", function () { return 1; }) },
+      { titulo: "% de Avanço por serviço", cor: "#2f9e6e",
         itens: somarAtividadesDoRdo("servico", function (a) {
-          return Number(a.quantidade) || 0;
+          return percentualDeAvancoDaAtividade(a);
+        }).map(function (item) {
+          return { nome: item.nome,
+            valor: percentualDeAvancoArredondado(
+              Math.min(item.valor, 100)) };
         }) }
     ],
-    grafico: { titulo: "Execução e chuva por período",
+    grafico: { titulo: "Avanço e chuva por período",
       dados: gruposPorPeriodoDaAdministracao(
         relatorios, "data", "periodoDoGraficoDoRdo", [
-          { nome: "Quantidade executada", cor: "#2f9e6e",
+          { nome: "% de Avanço", cor: "#2f9e6e",
             valorDoRegistro: function (r) {
-              return atividadesDoRdo(r).reduce(function (total, a) {
-                return total + (Number(a.quantidade) || 0);
-              }, 0);
+              return percentualDeAvancoTotalDoRdo(r);
             } },
           { nome: "Chuva (mm)", cor: "#2f7df6",
             valorDoRegistro: function (r) {
               return Number(r.chuvaMm) || 0; } }
         ]) },
     tituloDaTabela: "RDOs registrados",
-    cabecalhosDaTabela: ["Nº", "Data", "Obra", "Frente(s)", "Serviço(s)",
-      "Quantidade", "Efetivo", "Equipamentos", "Chuva (mm)", "Situação"],
+    cabecalhosDaTabela: ["Nº", "Data", "Obra", "Equipe(s)", "Serviço(s)",
+      "% de Avanço", "Efetivo", "Equipamentos", "Chuva (mm)", "Situação"],
     linhasDaTabela: relatorios.map(function (r, posicao) {
       var atividades = atividadesDoRdo(r);
       function textos(campo) {
@@ -12949,11 +16024,10 @@ function gerarDashboardDoRdoEmPdf() {
       }
       return "<tr><td>" + numeroDoRdoDoRegistro(r, posicao) + "</td><td>" +
         formatarData(r.data) + "</td><td>" + escaparTexto(r.obra || "") +
-        "</td><td>" + escaparTexto(textos("frente")) + "</td><td>" +
+        "</td><td>" + escaparTexto(textos("equipe")) + "</td><td>" +
         escaparTexto(textos("servico")) + "</td><td>" +
-        atividades.reduce(function (total, a) {
-          return total + (Number(a.quantidade) || 0);
-        }, 0) + "</td><td>" + totalDoEfetivoDoRdo(r) + "</td><td>" +
+        formatarPercentualDeAvanco(percentualDeAvancoTotalDoRdo(r)) +
+        "</td><td>" + totalDoEfetivoDoRdo(r) + "</td><td>" +
         totalDaListaDoRdo(r.equipamentos) + "</td><td>" +
         (Number(r.chuvaMm) || 0) + "</td><td>" +
         escaparTexto(r.situacaoDoDia || "") + "</td></tr>";
@@ -13121,24 +16195,36 @@ function gerarDashboardDaChuvaEmPdf() {
 function fotosDaObra() {
   var fotos = [];
   relatoriosDiariosDaObra().forEach(function (relatorio, posicao) {
-    if (relatorio.foto) fotos.push({
-      data: relatorio.data, frente: relatorio.frente, fonte: "rdo",
-      posicaoDoRegistro: posicao, origem: "RDO",
-      nome: relatorio.legendaDaFoto || relatorio.servico ||
-        relatorio.frente || "Foto do RDO",
-      foto: relatorio.foto
-    });
+    fotosGuardadasDoRegistro(relatorio).forEach(
+      function (foto, indiceDaFoto) {
+        var nomeDaFoto = nomeDaFotoGuardada(relatorio, foto, indiceDaFoto,
+          relatorio.servico || equipesDoRdo(relatorio)[0] ||
+            "Foto do RDO");
+        fotos.push({
+          data: relatorio.data, equipe: equipesDoRdo(relatorio).join("; "),
+          fonte: "rdo",
+          posicaoDoRegistro: posicao, indiceDaFoto: indiceDaFoto,
+          origem: "RDO", nome: nomeDaFoto, nomeDoArquivo: nomeDaFoto,
+          foto: imagemDaFotoGuardada(foto)
+        });
+      });
   });
   carregarRegistrosDaAdministracao("concretagensRegistradas")
     .forEach(function (concretagem, posicao) {
-      if (concretagem.foto) fotos.push({
-        data: concretagem.data, fonte: "concreto",
-        posicaoDoRegistro: posicao, origem: "Concreto",
-        frente: concretagem.estrutura || concretagem.local,
-        nome: concretagem.estrutura || concretagem.local ||
-          "Foto da concretagem",
-        foto: concretagem.foto
-      });
+      fotosGuardadasDoRegistro(concretagem).forEach(
+        function (foto, indiceDaFoto) {
+          var nomeDaFoto = nomeDaFotoGuardada(concretagem, foto,
+            indiceDaFoto, concretagem.estrutura || concretagem.local ||
+              "Foto da concretagem");
+          fotos.push({
+            data: concretagem.data, fonte: "concreto",
+            posicaoDoRegistro: posicao, indiceDaFoto: indiceDaFoto,
+            origem: "Concreto",
+            equipe: concretagem.estrutura || concretagem.local,
+            nome: nomeDaFoto, nomeDoArquivo: nomeDaFoto,
+            foto: imagemDaFotoGuardada(foto)
+          });
+        });
     });
   return fotos.sort(function (a, b) {
     return String(b.data || "").localeCompare(String(a.data || ""));
@@ -13150,7 +16236,8 @@ var fotosSelecionadas = {};
 
 // Chave única da foto, para guardar a seleção
 function chaveDaFoto(foto) {
-  return foto.fonte + ":" + foto.posicaoDoRegistro;
+  return foto.fonte + ":" + foto.posicaoDoRegistro + ":" +
+    (foto.indiceDaFoto || 0);
 }
 
 // Quantas fotos estão selecionadas agora
@@ -13230,8 +16317,31 @@ function apagarFotosSelecionadas() {
     var registros = carregarRegistrosDaAdministracao(chaves[fonte]);
     var mudou = false;
     registros.forEach(function (registro, posicao) {
-      if (fotosSelecionadas[fonte + ":" + posicao]) {
-        registro.foto = "";
+      var fotosGuardadas = fotosGuardadasDoRegistro(registro);
+      var posicoesRestantes = fotosGuardadas.map(
+        function (foto, indiceDaFoto) { return indiceDaFoto; })
+        .filter(function (indiceDaFoto) {
+          return !fotosSelecionadas[
+            fonte + ":" + posicao + ":" + indiceDaFoto];
+        });
+      if (posicoesRestantes.length != fotosGuardadas.length) {
+        var restantes = posicoesRestantes.map(function (indiceDaFoto) {
+          return fotosGuardadas[indiceDaFoto];
+        });
+        registro.fotos = restantes.map(imagemDaFotoGuardada);
+        if (Array.isArray(registro.nomesDasFotos) ||
+            restantes.some(function (foto) {
+              return foto && typeof foto == "object" && foto.nomeDoArquivo;
+            })) {
+          registro.nomesDasFotos = posicoesRestantes.map(
+            function (indiceDaFoto) {
+              return nomeDaFotoGuardada(registro,
+                fotosGuardadas[indiceDaFoto], indiceDaFoto, "");
+            });
+        }
+        registro.foto = registro.fotos[0] || "";
+        registro.nomeDaFoto = Array.isArray(registro.nomesDasFotos)
+          ? registro.nomesDasFotos[0] || "" : registro.nomeDaFoto || "";
         mudou = true;
       }
     });
@@ -13241,15 +16351,21 @@ function apagarFotosSelecionadas() {
   desenharTela();
 }
 
-// Baixa a foto com nome pela origem, nome e data
+// Nome para baixar: o da galeria, com extensão da imagem guardada
+function nomeDoArquivoParaBaixarFoto(foto) {
+  var nome = String(foto.nomeDoArquivo || foto.nome || "foto").trim()
+    .replace(/[\\/:*?"<>|]/g, "-")
+    .replace(/\.(jpe?g|png|webp|gif|bmp|tiff?|heic|heif|avif)$/i, "")
+    .replace(/[. ]+$/, "");
+  return (nome || "foto") + ".jpg";
+}
+
+// Baixa a foto com o nome que ela já tinha na galeria
 function baixarFoto(posicao, evento) {
   if (evento) evento.stopPropagation();
   var foto = fotosDaObra()[posicao];
   if (!foto) return;
-  var nomeDoArquivo = (foto.origem + "-" + foto.nome + "-" +
-    (foto.data || "")).toLowerCase()
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".jpg";
+  var nomeDoArquivo = nomeDoArquivoParaBaixarFoto(foto);
   var ligacao = document.createElement("a");
   ligacao.href = foto.foto;
   ligacao.download = nomeDoArquivo;
@@ -13275,7 +16391,7 @@ function barraDaSelecaoDasFotos() {
 function colunasDasFotos() {
   return [
     colunaDeDataDaSeguranca("data", "Data"),
-    colunaDeTextoDaSeguranca("frente", "Frente / Estrutura"),
+    colunaDeTextoDaSeguranca("equipe", "Equipe / Estrutura"),
     colunaDeTextoDaSeguranca("origem", "Origem")
   ];
 }
@@ -13423,7 +16539,8 @@ function desenharAlbumDeFotos(fotos) {
           '<img src="' + foto.foto + '" alt="' +
           escaparTexto(foto.nome) + '"><figcaption>' +
           "<strong>" + escaparTexto(foto.nome) + "</strong>" +
-          "<span>" + escaparTexto(foto.origem) + " · " +
+          "<span>" + escaparTexto(foto.origem) +
+          (foto.equipe ? " · " + escaparTexto(foto.equipe) : "") + " · " +
           formatarData(foto.data) + "</span></figcaption></figure>";
       }).join("") + "</div>";
   }
@@ -13433,7 +16550,7 @@ function desenharAlbumDeFotos(fotos) {
 // Tela de fotos em pastas por ano, mês e dia
 function desenharTelaDeFotos() {
   var fotos = fotosDaObra();
-  var porFrente = somarRegistrosDaAdministracao(fotos, "frente",
+  var porEquipe = somarRegistrosDaAdministracao(fotos, "equipe",
     function () { return 1; });
   var grafico = gruposPorPeriodoDaAdministracao(
     fotos, "data", "periodoDoGraficoDasFotos", [
@@ -13453,9 +16570,9 @@ function desenharTelaDeFotos() {
           return foto.origem.indexOf("RDO") == 0; }).length },
       { rotulo: "Fotos de concreto", valor: fotos.filter(function (foto) {
           return foto.origem.indexOf("Concreto") == 0; }).length },
-      { rotulo: "Frentes com foto", valor: porFrente.length }
+      { rotulo: "Equipes com foto", valor: porEquipe.length }
     ]) + '<div class="grade-do-painel">' +
-    cartaoDeBarrasDaAdministracao("Fotos por frente", porFrente,
+    cartaoDeBarrasDaAdministracao("Fotos por equipe", porEquipe,
       "barra-de-transferencia", "Nenhuma foto registrada ainda.", false) +
     desenharGraficoPorPeriodoDaAdministracao("Fotos por período", grafico,
       "periodoDoGraficoDasFotos", "trocarPeriodoDoGraficoDasFotos", false) +
@@ -13500,7 +16617,9 @@ function desenharFotoGrande() {
     '<figure><img src="' + foto.foto + '" alt="' +
     escaparTexto(foto.nome) + '"><figcaption><strong>' +
     escaparTexto(foto.nome) + "</strong><span>" +
-    escaparTexto(foto.origem) + " · " + formatarData(foto.data) +
+    escaparTexto(foto.origem) +
+    (foto.equipe ? " · " + escaparTexto(foto.equipe) : "") + " · " +
+    formatarData(foto.data) +
     " · " + (posicaoDaFotoAberta + 1) + " de " + fotos.length +
     "</span></figcaption></figure>" +
     '<button class="proxima-foto" onclick="passarFotoGrande(1)">›</button>';
@@ -13532,6 +16651,7 @@ function gerarDashboardDasFotosEmPdf() {
       'vertical-align:top"><img src="' + foto.foto +
       '" style="width:100%;border-radius:8px"><figcaption>' +
       escaparTexto(foto.nome) + " · " + escaparTexto(foto.origem) +
+      (foto.equipe ? " · " + escaparTexto(foto.equipe) : "") +
       " · " + formatarData(foto.data) +
       "</figcaption></figure>";
   }).join("");
@@ -13544,13 +16664,13 @@ function gerarDashboardDasFotosEmPdf() {
       { rotulo: "Fotos de concreto", valor: String(fotos.filter(
           function (foto) {
             return foto.origem.indexOf("Concreto") == 0; }).length) },
-      { rotulo: "Frentes com foto", valor: String(
-          somarRegistrosDaAdministracao(fotos, "frente",
+      { rotulo: "Equipes com foto", valor: String(
+          somarRegistrosDaAdministracao(fotos, "equipe",
             function () { return 1; }).length) }
     ],
     paineis: [
-      { titulo: "Fotos por frente", cor: "#2f7df6",
-        itens: somarRegistrosDaAdministracao(fotos, "frente",
+      { titulo: "Fotos por equipe", cor: "#2f7df6",
+        itens: somarRegistrosDaAdministracao(fotos, "equipe",
           function () { return 1; }) }
     ],
     grafico: { titulo: "Fotos por período",
