@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestão de Obra</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <aside class="barra-lateral">
+        <strong class="nome-do-sistema">Gestão de Obra</strong>
+        <input class="pesquisa-da-barra" type="search" placeholder="Pesquisar">
+        <button class="ativa" data-tela="inicio">⌂ Início</button>
+        <button data-tela="administracao">▭ Administração</button>
+        <button data-tela="engenharia">△ Engenharia</button>
+        <button data-tela="seguranca">⛨ Segurança</button>
+        <button data-tela="almoxarifado">▦ Almoxarifado</button>
+        <div id="secao-da-disciplina"></div>
+        <div class="dados-do-sistema">
+            <div class="titulo-da-secao">Meus dados</div>
+            <button onclick="salvarDados()">⬇ Salvar dados</button>
+            <button onclick="document.getElementById('arquivo-de-dados').click()">⬆ Abrir dados</button>
+            <input id="arquivo-de-dados" type="file" accept=".json,application/json" hidden onchange="abrirDados(this)">
+        </div>
+    </aside>
+    <div class="alca-da-barra" title="Arraste para ajustar a barra"></div>
+    <div class="conteudo">
+        <header class="topo">
+            <strong>Sistema de Gestão de Obra</strong>
+            <input type="search" placeholder="Pesquisar">
+        </header>
+        <main id="principal"></main>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>

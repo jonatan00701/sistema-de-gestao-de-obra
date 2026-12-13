@@ -1,26 +1,867 @@
-body{
-    place-items: center; /*Centraliza horizontal e vertical*/
+:root {
+  --fundo: #fff;
+  --cartao: #f2f2f2;
+  --texto: #000;
+  --texto-apagado: #666;
+  --destaque: #b4472b;
+  --linha: #ddd;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #0d0d0d;
+    --cartao: #1a1a1a;
+    --texto: #fff;
+    --texto-apagado: #aaa;
+    --destaque: #e0825f;
+    --linha: #2a2a2a;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  font: 16px system-ui, sans-serif;
+  display: flex;
+}
+/* Barra lateral de ícones, como na referência */
+.barra-lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 240px;
+  padding: 16px 12px;
+  border-right: 1px solid var(--linha);
+  background: var(--cartao);
+}
+.nome-do-sistema {
+  font-size: 18px;
+  padding: 4px 10px 14px;
+}
+.barra-lateral button {
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  padding: 9px 10px;
+  cursor: pointer;
+}
+.barra-lateral button:hover { background: var(--linha); }
+.titulo-da-secao {
+  color: var(--texto-apagado);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 16px 10px 6px;
+}
+.barra-lateral button.subitem { padding-left: 30px; }
+.barra-lateral button.ativa {
+  background: var(--linha);
+  font-weight: 700;
+}
+.conteudo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--linha);
+}
+.topo input {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  color: var(--texto);
+  font: inherit;
+  padding: 8px 14px;
+  width: min(320px, 50vw);
+}
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+}
+h1 { font-size: 26px; margin: 4px 0 20px; }
+/* Cartões grandes das áreas, em fileira */
+.grade-de-areas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+}
+.cartao-de-area {
+  border: 0;
+  border-radius: 16px;
+  padding: 28px 22px;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  text-align: left;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.cartao-de-area .icone-da-area { font-size: 56px; margin-bottom: auto; }
+.cartao-de-area b { font-size: 26px; text-transform: uppercase; }
+.cartao-de-area small { font-size: 15px; opacity: 0.85; margin-top: 6px; }
+.area-administracao { background: linear-gradient(160deg, #274156, #101820); }
+.area-engenharia { background: linear-gradient(160deg, #5b3a8e, #1c1030); }
+.area-seguranca { background: linear-gradient(160deg, #8e3a2b, #301410); }
+.area-almoxarifado { background: linear-gradient(160deg, #2b6e4f, #0f241a); }
+
+.pesquisa-da-barra {
+  background: var(--fundo);
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 14px;
+  margin: 0 2px 12px;
+}
+/* Cabeçalho da tela, com botão de criar à direita */
+.cabecalho-da-tela {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.botao-criar {
+  border: 0;
+  border-radius: 999px;
+  background: #2f7df6;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  padding: 10px 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+/* Cartões dos módulos dentro de cada área */
+.grade-de-modulos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+  margin-top: 8px;
+}
+.cartao-de-modulo {
+  border: 1px solid var(--linha);
+  border-radius: 16px;
+  background: var(--cartao);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  padding: 22px;
+  min-height: 150px;
+  cursor: pointer;
+}
+.cartao-de-modulo .icone-do-modulo { font-size: 34px; display: block; margin-bottom: 14px; }
+.cartao-de-modulo b { font-size: 19px; display: block; }
+.cartao-de-modulo small { color: var(--texto-apagado); font-size: 14px; }
+
+/* Tabela do estoque */
+.tabela-de-estoque {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 16px;
+}
+.tabela-de-estoque th, .tabela-de-estoque td {
+  border-bottom: 1px solid var(--linha);
+  padding: 10px 8px;
+  text-align: left;
+  font-size: 15px;
+}
+.tabela-de-estoque th {
+  color: var(--texto-apagado);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.resumo-do-estoque {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.resumo-do-estoque .cartao-de-resumo {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  padding: 16px 20px;
+}
+.resumo-do-estoque small { color: var(--texto-apagado); display: block; }
+.resumo-do-estoque b { font-size: 22px; }
+.estado-vazio {
+  border: 1px dashed var(--linha);
+  border-radius: 14px;
+  padding: 28px;
+  text-align: center;
+  color: var(--texto-apagado);
+  margin-top: 16px;
 }
 
-th,td{
-    border: 1px solid; /*Borda*/
-    padding: 8px; /*Espaço interno*/
-    text-align: justify; /*Alinhamento de texto*/
-    text-transform: uppercase; /*Letras maiúsculas*/
+/* Formulário de entrada de material */
+.formulario {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  max-width: 760px;
+  margin-top: 16px;
+}
+.formulario label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--texto-apagado);
+}
+.formulario input, .formulario select {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  color: var(--texto);
+  font: inherit;
+  padding: 11px 14px;
+}
+.formulario .botao-criar { justify-self: start; }
+
+/* Painel do estoque: cartões e gráficos em barras */
+.grade-do-painel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+.cartao-do-painel {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 16px;
+  padding: 20px;
+}
+.cartao-do-painel h2 { font-size: 16px; margin: 0 0 16px; }
+.linha-do-grafico {
+  display: grid;
+  grid-template-columns: 130px 1fr 52px;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  margin: 8px 0;
+}
+.trilho-da-barra {
+  background: var(--linha);
+  border-radius: 999px;
+  height: 14px;
+  overflow: hidden;
+}
+.barra-de-entrada { background: #2f9e6e; height: 100%; border-radius: 999px; }
+.barra-de-saida { background: #d9552c; height: 100%; border-radius: 999px; }
+.barra-neutra { background: #2f7df6; height: 100%; border-radius: 999px; }
+.linha-do-tempo { list-style: none; margin: 0; padding: 0; }
+.linha-do-tempo li {
+  border-left: 3px solid var(--linha);
+  padding: 6px 0 6px 14px;
+  font-size: 14px;
+  position: relative;
+}
+.linha-do-tempo small { color: var(--texto-apagado); display: block; }
+
+/* Filtros do painel, como os segmentadores do Power BI */
+.filtros-do-painel {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: end;
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin-top: 16px;
+}
+.filtros-do-painel label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--texto-apagado);
+}
+.filtros-do-painel select, .filtros-do-painel input {
+  background: var(--fundo);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  color: var(--texto);
+  font: inherit;
+  padding: 8px 12px;
 }
 
-table{
-    border-collapse: collapse; /*Junta as bordas*/
-    margin-bottom: 10px; /*Adiciona espaço entre as tabelas*/
-    margin-top: 50px; /*Adiciona espaço acima da tabela*/
+/* Células editáveis da planilha de entradas */
+.tabela-de-estoque input, .tabela-de-estoque select {
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed var(--linha);
+  color: var(--texto);
+  font: inherit;
+  padding: 4px 2px;
+  width: 100%;
+}
+.botao-apagar {
+  border: 0;
+  border-radius: 999px;
+  background: #d9552c;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  padding: 10px 18px;
+  cursor: pointer;
+}
+.acoes-da-tabela {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+.botoes-da-lista { display: flex; gap: 8px; }
+.botoes-da-lista button {
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--cartao);
+  color: var(--texto);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  cursor: pointer;
 }
 
-button {
-  position: fixed; /*Fixa em relação à janela*/
-  left: 50%; /*Meio horizontal*/
-  transform: translate(-50%, -50%); /*Ajusta para o centro exato*/
+/* Símbolo da moeda antes do valor editável */
+.valor-com-moeda {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--texto-apagado);
 }
 
-h1{
-    text-align: center; /*Alinha o texto no centro horizontal*/
+/* Alça para arrastar e ajustar a largura da barra lateral */
+.alca-da-barra {
+  width: 6px;
+  cursor: col-resize;
+  flex-shrink: 0;
 }
+.alca-da-barra:hover { background: var(--destaque); }
+.barra-lateral { overflow: hidden; flex-shrink: 0; }
+/* Barra recolhida: só os ícones */
+.barra-lateral.recolhida { width: 64px !important; }
+.barra-lateral.recolhida .nome-do-sistema,
+.barra-lateral.recolhida .pesquisa-da-barra,
+.barra-lateral.recolhida .titulo-da-secao { display: none; }
+.barra-lateral.recolhida button {
+  font-size: 0;
+  text-align: center;
+  padding: 9px 0;
+}
+.barra-lateral.recolhida button::first-letter { font-size: 18px; }
+.barra-lateral.recolhida button.subitem { padding-left: 0; }
+
+/* Linha de filtros da tabela, como no Excel */
+.linha-de-filtros th { padding: 4px 8px; }
+.linha-de-filtros input, .linha-de-filtros select {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+  color: var(--texto);
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 8px;
+  width: 100%;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.tabela-de-estoque th.ordenavel { cursor: pointer; }
+.tabela-de-estoque th.ordenavel:hover { color: var(--texto); }
+
+/* Botão e menu de filtro no título da coluna, como no Excel */
+.botao-de-filtro {
+  border: 0;
+  background: none;
+  color: var(--texto-apagado);
+  font: inherit;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.botao-de-filtro.com-filtro { color: var(--destaque); }
+.menu-de-filtro {
+  position: absolute;
+  z-index: 10;
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  padding: 14px;
+  min-width: 230px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 14px;
+  color: var(--texto);
+}
+.menu-de-filtro .opcao-de-ordenacao {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.menu-de-filtro .opcao-de-ordenacao:hover { background: var(--linha); }
+.menu-de-filtro input[type="search"] {
+  width: 100%;
+  background: var(--fundo);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  color: var(--texto);
+  font: inherit;
+  padding: 7px 10px;
+  margin: 10px 0;
+}
+.lista-de-valores {
+  max-height: 190px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lista-de-valores label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  cursor: pointer;
+}
+.acoes-do-filtro {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.acoes-do-filtro button {
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+.acoes-do-filtro .botao-ok {
+  background: #2f7df6;
+  border-color: #2f7df6;
+  color: #fff;
+  font-weight: 700;
+}
+th { position: relative; }
+
+/* O menu do filtro inteiro alinhado à esquerda, botões no centro */
+.menu-de-filtro { text-align: left; }
+.lista-de-valores label {
+  width: 100%;
+  justify-content: flex-start;
+}
+.lista-de-valores input[type="checkbox"] {
+  width: auto;
+  flex-shrink: 0;
+  margin: 0;
+}
+.acoes-do-filtro { justify-content: center; }
+
+/* Formulário de entrada no desenho do Saga:
+   descrição larga + botão oval, três campos, código + botões ovais */
+.formulario-de-entrada {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 16px;
+  max-width: 980px;
+  margin-top: 16px;
+}
+.formulario-de-entrada label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--texto-apagado);
+}
+.formulario-de-entrada input, .formulario-de-entrada select {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  color: var(--texto);
+  font: inherit;
+  padding: 14px 16px;
+  width: 100%;
+}
+.campo-descricao { grid-column: span 4; }
+.botao-registrar {
+  grid-column: span 2;
+  align-self: end;
+  border: 0;
+  border-radius: 999px;
+  background: #2f7df6;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  font-size: 17px;
+  padding: 16px;
+  cursor: pointer;
+}
+.botao-registrar:hover { background: #1f6ae0; }
+.campo-de-dois { grid-column: span 2; }
+.botao-oval {
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--cartao);
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+  padding: 14px 8px;
+  align-self: end;
+  cursor: pointer;
+}
+.botao-oval:hover { background: var(--linha); }
+@media (max-width: 720px) {
+  .formulario-de-entrada { grid-template-columns: repeat(2, 1fr); }
+  .campo-descricao, .botao-registrar { grid-column: span 2; }
+  .campo-de-dois { grid-column: span 1; }
+}
+
+/* Alça entre as colunas da tabela para esticar ou diminuir */
+.tabela-de-estoque { table-layout: fixed; }
+.tabela-de-estoque td { overflow: hidden; }
+.alca-da-coluna {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 2;
+}
+.alca-da-coluna:hover { background: var(--destaque); }
+
+/* Títulos das colunas centralizados */
+.tabela-de-estoque th { text-align: center; }
+
+/* Lista de sugestões ao digitar a busca do estoque */
+.campo-de-busca { position: relative; }
+.lista-de-sugestoes {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  max-height: 260px;
+  overflow-y: auto;
+}
+.lista-de-sugestoes button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.lista-de-sugestoes button:hover { background: var(--linha); }
+
+/* Botões de período e gráfico de colunas entrada x saída */
+.botoes-de-periodo {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.botoes-de-periodo button {
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 16px;
+  cursor: pointer;
+}
+.botoes-de-periodo button.ativo {
+  background: #2f7df6;
+  border-color: #2f7df6;
+  color: #fff;
+  font-weight: 700;
+}
+.grafico-de-colunas {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  height: 190px;
+  border-bottom: 1px solid var(--linha);
+  padding-top: 10px;
+}
+.grupo-de-colunas {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  justify-content: flex-end;
+}
+.par-de-colunas {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 100%;
+  width: 100%;
+  justify-content: center;
+}
+.coluna-de-entrada { background: #2f9e6e; width: 22px; border-radius: 6px 6px 0 0; min-height: 2px; }
+.coluna-de-saida { background: #d9552c; width: 22px; border-radius: 6px 6px 0 0; min-height: 2px; }
+.rotulo-da-coluna { font-size: 12px; color: var(--texto-apagado); white-space: nowrap; }
+.legenda-do-grafico {
+  display: flex;
+  gap: 20px;
+  font-size: 14px;
+  margin-top: 12px;
+}
+.legenda-do-grafico .quadradinho {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+
+/* Gráfico por período ocupando a largura toda do painel */
+.cartao-do-grafico { grid-column: 1 / -1; }
+.grupo-de-colunas { min-width: 0; }
+.coluna-de-entrada, .coluna-de-saida { flex: 1; max-width: 42px; }
+
+/* Botões de exportar ao lado do apagar */
+.acoes-da-tabela .grupo-de-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+.botao-exportar {
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--cartao);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 700;
+  padding: 10px 18px;
+  cursor: pointer;
+}
+.botao-exportar:hover { background: var(--linha); }
+
+/* Responsividade sem espaços vazios: os cartões esticam para preencher */
+.resumo-do-estoque {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.grade-do-painel {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+.filtros-do-painel label { flex: 1 1 180px; }
+.filtros-do-painel select, .filtros-do-painel input { width: 100%; }
+.grade-de-areas, .grade-de-modulos {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+main { min-width: 0; }
+
+/* Os cinco cartões de resumo dividem a linha inteira, sem sobra */
+.resumo-do-estoque {
+  display: flex;
+  flex-wrap: wrap;
+}
+.resumo-do-estoque .cartao-de-resumo {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+/* Valores dos gráficos sem saltar para fora do cartão */
+.linha-do-grafico {
+  grid-template-columns: minmax(70px, 130px) minmax(40px, 1fr) auto;
+}
+.linha-do-grafico b { white-space: nowrap; }
+.cartao-do-painel { min-width: 0; overflow: hidden; }
+
+/* Cartões do painel preenchem a linha, sem célula vazia */
+.grade-do-painel {
+  display: flex;
+  flex-wrap: wrap;
+}
+.grade-do-painel .cartao-do-painel {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.grade-do-painel .cartao-do-grafico { flex-basis: 100%; }
+
+/* Cartões de áreas e módulos preenchem a linha sem vazio */
+.grade-de-areas, .grade-de-modulos {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cartao-de-area { flex: 1 1 220px; min-width: 0; }
+.cartao-de-modulo { flex: 1 1 240px; min-width: 0; }
+
+/* Subitens da disciplina ocupam a largura da barra */
+#secao-da-disciplina { display: flex; flex-direction: column; gap: 4px; }
+#secao-da-disciplina button { width: 100%; }
+
+/* X no canto do cartão para apagar o módulo */
+.cartao-de-modulo { position: relative; }
+.botao-apagar-modulo {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  border: 0;
+  background: none;
+  color: var(--texto-apagado);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.botao-apagar-modulo:hover { color: #d9552c; background: var(--linha); }
+
+/* Transferência: cor própria no painel e campo inteiro no formulário */
+.barra-de-transferencia { background: #2f7df6; height: 100%; border-radius: 999px; }
+.coluna-de-transferencia { background: #2f7df6; width: 22px; border-radius: 6px 6px 0 0; min-height: 2px; flex: 1; max-width: 42px; }
+.legenda-do-grafico .cor-transferencia { background: #2f7df6; }
+.campo-inteiro { grid-column: span 6; }
+@media (max-width: 720px) {
+  .campo-inteiro { grid-column: span 2; }
+}
+
+/* Valor do cartão de resumo cabe sempre dentro dele */
+.cartao-de-resumo b {
+  font-size: clamp(16px, 2.2vw, 26px);
+  overflow-wrap: anywhere;
+}
+
+/* Valor inteiro numa linha só, encolhendo a fonte se preciso */
+.cartao-de-resumo b {
+  font-size: clamp(13px, 1.6vw, 26px);
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.resumo-do-estoque .cartao-de-resumo { flex-basis: 170px; }
+
+/* Valor centralizado no cartão, com o mesmo respiro dos dois lados */
+.resumo-do-estoque .cartao-de-resumo {
+  padding: 16px 14px;
+  container-type: inline-size;
+}
+.cartao-de-resumo b {
+  display: block;
+  text-align: center;
+  font-size: clamp(12px, 9cqw, 26px);
+}
+.resumo-do-estoque small { text-align: center; }
+
+/* Salvar e abrir os dados, no rodapé da barra lateral */
+.dados-do-sistema {
+  margin-top: auto;
+  border-top: 1px solid var(--linha);
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dados-do-sistema button { width: 100%; }
+
+/* Ferramentas: campo de três colunas e botões de ação na linha */
+.campo-de-tres { grid-column: span 3; }
+.acoes-da-linha { display: flex; gap: 6px; flex-wrap: wrap; }
+.botao-da-linha {
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--cartao);
+  color: var(--texto);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.botao-da-linha:hover { background: var(--linha); }
+@media (max-width: 720px) {
+  .campo-de-tres { grid-column: span 2; }
+}
+
+/* Esconde o botão Gerar termo até selecionar alguma entrega */
+.escondido { display: none; }
+
+/* Botões de ação da tabela preenchem a largura, sem vazio */
+.acoes-da-tabela { flex-wrap: wrap; }
+.grupo-de-acoes {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+.grupo-de-acoes button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+/* Botões do cabeçalho do Estoque preenchem a largura, sem vazio */
+.cabecalho-da-tela { flex-wrap: wrap; }
+.acoes-do-estoque {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+}
+.acoes-do-estoque button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+/* Colunas de unidade e quantidades centralizadas nas tabelas */
+.tabela-de-estoque td { text-align: center; }
+.tabela-de-estoque td:first-child,
+.tabela-de-estoque td:nth-child(2) { text-align: left; }
+
+/* Valores alinhados à esquerda, títulos continuam centralizados */
+.tabela-de-estoque td:last-child,
+.tabela-de-estoque td:nth-last-child(2) { text-align: left; }
+
+/* Abastecimento: resumo no topo e formulário preenchendo a largura */
+.resumo-do-abastecimento { margin-top: 16px; }
+.formulario-de-abastecimento { max-width: none; }
+
+/* Botões de combustível preenchem a última fileira do formulário */
+.formulario-de-abastecimento .botao-oval { grid-column: span 3; }
+
+/* Dashboard do abastecimento: cores próprias dos gráficos */
+.barra-de-consumo { background: #8b5cf6; height: 100%; border-radius: 999px; }
+.coluna-de-abastecimento { background: #d9552c; width: 22px; border-radius: 6px 6px 0 0; min-height: 2px; flex: 1; max-width: 42px; }
+.legenda-do-grafico .cor-abastecimento { background: #d9552c; }
+#painel-do-abastecimento .filtros-do-painel { margin-top: 16px; }
