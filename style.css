@@ -2151,51 +2151,171 @@ body.impressao-de-folha.impressao-de-recibo { page: folha-do-recibo; }
   color: var(--texto);
 }
 
-/* Engenharia: gráfico de Gantt com etapas congeladas na esquerda */
-.rolagem-do-gantt { overflow-x: auto; overflow-y: hidden; }
-.grade-do-gantt { position: relative; min-width: max-content; --largura-do-nome-do-gantt: 230px; }
-.linha-do-gantt { display: flex; align-items: stretch; }
-.nome-da-etapa-do-gantt {
-  position: sticky; left: 0; z-index: 3; flex: 0 0 var(--largura-do-nome-do-gantt); width: var(--largura-do-nome-do-gantt);
-  box-sizing: border-box; padding: 7px 10px; background: var(--fundo);
-  border-right: 2px solid var(--linha); box-shadow: 4px 0 6px rgba(0,0,0,.18);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  font-size: 13px;
+/* Engenharia: cronograma com tabela e Gantt */
+.cartao-do-cronograma { grid-column: 1 / -1; }
+.cabecalho-do-cronograma {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap;
 }
-.cabecalho-do-gantt .nome-da-etapa-do-gantt { font-weight: 700; }
+.escalas-do-gantt { display: flex; gap: 6px; }
+.botao-da-escala-do-gantt {
+  border: 1px solid var(--linha); background: var(--cartao);
+  color: var(--texto); border-radius: 999px; padding: 6px 14px;
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.botao-da-escala-do-gantt.ativa {
+  background: var(--identidade, #0f766e); color: #fff; font-weight: 700;
+}
+.rolagem-do-gantt { overflow: auto; height: 460px; }
+.grade-do-gantt { position: relative; min-width: max-content; min-height: 320px; user-select: none; }
+.linha-do-gantt { display: flex; align-items: stretch; height: 34px; }
+.linha-do-gantt:hover .tabela-do-gantt { background: var(--cartao-alto, var(--cartao)); }
+.tabela-do-gantt {
+  position: sticky; left: 0; z-index: 4; flex: 0 0 var(--largura-da-tabela-do-gantt, 430px); width: var(--largura-da-tabela-do-gantt, 430px);
+  display: grid; box-sizing: border-box; background: var(--fundo); min-width: 0; max-width: var(--largura-da-tabela-do-gantt, 594px);
+  grid-template-columns: var(--coluna-selecao-do-gantt, 34px) var(--coluna-indice-do-gantt, 64px) var(--coluna-nome-do-gantt, 260px) var(--coluna-inicio-do-gantt, 118px) var(--coluna-fim-do-gantt, 118px);
+  border-right: 2px solid var(--linha);
+  box-shadow: 4px 0 6px rgba(0,0,0,.18);
+  border-bottom: 1px solid var(--linha); font-size: 13px; overflow: hidden;
+}
+.celula-do-gantt {
+  box-sizing: border-box; padding: 8px 8px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+  border-right: 1px solid var(--linha);
+}
+.celula-indice-do-gantt { text-align: center; }
+.celula-indice-do-gantt .campo-editavel-do-gantt { text-align: center; }
+.celula-item-do-gantt, .celula-duracao-do-gantt,
+.celula-data-do-gantt, .celula-predecessoras-do-gantt { text-align: center; }
+.cabecalho-do-gantt { height: 52px; position: sticky; top: 0; z-index: 10; }
+.cabecalho-da-tabela-do-gantt { font-weight: 700; background: var(--cartao); }
+.cabecalho-da-tabela-do-gantt .celula-do-gantt { display: flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; }
+.linha-resumo-do-gantt .tabela-do-gantt { background: var(--cartao); }
 .area-da-barra-do-gantt {
-  position: relative; flex: 0 0 auto; height: 34px;
+  position: relative; flex: 0 0 auto; height: 34px; cursor: grab;
   border-bottom: 1px solid var(--linha);
-  background-image: repeating-linear-gradient(to right,
-    transparent 0, transparent 29px, var(--linha) 29px, var(--linha) 30px);
 }
-.meses-do-gantt { height: 26px; }
-.mes-do-gantt {
-  position: absolute; top: 5px; padding-left: 4px;
-  font-size: 11px; color: var(--texto-apagado); white-space: nowrap;
+.regua-do-gantt { height: 52px; background: var(--cartao); }
+.linha-da-regua-do-gantt { position: relative; height: 26px; }
+.mes-do-gantt, .marca-do-gantt {
+  position: absolute; top: 0; height: 26px; box-sizing: border-box;
+  padding: 6px 4px 0; font-size: 11px; color: var(--texto-apagado);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-left: 1px solid var(--linha); text-align: center;
 }
+.mes-do-gantt { font-weight: 700; }
 .barra-do-gantt, .barra-concluida-do-gantt, .barra-atrasada-do-gantt {
-  position: absolute; top: 6px; height: 22px; border-radius: 6px;
-  overflow: hidden; background: #2f7df6; color: #fff;
+  position: absolute; top: 9px; height: 15px; border-radius: 1px;
+  overflow: hidden; background: #9fc3dd; color: #fff; z-index: 1;
+  border: 1px solid #5b7d94; box-sizing: border-box;
 }
-.barra-concluida-do-gantt { background: #2f9e6e; }
+.barra-concluida-do-gantt { background: #7fb069; }
+.barra-critica-do-gantt { background: #e05252; border-color: #8e2f2f; }
 .barra-atrasada-do-gantt { background: #d9552c; }
 .progresso-do-gantt {
-  position: absolute; left: 0; top: 0; bottom: 0;
-  background: rgba(0,0,0,.38);
+  position: absolute; left: 0; top: 50%; height: 6px;
+  transform: translateY(-50%); background: rgba(0,0,0,.55);
 }
-.barra-do-gantt b, .barra-concluida-do-gantt b, .barra-atrasada-do-gantt b {
-  position: relative; z-index: 1; display: block; text-align: center;
-  font-size: 11px; line-height: 22px; white-space: nowrap;
+.resumo-do-gantt {
+  position: absolute; top: 11px; height: 7px; z-index: 1;
+  background: var(--texto); overflow: visible;
 }
+.resumo-do-gantt::before, .resumo-do-gantt::after {
+  content: ""; position: absolute; top: 7px;
+  border-left: 6px solid transparent; border-right: 6px solid transparent;
+  border-top: 8px solid var(--texto);
+}
+.resumo-do-gantt::before { left: 0; }
+.resumo-do-gantt::after { right: 0; }
+.resumo-do-gantt .progresso-do-gantt { background: #2f9e6e; height: 7px; }
+.marco-do-gantt {
+  position: absolute; top: 9px; width: 16px; height: 16px; z-index: 1;
+  background: var(--texto); transform: rotate(45deg);
+}
+.rotulo-da-barra-do-gantt {
+  position: absolute; top: 9px; z-index: 1; font-size: 12px;
+  white-space: nowrap; color: var(--texto);
+}
+.setas-do-gantt {
+  position: absolute; z-index: 2; pointer-events: none;
+  color: var(--texto-apagado); overflow: visible;
+}
+.linha-de-base-do-gantt {
+  position: absolute; top: 26px; height: 4px; z-index: 1;
+  background: #8a8f94; border-radius: 2px;
+}
+.ferramentas-do-cronograma {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 13px; color: var(--texto-apagado);
+}
+.ferramentas-do-cronograma button {
+  border: 0; background: none; color: var(--texto); font: inherit;
+  font-size: 13px; cursor: pointer; padding: 4px 2px;
+}
+.ferramentas-do-cronograma button:hover { text-decoration: underline; }
+.ferramentas-do-cronograma button.ativa { font-weight: 700; }
+.barra-de-tarefas-do-cronograma { padding: 4px 2px 10px; gap: 14px; }
+.barra-de-tarefas-do-cronograma button { font-size: 14px; }
+.linha-do-gantt { cursor: pointer; }
+.area-da-barra-do-gantt:active { cursor: grabbing; }
+.linha-selecionada-do-gantt .tabela-do-gantt,
+.linha-selecionada-do-gantt .area-da-barra-do-gantt {
+  background-color: var(--identidade-suave, var(--cartao-alto));
+}
+.celula-selecao-do-gantt { display: flex; align-items: center; justify-content: center; padding: 0; }
+.celula-selecao-do-gantt input {
+  width: 16px; height: 16px; cursor: pointer;
+  accent-color: var(--identidade, #0f766e);
+}
+.campo-editavel-do-gantt {
+  width: 100%; box-sizing: border-box; border: 0; background: none;
+  color: var(--texto); font: inherit;
+  font-size: clamp(10px, 1.4vw, 13px); padding: 2px 4px;
+  min-width: 0; text-overflow: ellipsis;
+  border-radius: 4px;
+}
+.campo-editavel-do-gantt:hover { background: var(--cartao-alto, var(--cartao)); }
+.campo-editavel-do-gantt:focus {
+  background: var(--cartao); outline: 1px solid var(--identidade, #0f766e);
+}
+.nome-resumo-do-gantt { font-weight: 700; }
+.celula-etapa-do-gantt { display: flex; align-items: center; gap: 2px; }
+.celula-etapa-do-gantt .campo-editavel-do-gantt { flex: 1 1 auto; text-align: left; }
+.celula-data-do-gantt .campo-editavel-do-gantt { padding: 2px 0; }
+.botao-subatividade-do-gantt {
+  flex: 0 0 auto; border: 0; background: none; color: #e05252;
+  font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+  padding: 0 4px; line-height: 1;
+}
+.botao-subatividade-do-gantt:hover { transform: scale(1.2); }
+.cabecalho-da-tabela-do-gantt .celula-do-gantt {
+  position: relative; overflow: hidden; white-space: nowrap;
+  text-overflow: ellipsis; font-size: clamp(10px, 1.4vw, 13px);
+}
+.cabecalho-da-tabela-do-gantt .celula-etapa-do-gantt { justify-content: center; }
+.alcinha-da-coluna-do-gantt {
+  position: absolute; top: 0; bottom: 0; right: 0; width: 9px;
+  cursor: ew-resize; z-index: 9;
+}
+.alcinha-da-coluna-do-gantt:hover { background: rgba(46,230,184,.3); }
+.divisor-do-gantt {
+  position: absolute; top: 0; bottom: 0; z-index: 8; width: 8px;
+  left: calc(var(--largura-da-tabela-do-gantt, 480px) - 2px);
+  cursor: ew-resize;
+}
+.divisor-do-gantt:hover { background: rgba(46,230,184,.25); }
 .linha-de-hoje-do-gantt {
-  position: absolute; top: 0; bottom: 0; width: 2px; z-index: 2;
+  position: absolute; top: 0; bottom: 0; width: 2px; z-index: 3;
   background: #e05252; pointer-events: none;
 }
 .situacao-concluida-da-engenharia { color: #2f9e6e; font-weight: 700; }
 .celula-de-quantidade { text-align: center; }
 @media (max-width: 720px) {
-  .grade-do-gantt { --largura-do-nome-do-gantt: 150px; }
+  .tabela-do-gantt {
+    flex-basis: 280px; width: 280px;
+    
+  }
+
 }
 
 /* Fotos do RDO e do concreto, reduzidas ao salvar */
@@ -3677,6 +3797,7 @@ body.identidade-administracao { --cor-da-area: #4f46e5; --cor-da-area-suave: #e6
 body.identidade-almoxarifado { --cor-da-area: #b45309; --cor-da-area-suave: #fbeed3; }
 body.identidade-engenharia { --cor-da-area: #0369a1; --cor-da-area-suave: #dff0fa; }
 body.identidade-seguranca { --cor-da-area: #be123c; --cor-da-area-suave: #fbe3e9; }
+body.identidade-sg3 { --cor-da-area: #7c3aed; --cor-da-area-suave: #ede9fe; }
 @media (prefers-color-scheme: dark) {
   body[class*="identidade-"] {
     --fundo: #000; --cartao: #101312; --cartao-alto: #171b19;
@@ -3693,6 +3814,7 @@ body.identidade-seguranca { --cor-da-area: #be123c; --cor-da-area-suave: #fbe3e9
   body.identidade-almoxarifado { --cor-da-area: #fbbf24; --cor-da-area-suave: #33270d; }
   body.identidade-engenharia { --cor-da-area: #38bdf8; --cor-da-area-suave: #0c2a3d; }
   body.identidade-seguranca { --cor-da-area: #fb7185; --cor-da-area-suave: #38141d; }
+  body.identidade-sg3 { --cor-da-area: #c4b5fd; --cor-da-area-suave: #2e1065; }
 }
 
 /* Barra lateral estreita de ícones; recolhida, expande ao passar o mouse */
@@ -3807,6 +3929,7 @@ body[class*="identidade-"] .alca-da-barra:hover { background: var(--identidade);
 .cartao-de-area.area-almoxarifado { --cor-do-cartao: #d97706; }
 .cartao-de-area.area-engenharia { --cor-do-cartao: #0284c7; }
 .cartao-de-area.area-seguranca { --cor-do-cartao: #e11d48; }
+.cartao-de-area.area-sg3 { --cor-do-cartao: #7c3aed; }
 body[class*="identidade-"] .cartao-de-area,
 body[class*="identidade-"] .cartao-de-modulo {
   position: relative; overflow: hidden; padding: 0; min-height: 0;
@@ -4127,3 +4250,150 @@ body[class*="identidade-"] .quantidade-de-fotos {
 }
 /* Barra aberta larga o bastante para o nome inteiro caber legível */
 .barra-lateral:not(.recolhida) { min-width: 232px; }
+
+/* Tema segue o sistema: cada cor do escuro tem sua oposta no claro */
+@media (prefers-color-scheme: light) {
+  body[class*="identidade-"] {
+    --fundo: #fff; --cartao: #efeced; --cartao-alto: #e8e4e6;
+    --texto: #0d0a0c; --texto-apagado: #584c52; --linha: #dcd5d8;
+    --identidade: #0f766e; --identidade-forte: #115e59;
+    --sobre-identidade: #fff; --identidade-suave: #dcf5ee;
+    --identidade-borda: #9fd8cb; --destaque: var(--identidade);
+    --grafico-1: #0d9488; --grafico-2: #b45309; --grafico-3: #0369a1;
+    --barra-fundo: #fafafa; --topo-fundo: #fff;
+    --sombra: rgba(16, 22, 19, 0.10);
+    --cor-da-area: #0f766e; --cor-da-area-suave: #dcf5ee;
+    background: var(--fundo); color: var(--texto);
+  }
+  body.identidade-administracao { --cor-da-area: #4f46e5; --cor-da-area-suave: #e6e7fb; }
+  body.identidade-almoxarifado { --cor-da-area: #b45309; --cor-da-area-suave: #fbeed3; }
+  body.identidade-engenharia { --cor-da-area: #0369a1; --cor-da-area-suave: #dff0fa; }
+  body.identidade-seguranca { --cor-da-area: #be123c; --cor-da-area-suave: #fbe3e9; }
+  body.identidade-sg3 { --cor-da-area: #7c3aed; --cor-da-area-suave: #ede9fe; }
+  body[class*="identidade-"] .barra-lateral {
+    background: var(--barra-fundo); border-right: 1px solid var(--linha);
+  }
+  body[class*="identidade-"] .topo {
+    background: var(--topo-fundo); border-bottom: 1px solid var(--linha);
+  }
+  body[class*="identidade-"] main { background: var(--fundo); }
+  .barra-lateral > button[data-tela="sg3"] { --cor-do-botao: #7c3aed; }
+  /* Gantt no claro: oposto do escuro */
+  .area-da-barra-do-gantt {
+    background-image:
+      linear-gradient(to right, rgba(0, 0, 0, 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.08) 1px, transparent 1px);
+  }
+  .fim-de-semana-do-gantt { background: rgba(0, 0, 0, 0.07); }
+  .barra-do-gantt { background: #0284c7; }
+  .resumo-do-gantt { background: #111827; }
+  .resumo-do-gantt::before, .resumo-do-gantt::after {
+    border-top-color: #111827;
+  }
+  .linha-selecionada-do-gantt .tabela-do-gantt,
+  .linha-selecionada-do-gantt .area-da-barra-do-gantt {
+    background-color: rgba(15, 118, 110, 0.14);
+  }
+  .linha-de-hoje-do-gantt { background: #dc2626; }
+}
+@media (prefers-color-scheme: dark) {
+  .barra-lateral > button[data-tela="sg3"] { --cor-do-botao: #c4b5fd; }
+}
+
+/* Seção da área segue o tema, sem gradiente escuro fixo */
+body[class*="identidade-"] .secao-da-area {
+  background: transparent; color: var(--texto);
+}
+
+/* Barra de avanço: resumo fino com pontas, progresso em mint */
+.resumo-do-gantt {
+  top: 13px; height: 7px; border-radius: 4px; background: var(--texto);
+}
+.resumo-do-gantt::before, .resumo-do-gantt::after {
+  top: 7px; border-left: 6px solid transparent;
+  border-right: 6px solid transparent; border-top: 8px solid var(--texto);
+}
+.resumo-do-gantt::before { left: 0; }
+.resumo-do-gantt::after { right: 0; }
+.barra-do-gantt { border-radius: 5px; }
+.progresso-do-gantt { background: var(--identidade); border-radius: 5px; }
+
+/* Todas as barras iguais, resumo sem desenho diferente */
+.resumo-do-gantt {
+  top: 9px; height: 16px; border-radius: 5px;
+  background: var(--grafico-3, #38bdf8); overflow: hidden;
+}
+.resumo-do-gantt::before, .resumo-do-gantt::after { content: none; }
+.resumo-do-gantt .progresso-do-gantt { height: 16px; }
+
+.setas-do-gantt { z-index: 5; color: var(--texto); }
+
+
+/* Divisa principal visível entre tabela e gráfico */
+.divisor-do-gantt {
+  width: 12px; z-index: 8; cursor: ew-resize;
+  background: linear-gradient(to right, transparent 4px,
+    var(--identidade) 4px, var(--identidade) 8px, transparent 8px);
+  opacity: 0.55;
+}
+.divisor-do-gantt:hover { opacity: 1; }
+.divisor-do-gantt {
+  left: calc(var(--largura-da-tabela-do-gantt, 594px) - 6px);
+  z-index: 20; opacity: 1;
+  background: linear-gradient(to right, var(--cartao-alto) 0,
+    var(--cartao-alto) 4px, var(--identidade) 4px,
+    var(--identidade) 8px, var(--cartao-alto) 8px);
+  border-left: 1px solid var(--linha); border-right: 1px solid var(--linha);
+}
+
+.alca-do-divisor-do-gantt {
+  position: sticky; top: 0; display: grid; place-items: center;
+  width: 26px; height: 26px; margin-left: -7px;
+  border-radius: 50%; background: var(--identidade);
+  color: var(--sobre-identidade); font-size: 15px; font-weight: 800;
+  cursor: ew-resize; box-shadow: 0 4px 14px var(--sombra);
+}
+
+/* Barra divisória separada da borda da coluna Data final */
+.divisor-do-gantt {
+  left: calc(var(--largura-da-tabela-do-gantt, 594px) + 2px);
+  width: 14px; z-index: 30; opacity: 1;
+  background: linear-gradient(to right, var(--cartao-alto) 0,
+    var(--cartao-alto) 5px, var(--identidade) 5px,
+    var(--identidade) 9px, var(--cartao-alto) 9px);
+}
+.alca-do-divisor-do-gantt { margin-left: -6px; }
+
+/* Barra divisória entre tabela e gráfico, como no código do Saga */
+.divisor-do-gantt {
+  left: calc(var(--largura-da-tabela-do-gantt, 594px) + 2px);
+  width: 6px; z-index: 30; opacity: 1; cursor: col-resize;
+  background: var(--linha); border: 0;
+  transition: background 0.15s;
+}
+.divisor-do-gantt:hover { background: var(--identidade); }
+.divisor-do-gantt::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px; height: 30px; border-radius: 2px;
+  background: var(--texto-apagado);
+}
+.alca-do-divisor-do-gantt { display: none; }
+
+/* Barra divisória do Gantt: fica parada enquanto o tempo rola */
+.quadro-do-gantt { position: relative; }
+.quadro-do-gantt .divisor-do-gantt {
+  left: min(calc(var(--largura-da-tabela-do-gantt) + 2px), calc(100% - 22px));
+}
+.quadro-do-gantt .tabela-do-gantt { overflow: hidden; }
+.seta-do-divisor-do-gantt {
+  position: absolute; left: -4px; top: 2px; width: 14px; height: 18px;
+  padding: 0; border: 1px solid var(--linha); border-radius: 3px;
+  background: var(--cartao); color: var(--texto); font-size: 11px;
+  line-height: 1; cursor: pointer;
+}
+.seta-do-divisor-do-gantt + .seta-do-divisor-do-gantt { top: 22px; }
+.guia-do-divisor-do-gantt {
+  display: none; position: absolute; top: 0; bottom: 0; width: 6px;
+  z-index: 40; background: var(--texto); opacity: 0.7; pointer-events: none;
+}
