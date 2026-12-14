@@ -12174,7 +12174,8 @@ function desenharGanttDoCronograma(etapas) {
       return !etapa.etapaVaziaDoGantt;
     }).length * alturaDaLinha) + 'px" title="Data inicial do índice 1"></div>' +
     "</div></div>" +
-    '<div class="divisor-do-gantt" ' +
+    '<div class="divisor-do-gantt" style="height:' +
+    (alturaDoCabecalho + ordenadas.length * alturaDaLinha) + 'px" ' +
     'title="Arraste para ajustar a tabela (dois cliques voltam ao padrão)" ' +
     'onmousedown="iniciarArrastoDoDivisorDoCronograma(event)" ' +
     'ondblclick="restaurarLarguraDaTabelaDoCronograma()">' +
@@ -12186,7 +12187,9 @@ function desenharGanttDoCronograma(etapas) {
           'onclick="recolherPeloDivisorDoCronograma(' + seta[0] + ')">' +
           seta[1] + "</button>";
       }).join("") + "</div>" +
-    '<div class="guia-do-divisor-do-gantt"></div>' +
+    '<div class="guia-do-divisor-do-gantt" style="height:' +
+    (alturaDoCabecalho + ordenadas.length * alturaDaLinha) +
+    'px"></div>' +
     "</div></div>";
 }
 
