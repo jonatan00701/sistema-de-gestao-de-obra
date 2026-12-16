@@ -4671,3 +4671,320 @@ body[class*="identidade-"] .tabela-de-estoque tbody tr:hover{ background:var(--c
 .divisor-do-gantt::before, .divisor-do-gantt::after {
   display: none !important; content: none !important;
 }
+
+/* Tema forçado: dia, noite ou padrão do sistema */
+html[data-tema="dia"] {
+  --fundo: #fff; --cartao: #f2f2f2; --texto: #000;
+  --texto-apagado: #666; --destaque: #b4472b; --linha: #ddd;
+  color-scheme: light;
+}
+html[data-tema="noite"] {
+    --fundo: #0d0d0d;
+    --cartao: #1a1a1a;
+    --texto: #fff;
+    --texto-apagado: #aaa;
+    --destaque: #e0825f;
+    --linha: #2a2a2a;
+    color-scheme: dark;
+  }
+html[data-tema="noite"] body[class*="identidade-"] {
+    --fundo: #000; --cartao: #101312; --cartao-alto: #171b19;
+    --texto: #f2f5f3; --texto-apagado: #a7b3ad; --linha: #232a27;
+    --identidade: #2ee6b8; --identidade-forte: #5eead4;
+    --sobre-identidade: #03231a; --identidade-suave: #0c2b23;
+    --identidade-borda: #175c4a;
+    --grafico-1: #2ee6b8; --grafico-2: #fbbf24; --grafico-3: #38bdf8;
+    --barra-fundo: #050707; --topo-fundo: #000;
+    --sombra: rgba(0, 0, 0, 0.45);
+    --cor-da-area: #2ee6b8; --cor-da-area-suave: #0c2b23;
+  }
+html[data-tema="noite"] body.identidade-administracao { --cor-da-area: #a5b4fc; --cor-da-area-suave: #1d2140; }
+html[data-tema="noite"] body.identidade-almoxarifado { --cor-da-area: #fbbf24; --cor-da-area-suave: #33270d; }
+html[data-tema="noite"] body.identidade-engenharia { --cor-da-area: #38bdf8; --cor-da-area-suave: #0c2a3d; }
+html[data-tema="noite"] body.identidade-seguranca { --cor-da-area: #fb7185; --cor-da-area-suave: #38141d; }
+html[data-tema="noite"] body.identidade-sg3 { --cor-da-area: #c4b5fd; --cor-da-area-suave: #2e1065; }
+html[data-tema="noite"] .barra-lateral > button[data-tela="inicio"] { --cor-do-botao: #2ee6b8; }
+html[data-tema="noite"] .barra-lateral > button[data-tela="administracao"] { --cor-do-botao: #a5b4fc; }
+html[data-tema="noite"] .barra-lateral > button[data-tela="almoxarifado"] { --cor-do-botao: #fbbf24; }
+html[data-tema="noite"] .barra-lateral > button[data-tela="engenharia"] { --cor-do-botao: #38bdf8; }
+html[data-tema="noite"] .barra-lateral > button[data-tela="seguranca"] { --cor-do-botao: #fb7185; }
+html[data-tema="noite"] .imagem-do-cartao, html[data-tema="noite"] .imagem-do-modulo {
+    background:
+      radial-gradient(circle at 82% 8%, var(--cor-do-cartao, var(--cor-da-area)) 0, transparent 58%),
+      linear-gradient(155deg, #1b201e, #070909);
+  }
+html[data-tema="noite"] body[class*="identidade-"] .icone-da-area, html[data-tema="noite"] body[class*="identidade-"] .icone-do-modulo {
+    background: rgba(0, 0, 0, 0.55); border-color: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+html[data-tema="dia"] body[class*="identidade-"] {
+    --fundo: #fff; --cartao: #fff; --cartao-alto: #f2f7f6;
+    --linha: #d8e6e2; --barra-fundo: #fff; --topo-fundo: #fff;
+    --sombra: rgba(15, 118, 110, 0.10);
+    background: #fff;
+  }
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral {
+    background: #fff; border-right: 2px solid #14b8a6;
+  }
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral button.ativa {
+    border-color: #99e5d8; box-shadow: inset 3px 0 0 #14b8a6;
+  }
+html[data-tema="dia"] /* Topo branco, html[data-tema="dia"] com a busca à direita */
+  body[class*="identidade-"] .topo {
+    background: #fff; border-bottom: 1px solid #d8e6e2;
+    justify-content: space-between;
+  }
+html[data-tema="dia"] body[class*="identidade-"] .topo input {
+    margin-left: auto; width: min(360px, 42vw);
+    background: #fff; border-color: #b9ddd6;
+  }
+html[data-tema="dia"] body[class*="identidade-"] main { background: #fff; }
+html[data-tema="dia"] .imagem-do-cartao, html[data-tema="dia"] .imagem-do-modulo {
+    background:
+      radial-gradient(circle at 84% 10%, rgba(255, 255, 255, 0.42) 0, transparent 46%),
+      linear-gradient(145deg, var(--cor-do-cartao, var(--cor-da-area)), var(--identidade));
+  }
+html[data-tema="dia"] body[class*="identidade-"] .icone-da-area, html[data-tema="dia"] body[class*="identidade-"] .icone-do-modulo {
+    background: rgba(255, 255, 255, 0.94); border-color: rgba(255, 255, 255, 0.75);
+  }
+html[data-tema="dia"] .setinha-da-secao { border-color: #b9ddd6; color: #0f766e; }
+html[data-tema="dia"] .setinha-da-secao:hover:not(:disabled) {
+    background: #dcf5ee; border-color: #14b8a6; color: #115e59;
+  }
+html[data-tema="dia"] body[class*="identidade-"] {
+    --fundo: #fff; --cartao: #efeced; --cartao-alto: #e8e4e6;
+    --texto: #0d0a0c; --texto-apagado: #584c52; --linha: #dcd5d8;
+    --identidade: #0f766e; --identidade-forte: #115e59;
+    --sobre-identidade: #fff; --identidade-suave: #dcf5ee;
+    --identidade-borda: #9fd8cb; --destaque: var(--identidade);
+    --grafico-1: #0d9488; --grafico-2: #b45309; --grafico-3: #0369a1;
+    --barra-fundo: #fafafa; --topo-fundo: #fff;
+    --sombra: rgba(16, 22, 19, 0.10);
+    --cor-da-area: #0f766e; --cor-da-area-suave: #dcf5ee;
+    background: var(--fundo); color: var(--texto);
+  }
+html[data-tema="dia"] body.identidade-administracao { --cor-da-area: #4f46e5; --cor-da-area-suave: #e6e7fb; }
+html[data-tema="dia"] body.identidade-almoxarifado { --cor-da-area: #b45309; --cor-da-area-suave: #fbeed3; }
+html[data-tema="dia"] body.identidade-engenharia { --cor-da-area: #0369a1; --cor-da-area-suave: #dff0fa; }
+html[data-tema="dia"] body.identidade-seguranca { --cor-da-area: #be123c; --cor-da-area-suave: #fbe3e9; }
+html[data-tema="dia"] body.identidade-sg3 { --cor-da-area: #7c3aed; --cor-da-area-suave: #ede9fe; }
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral {
+    background: var(--barra-fundo); border-right: 1px solid var(--linha);
+  }
+html[data-tema="dia"] body[class*="identidade-"] .topo {
+    background: var(--topo-fundo); border-bottom: 1px solid var(--linha);
+  }
+html[data-tema="dia"] body[class*="identidade-"] main { background: var(--fundo); }
+html[data-tema="dia"] .barra-lateral > button[data-tela="sg3"] { --cor-do-botao: #7c3aed; }
+html[data-tema="dia"] .area-da-barra-do-gantt {
+    background-image:
+      linear-gradient(to right, rgba(0, 0, 0, 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.08) 1px, transparent 1px);
+  }
+html[data-tema="dia"] .fim-de-semana-do-gantt { background: rgba(0, 0, 0, 0.07); }
+html[data-tema="dia"] .barra-do-gantt { background: #0284c7; }
+html[data-tema="dia"] .resumo-do-gantt { background: #111827; }
+html[data-tema="dia"] .resumo-do-gantt::before, html[data-tema="dia"] .resumo-do-gantt::after {
+    border-top-color: #111827;
+  }
+html[data-tema="dia"] .linha-selecionada-do-gantt .tabela-do-gantt, html[data-tema="dia"] .linha-selecionada-do-gantt .area-da-barra-do-gantt {
+    background-color: rgba(15, 118, 110, 0.14);
+  }
+html[data-tema="dia"] .linha-de-hoje-do-gantt { background: #dc2626; }
+html[data-tema="noite"] .barra-lateral > button[data-tela="sg3"] { --cor-do-botao: #c4b5fd; }
+html[data-tema="noite"] body[class*="identidade-"] { --fundo:#0c141f; --cartao:#152133; --cartao-alto:#1c2b41; --texto:#eef3f9; --texto-apagado:#9fb0c5; --linha:#263750; --topo-fundo:#101a29; }
+
+.seletor-de-tema {
+  display: inline-flex; gap: 4px; flex-wrap: wrap;
+  margin-left: auto; margin-right: 8px;
+}
+.botao-do-tema {
+  border: 1px solid var(--linha); border-radius: 999px;
+  background: var(--cartao); color: var(--texto);
+  padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.botao-do-tema.ativo {
+  background: var(--destaque); border-color: var(--destaque); color: #fff;
+}
+
+
+/* Alinhamentos pedidos: condições do tempo à esquerda, floco ao lado */
+.folha-do-rdo-na-tela .linha-do-tempo-do-rdo {
+  grid-template-columns: minmax(104px, 1fr) repeat(3, minmax(76px, 1fr));
+}
+.folha-do-rdo-na-tela .linha-do-tempo-do-rdo > span:first-child {
+  justify-content: flex-start;
+  text-align: left !important;
+}
+.folha-do-rdo-na-tela .periodo-do-tempo-do-rdo {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  text-align: left !important;
+  padding-right: 7px !important;
+}
+.folha-do-rdo-na-tela .periodo-do-tempo-do-rdo
+  > .botao-congelar-campo-do-rdo {
+  position: static;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  transform: none;
+  font-size: 13px;
+}
+
+/* Filtros e flocos da atividade centralizados na altura do campo */
+.folha-do-rdo-na-tela .campo-da-atividade-do-rdo.campo-congelavel-do-rdo
+  > .botao-congelar-campo-do-rdo {
+  top: 31px;
+  bottom: auto;
+  right: 10px;
+  transform: none;
+}
+.folha-do-rdo-na-tela
+  .campo-do-servico-da-atividade-do-rdo.campo-congelavel-do-rdo
+  > .botao-congelar-campo-do-rdo {
+  top: calc(50% + 10px);
+  right: 42px;
+  transform: translateY(-50%);
+}
+.folha-do-rdo-na-tela .campo-do-servico-da-atividade-do-rdo
+  > .seta-lateral-do-campo {
+  top: calc(50% + 10px);
+  bottom: auto;
+  right: 10px;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 32px;
+}
+.folha-do-rdo-na-tela .campo-interno-da-equipe-do-rdo
+  > .seta-lateral-do-campo {
+  top: calc(50% + 10px);
+  bottom: auto;
+  right: 10px;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 32px;
+}
+.folha-do-rdo-na-tela .campo-interno-da-equipe-do-rdo.campo-congelavel-do-rdo
+  > .botao-congelar-campo-do-rdo {
+  top: calc(50% + 10px);
+  bottom: auto;
+  right: 42px;
+  transform: translateY(-50%);
+}
+
+/* Correção de cor: modo claro sem apagado, topo do cartão na cor cheia */
+@media (prefers-color-scheme: light) {
+  html:not([data-tema="noite"]) .imagem-do-cartao,
+  html:not([data-tema="noite"]) .imagem-do-modulo {
+    background: linear-gradient(150deg,
+      var(--cor-do-cartao, var(--cor-da-area)),
+      color-mix(in srgb, var(--cor-do-cartao, var(--cor-da-area)) 72%, #000));
+  }
+  html:not([data-tema="noite"]) body[class*="identidade-"] .icone-da-area,
+  html:not([data-tema="noite"]) body[class*="identidade-"] .icone-do-modulo {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+  html:not([data-tema="noite"]) .texto-do-cartao small,
+  html:not([data-tema="noite"]) .texto-do-modulo small { color: #334155; }
+  html:not([data-tema="noite"]) body[class*="identidade-"] .cartao-de-area,
+  html:not([data-tema="noite"]) body[class*="identidade-"] .cartao-de-modulo {
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+  }
+}
+html[data-tema="dia"] .imagem-do-cartao,
+html[data-tema="dia"] .imagem-do-modulo {
+  background: linear-gradient(150deg,
+    var(--cor-do-cartao, var(--cor-da-area)),
+    color-mix(in srgb, var(--cor-do-cartao, var(--cor-da-area)) 72%, #000));
+}
+html[data-tema="dia"] body[class*="identidade-"] .icone-da-area,
+html[data-tema="dia"] body[class*="identidade-"] .icone-do-modulo {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+html[data-tema="dia"] .texto-do-cartao small,
+html[data-tema="dia"] .texto-do-modulo small { color: #334155; }
+html[data-tema="dia"] body[class*="identidade-"] .cartao-de-area,
+html[data-tema="dia"] body[class*="identidade-"] .cartao-de-modulo {
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+}
+
+/* Dia forçado com o aparelho no escuro: cores claras da identidade */
+html[data-tema="dia"] body[class*="identidade-"] {
+  --fundo: #f4f6f5; --cartao: #fff; --cartao-alto: #eef2f0;
+  --texto: #101613; --texto-apagado: #5b6660; --linha: #dde3df;
+  --identidade: #0f766e; --identidade-forte: #115e59;
+  --sobre-identidade: #fff; --identidade-suave: #dcf5ee;
+  --identidade-borda: #9fd8cb; --destaque: var(--identidade);
+  --grafico-1: #0d9488; --grafico-2: #d97706; --grafico-3: #0284c7;
+  --barra-fundo: #fff; --topo-fundo: #f4f6f5;
+  --sombra: rgba(16, 22, 19, 0.08);
+  --cor-da-area: #0f766e; --cor-da-area-suave: #dcf5ee;
+  background: var(--fundo); color: var(--texto);
+}
+html[data-tema="dia"] body.identidade-administracao { --cor-da-area: #4f46e5; --cor-da-area-suave: #e6e7fb; }
+html[data-tema="dia"] body.identidade-almoxarifado { --cor-da-area: #b45309; --cor-da-area-suave: #fbeed3; }
+html[data-tema="dia"] body.identidade-engenharia { --cor-da-area: #0369a1; --cor-da-area-suave: #dff0fa; }
+html[data-tema="dia"] body.identidade-seguranca { --cor-da-area: #be123c; --cor-da-area-suave: #fbe3e9; }
+html[data-tema="dia"] body.identidade-sg3 { --cor-da-area: #7c3aed; --cor-da-area-suave: #ede9fe; }
+
+/* Dia: barra lateral clara com texto escuro e legível */
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral {
+  background: #fff; border-color: var(--linha); color: #14202e;
+}
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral
+  :is(.nome-do-sistema, .titulo-da-secao, .dados-do-sistema button) {
+  color: #14202e;
+}
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral > button,
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral > button
+  .nome-da-barra { color: #334155; }
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral > button
+  .icone-da-barra { color: #0369a1; }
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral > button:hover {
+  background: #e8edf3;
+}
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral > button.ativa {
+  background: #f5b301; border-color: #f5b301;
+}
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral > button.ativa
+  :is(.nome-da-barra, .icone-da-barra) { color: #13233a; }
+html[data-tema="dia"] body[class*="identidade-"] .barra-lateral
+  .pesquisa-da-barra {
+  background: #eef1f5; border-color: #d5dde7; color: #14202e;
+}
+html[data-tema="dia"] body[class*="identidade-"] .pesquisa-da-barra::placeholder {
+  color: #55657a;
+}
+
+/* Valores das tabelas centralizados no meio da célula */
+.tabela-de-estoque th, .tabela-de-estoque td {
+  text-align: center !important;
+  vertical-align: middle;
+}
+
+/* Serviço / etapa: floco e seta dentro do campo, igual à Equipe */
+.folha-do-rdo-na-tela .campo-do-servico-da-atividade-do-rdo
+  > .seta-lateral-do-campo {
+  top: 27px !important;
+  bottom: auto !important;
+  right: 10px;
+  transform: none !important;
+  width: 30px;
+  height: 32px;
+}
+.folha-do-rdo-na-tela
+  .campo-do-servico-da-atividade-do-rdo.campo-congelavel-do-rdo
+  > .botao-congelar-campo-do-rdo {
+  top: 31px !important;
+  bottom: auto !important;
+  right: 42px;
+  transform: none !important;
+}

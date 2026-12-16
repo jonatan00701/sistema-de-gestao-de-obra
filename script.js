@@ -262,8 +262,43 @@ function devolverRolagemDaTela(rolagemGuardada) {
     });
 }
 
+// Tema escolhido: dia, noite ou padrão do sistema
+function temaEscolhidoDoSistema() {
+  var tema = localStorage.getItem("temaDoSistema");
+  return tema == "dia" || tema == "noite" ? tema : "sistema";
+}
+function aplicarTemaDoSistema() {
+  var tema = temaEscolhidoDoSistema();
+  if (tema == "sistema") {
+    document.documentElement.removeAttribute("data-tema");
+  } else {
+    document.documentElement.dataset.tema = tema;
+  }
+  return tema;
+}
+function mudarTemaDoSistema(tema) {
+  if (tema == "sistema") localStorage.removeItem("temaDoSistema");
+  else localStorage.setItem("temaDoSistema", tema);
+  aplicarTemaDoSistema();
+  desenharTela();
+}
+function seletorDeTemaDoSistema() {
+  var tema = temaEscolhidoDoSistema();
+  function botao(valor, rotulo) {
+    return '<button type="button" class="botao-do-tema' +
+      (tema == valor ? " ativo" : "") +
+      '" onclick="mudarTemaDoSistema(\'' + valor + '\')">' +
+      rotulo + "</button>";
+  }
+  return '<span class="seletor-de-tema" role="group" ' +
+    'aria-label="Tema do sistema">' +
+    botao("dia", "☀ Dia") + botao("noite", "☾ Noite") +
+    botao("sistema", "Padrão do sistema") + "</span>";
+}
+
 // Desenha a tela atual dentro do <main id="principal"> de index.html.
 function desenharTela() {
+  aplicarTemaDoSistema();
   var identidadeAtual = aplicarIdentidadeVisual();
   var mesmaTela = ultimaTelaDesenhada == estado.tela;
   var rolagemGuardada = mesmaTela ? guardarRolagemDaTela() : null;
@@ -272,6 +307,7 @@ function desenharTela() {
     // Início só com os cartões grandes das áreas
     htmlDaTela = '<section class="secao-do-inicio secao-de-cartoes">' +
       '<div class="cabecalho-da-secao"><h1>Áreas da obra</h1>' +
+      seletorDeTemaDoSistema() +
       '<span class="acoes-da-secao">' +
       botoesParaRolarCartoes("as áreas da obra") + "</span></div>" +
       '<div class="grade-de-areas fileira-de-cartoes" ' +
@@ -2152,7 +2188,7 @@ function exportarParaPdf(tabela) {
     "@page{size:A4 landscape;margin:6mm}" +
     "body{font-family:Arial,sans-serif;margin:0}h1{font-size:18px}" +
     "table{width:100%;border-collapse:collapse;font-size:8px;table-layout:fixed}" +
-    "th,td{border:1px solid #999;padding:3px 4px;text-align:left;" +
+    "th,td{border:1px solid #999;padding:3px 4px;text-align:center;vertical-align:middle;" +
     "overflow-wrap:normal;word-break:normal;hyphens:none;vertical-align:top}" +
     "th{background:#eee}.sem-quebra{white-space:nowrap}</style></head><body><h1>" + dados.titulo +
     "</h1><table><colgroup>" +
@@ -3826,7 +3862,7 @@ function gerarDashboardDoAbastecimentoEmPdf() {
     ".quadradinho{display:inline-block;width:10px;height:10px;border-radius:3px;" +
     "margin:0 4px 0 12px}" +
     "table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}" +
-    "th,td{border:1px solid #999;padding:4px 7px;text-align:left;overflow-wrap:anywhere}" +
+    "th,td{border:1px solid #999;padding:4px 7px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}" +
     "th{background:#eee;text-align:center}" +
     ".painel,.cartao,tr{page-break-inside:avoid}" +
     "</style></head><body>" +
@@ -3864,7 +3900,7 @@ function gerarDashboardDoAbastecimentoEmPdf() {
 // Todas as chaves que o sistema guarda no aparelho
 var chavesDosDados = [
   "itensDoEstoque", "movimentosDoEstoque", "tiposDeMaterial",
-  "unidadesDeMedida", "moedaDoSistema", "larguraDaBarra",
+  "unidadesDeMedida", "moedaDoSistema", "temaDoSistema", "larguraDaBarra",
   "largurasDasColunas", "modulosApagados", "modulosPersonalizados",
   "obrasCadastradas", "entregasDeFerramentas", "abastecimentos", "combustiveis",
   "requisicoesDeEpi", "entregasDeEpi", "ordensDeServico", "analisesDeRisco",
@@ -4431,7 +4467,7 @@ function gerarDashboardEmPdf() {
     ".quadradinho{display:inline-block;width:10px;height:10px;border-radius:3px;" +
     "margin:0 4px 0 12px}" +
     "table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}" +
-    "th,td{border:1px solid #999;padding:4px 7px;text-align:left;overflow-wrap:anywhere}" +
+    "th,td{border:1px solid #999;padding:4px 7px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}" +
     "th{background:#eee;text-align:center}" +
     ".painel,.cartao,tr{page-break-inside:avoid}" +
     "</style></head><body>" +
@@ -7669,7 +7705,7 @@ function gerarDashboardDaCatEmPdf() {
     ".quadradinho{display:inline-block;width:10px;height:10px;border-radius:3px;" +
     "margin:0 4px 0 12px}" +
     "table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}" +
-    "th,td{border:1px solid #999;padding:4px 7px;text-align:left;overflow-wrap:anywhere}" +
+    "th,td{border:1px solid #999;padding:4px 7px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}" +
     "th{background:#eee;text-align:center}" +
     ".painel,.cartao,tr{page-break-inside:avoid}" +
     "</style></head><body>" +
@@ -8339,7 +8375,7 @@ function gerarDashboardDaAdministracaoEmPdf(configuracao) {
     ".quadradinho{display:inline-block;width:10px;height:10px;border-radius:3px;" +
     "margin:0 4px 0 12px}" +
     "table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}" +
-    "th,td{border:1px solid #999;padding:4px 7px;text-align:left;overflow-wrap:anywhere}" +
+    "th,td{border:1px solid #999;padding:4px 7px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}" +
     "th{background:#eee;text-align:center}" +
     ".tabela-da-grade{font-size:8px;margin-bottom:14px}" +
     ".tabela-da-grade th,.tabela-da-grade td{padding:3px 2px;text-align:center;" +
@@ -16410,10 +16446,10 @@ function celulasDaPlanilhaDoRdoPreenchida(folha) {
   por("B7", "LOCAL: " + folha.local);
   por("B8", "OBRA: " + folha.obra);
   por("B9", "CONTRATO Nº: " + folha.contrato);
-  // Número fora da área impressa, para não aparecer na faixa do título
-  por("AX5", "");
-  por("AZ5", folha.numeroDoRdo);
-  por("AP6", formulaDaPlanilhaDoRdo("AZ5", folha.numeroDoRdo));
+  // Número na célula ligada ao botão giratório do modelo (AX5),
+  // para o controle continuar funcionando como na planilha original
+  por("AX5", folha.numeroDoRdo);
+  por("AP6", formulaDaPlanilhaDoRdo("AX5", folha.numeroDoRdo));
   var dataDoRdoNaPlanilha = dataParaPlanilhaDoRdo(folha.data);
   por("AP7", dataDoRdoNaPlanilha);
   por("AP8", dataDoRdoNaPlanilha === "" ? "" :
@@ -17083,8 +17119,17 @@ async function exportarRdoPreenchidoParaExcel(
     });
     if (livro) {
       livro.dados = new TextDecoder().decode(livro.dados)
-        .replace(/<mc:AlternateContent[\s\S]*?<\/mc:AlternateContent>/, "")
         .replace("<calcPr ", '<calcPr fullCalcOnLoad="1" ');
+    }
+    // Sem a relação do calcChain removido, para o Excel não
+    // reparar o arquivo e jogar as fórmulas fora
+    var relacoesDoLivro = arquivos.find(function (arquivo) {
+      return arquivo.nome == "xl/_rels/workbook.xml.rels";
+    });
+    if (relacoesDoLivro) {
+      relacoesDoLivro.dados = new TextDecoder()
+        .decode(relacoesDoLivro.dados)
+        .replace(/<Relationship[^>]*Target="calcChain\.xml"[^>]*\/>/, "");
     }
     var tipos = arquivos.find(function (arquivo) {
       return arquivo.nome == "[Content_Types].xml";
@@ -17092,6 +17137,14 @@ async function exportarRdoPreenchidoParaExcel(
     if (tipos) {
       tipos.dados = new TextDecoder().decode(tipos.dados).replace(
         /<Override PartName="\/xl\/calcChain\.xml"[^>]*\/>/, "");
+    }
+    var controleDoNumero = arquivos.find(function (arquivo) {
+      return arquivo.nome == "xl/ctrlProps/ctrlProp1.xml";
+    });
+    if (controleDoNumero) {
+      controleDoNumero.dados = new TextDecoder()
+        .decode(controleDoNumero.dados)
+        .replace(/val="\d*"/, 'val="' + (Number(folha.numeroDoRdo) || 0) + '"');
     }
     var fotosDeFora = fotosNaPlanilhaDoRdo(arquivos, folha);
     var ligacao = document.createElement("a");
@@ -17174,7 +17227,7 @@ function gerarDashboardDoRdoEmPdf() {
         ]) },
     tituloDaTabela: "RDOs registrados",
     cabecalhosDaTabela: ["Nº", "Data", "Obra", "Equipe(s)", "Serviço(s)",
-      "% de Avanço", "Efetivo", "Equipamentos", "Chuva (mm)", "Situação"],
+      "% de Avanço", "Efetivo", "Equipamentos", "Chuva (mm)"],
     linhasDaTabela: relatorios.map(function (r, posicao) {
       var atividades = atividadesDoRdo(r);
       function textos(campo) {
@@ -17188,8 +17241,7 @@ function gerarDashboardDoRdoEmPdf() {
         formatarPercentualDeAvanco(percentualDeAvancoTotalDoRdo(r)) +
         "</td><td>" + totalDoEfetivoDoRdo(r) + "</td><td>" +
         totalDaListaDoRdo(r.equipamentos) + "</td><td>" +
-        (Number(r.chuvaMm) || 0) + "</td><td>" +
-        escaparTexto(r.situacaoDoDia || "") + "</td></tr>";
+        (Number(r.chuvaMm) || 0) + "</td></tr>";
     })
   });
 }
