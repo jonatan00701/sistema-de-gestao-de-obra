@@ -42,7 +42,7 @@ var estado = {
   tipoDaRefeicaoNaGrade: "almoco", periodoDoGraficoDoCronograma: "ano",
   periodoDoGraficoDaConcretagem: "mes", periodoDoGraficoDasSolicitacoes: "mes",
   periodoDoGraficoDoRdo: "mes", periodoDoGraficoDaChuva: "ano",
-  periodoDoGraficoDasFotos: "mes", escalaDoCronograma: "dias", mostrarCaminhoCritico: false, mostrarLinhaDeBase: true, etapasSelecionadasDoCronograma: [],
+  periodoDoGraficoDasFotos: "mes", escalaDoCronograma: "dias", mostrarCaminhoCritico: false, mostrarLinhaDeBase: false, etapasSelecionadasDoCronograma: [],
   anoDaPastaDasFotos: "", mesDaPastaDasFotos: "", diaDaPastaDasFotos: "",
   painelDasRefeicoesDesatualizado: false
 };
@@ -589,7 +589,7 @@ function desenharTelaDeEstoque() {
     html += '<tr><td colspan="' + colunas.length + '">Nenhum material passa nesse filtro.</td></tr>';
   }
   itensDaTabela.forEach(function (item) {
-    html += "<tr><td>" + item.descricao + "</td><td>" + item.tipo + "</td><td>" +
+    html += "<tr><td>" + escaparTexto(item.descricao) + "</td><td>" + item.tipo + "</td><td>" +
       item.unidade + "</td><td>" + item.entrada + "</td><td>" + item.saida +
       "</td><td><b>" + saldoDoItem(item) + "</b></td><td>" +
       formatarDinheiro(item.valorUnitario) + "</td><td>" +
@@ -833,7 +833,7 @@ function desenharFiltrosDoPainel() {
   return '<div class="filtros-do-painel">' +
     '<label>Tipo de material<select onchange="filtrarPorTipo(this.value)">' + opcoes + "</select></label>" +
     '<label class="campo-de-busca">Buscar material' +
-    '<input type="search" value="' + estado.buscaNoEstoque +
+    '<input type="search" value="' + atributoSeguro(estado.buscaNoEstoque) +
     '" oninput="buscarNoEstoque(this.value)" onfocus="abrirSugestoes()" placeholder="Digite o nome">' +
     (estado.sugestoesAbertas && estado.buscaNoEstoque ? desenharSugestoes() : "") +
     "</label>" +
@@ -913,9 +913,9 @@ function desenharTabelaDeEntradas() {
     }).join("");
     var data = new Date(entrada.dataEHora).toLocaleDateString("pt-BR");
     html += '<tr><td><input type="checkbox" class="linha-selecionada" value="' + posicao + '"></td>' +
-      '<td><input value="' + entrada.descricao + '" data-posicao="' + posicao + '" data-campo="descricao" onchange="editarEntrada(this)"></td>' +
+      '<td><input value="' + atributoSeguro(entrada.descricao) + '" data-posicao="' + posicao + '" data-campo="descricao" onchange="editarEntrada(this)"></td>' +
       '<td><select data-posicao="' + posicao + '" data-campo="tipoDoMaterial" onchange="editarEntrada(this)">' + opcoesDeTipo + "</select></td>" +
-      '<td><input value="' + (entrada.codigo || "") + '" data-posicao="' + posicao + '" data-campo="codigo" onchange="editarEntrada(this)"></td>' +
+      '<td><input value="' + atributoSeguro(entrada.codigo) + '" data-posicao="' + posicao + '" data-campo="codigo" onchange="editarEntrada(this)"></td>' +
       '<td><select data-posicao="' + posicao + '" data-campo="unidade" onchange="editarEntrada(this)">' + opcoesDeUnidade + "</select></td>" +
       '<td><input type="number" min="0" step="any" value="' + entrada.quantidade + '" data-posicao="' + posicao + '" data-campo="quantidade" onchange="editarEntrada(this)"></td>' +
       '<td><span class="valor-com-moeda">' + simboloDaMoeda() + '<input type="number" min="0" step="0.01" value="' + (entrada.valorUnitario || 0) + '" data-posicao="' + posicao + '" data-campo="valorUnitario" onchange="editarEntrada(this)"></span></td>' +
@@ -1035,7 +1035,7 @@ if (larguraSalva) {
   barraLateral.style.width = "64px";
   barraLateral.classList.add("recolhida");
 }
-document.querySelector(".alca-da-barra").addEventListener("mousedown", function (evento) {
+document.querySelector(".alca-da-barra").addEventListener("pointerdown", function (evento) {
   evento.preventDefault();
   function aoArrastar(eventoDoArrasto) {
     var novaLargura = Math.max(56, Math.min(420, eventoDoArrasto.clientX));
@@ -1526,12 +1526,12 @@ function desenharTabelaDeSaidas() {
     var posicao = registro.posicao;
     var data = new Date(saida.dataEHora).toLocaleDateString("pt-BR");
     html += '<tr><td><input type="checkbox" class="saida-selecionada" value="' + posicao + '"></td>' +
-      "<td>" + saida.descricao + "</td><td>" + (saida.tipoDoMaterial || "") + "</td>" +
+      "<td>" + escaparTexto(saida.descricao) + "</td><td>" + (saida.tipoDoMaterial || "") + "</td>" +
       "<td>" + (saida.codigo || "") + "</td><td>" + (saida.unidade || "") + "</td>" +
       '<td><input type="number" min="0" step="any" value="' + saida.quantidade +
       '" data-posicao="' + posicao + '" onchange="editarSaida(this)"></td>' +
       '<td class="valor-a-esquerda">' + formatarDinheiro(saida.quantidade * valorUnitarioPeloCodigo(saida)) + "</td>" +
-      '<td><input value="' + (saida.colaborador || "") +
+      '<td><input value="' + atributoSeguro(saida.colaborador) +
       '" data-posicao="' + posicao + '" data-campo="colaborador" onchange="editarSaida(this)"></td>' +
       "<td>" + data + "</td></tr>";
   });
@@ -1606,6 +1606,7 @@ function apagarSaidasSelecionadas() {
 // PROCX: procura na tabela de entradas a linha mais recente do código
 // e devolve os valores dela (tipo, unidade, valor unitário)
 function buscarNaTabelaDeEntradas(codigo) {
+  if (!codigo) return null;
   var entradas = carregarMovimentos().filter(function (movimento) {
     return movimento.tipo == "entrada" && movimento.codigo == codigo;
   });
@@ -1899,6 +1900,9 @@ function exportarParaExcel(tabela) {
   var linhas = [dados.colunas.map(function (coluna) { return coluna.nome; })];
   dados.linhas.forEach(function (linha) {
     linhas.push(dados.colunas.map(function (coluna) {
+      var numero = coluna.valorDaOrdenacao(linha);
+      if (typeof numero == "number" && coluna.valorDoFiltro(linha) !== "" &&
+          !/^(codigo|matricula|ca)$|^numero/.test(coluna.campo)) return numero;
       // Código é texto, para o Excel não comer os zeros da frente
       return coluna.campo == "codigo" || coluna.campo == "notaFiscal" || coluna.campo == "matricula" || coluna.campo == "ca" || coluna.campo == "documento" || coluna.campo == "numeroDoRecibo" || coluna.campo == "numeroDaMedicao" || coluna.campo == "numeroDaSolicitacao" || coluna.campo == "numeroNoSistema" || coluna.campo == "numeroDaNotaFiscal" || coluna.campo == "numeroDoLacre" || coluna.campo == "indice"
         ? { texto: coluna.valorDoFiltro(linha) }
@@ -2165,7 +2169,7 @@ function exportarParaPdf(tabela) {
         var semQuebra = /^\d{2}\/\d{2}\/\d{4}$/.test(String(valor).trim()) ||
           /^\d+$/.test(String(valor).trim());
         return '<td' + (semQuebra ? ' class="sem-quebra"' : "") + ">" +
-          valor + "</td>";
+          escaparTexto(valor) + "</td>";
       }).join("") + "</tr>";
     }).join("") +
     "</tbody></table></body></html>";
@@ -2529,7 +2533,7 @@ function desenharTabelaDeTransferencias() {
     var posicao = registro.posicao;
     var data = new Date(transferencia.dataEHora).toLocaleDateString("pt-BR");
     html += '<tr><td><input type="checkbox" class="transferencia-selecionada" value="' + posicao + '"></td>' +
-      "<td>" + transferencia.descricao + "</td><td>" + (transferencia.tipoDoMaterial || "") + "</td>" +
+      "<td>" + escaparTexto(transferencia.descricao) + "</td><td>" + (transferencia.tipoDoMaterial || "") + "</td>" +
       "<td>" + (transferencia.codigo || "") + "</td><td>" + (transferencia.unidade || "") + "</td>" +
       '<td><input type="number" min="0" step="any" value="' + transferencia.quantidade +
       '" data-posicao="' + posicao + '" data-campo="quantidade" onchange="editarTransferencia(this)"></td>' +
@@ -8279,10 +8283,13 @@ function gerarDashboardDaAdministracaoEmPdf(configuracao) {
           painelConfigurado.cor, configuracao.ehDinheiro);
       }).join("") + "</div>";
   }
-  var cartoes = configuracao.cartoes.map(function (cartao) {
+  function desenharCartaoDoDashboard(cartao) {
     return '<div class="cartao"><small>' + escaparTexto(cartao.rotulo) +
       "</small><b>" + escaparTexto(cartao.valor) + "</b></div>";
-  }).join("");
+  }
+  var cartoes = configuracao.cartoes.map(desenharCartaoDoDashboard).join("");
+  var cartoesDosIndices = (configuracao.cartoesDosIndices || [])
+    .map(desenharCartaoDoDashboard).join("");
   var grafico = "";
   if (configuracao.grafico) {
     var dadosDoGrafico = configuracao.grafico.dados;
@@ -8354,10 +8361,12 @@ function gerarDashboardDaAdministracaoEmPdf(configuracao) {
     '<div class="cabecalho">Gerado em ' +
     new Date().toLocaleString("pt-BR") + "</div>" +
     '<div class="cartoes">' + cartoes + "</div>" +
+    (cartoesDosIndices
+      ? '<div class="cartoes">' + cartoesDosIndices + "</div>" : "") +
     '<div class="grade">' +
     configuracao.paineis.map(painel).join("") + grafico + "</div>" +
     // Conteúdo final próprio, como as grades das refeições, troca a tabela
-    (configuracao.conteudoFinal ||
+    (configuracao.conteudoFinal != null ? configuracao.conteudoFinal :
       "<h2>" + configuracao.tituloDaTabela + "</h2><table><thead><tr>" +
       configuracao.cabecalhosDaTabela.map(function (cabecalho) {
         return "<th>" + escaparTexto(cabecalho) + "</th>";
@@ -11360,7 +11369,7 @@ function cabecalhoDaEngenharia(titulo, funcaoDoPdf, comMoeda) {
 // Situação da etapa pelo progresso e pelo prazo
 function situacaoDaEtapaDoCronograma(etapa) {
   var progresso = progressoDaEtapaDoCronograma(etapa);
-  if (progresso >= 100) return "Concluída";
+  if (progresso >= 99.95) return "Concluída";
   if (etapa.fim && etapa.fim < dataDeHoje()) return "Atrasada";
   if (progresso > 0) return "Em andamento";
   return "Não iniciada";
@@ -11374,17 +11383,11 @@ function diasDeAtrasoDaEtapa(etapa) {
 
 // Avanço da obra ponderado pelo peso de cada etapa
 function avancoDoCronograma(etapas) {
-  var somaDosPesos = 0, somaDoAvanco = 0;
-  etapas.forEach(function (etapa) {
-    var peso = Number(etapa.peso) || 0;
-    somaDosPesos += peso;
-    somaDoAvanco += peso * progressoDaEtapaDoCronograma(etapa);
-  });
-  if (somaDosPesos > 0) return somaDoAvanco / somaDosPesos;
-  if (!etapas.length) return 0;
-  return etapas.reduce(function (total, etapa) {
-    return total + progressoDaEtapaDoCronograma(etapa);
-  }, 0) / etapas.length;
+  return etapas.filter(function (etapa) {
+    return String(etapa.item || "").indexOf(".") == -1;
+  }).reduce(function (total, etapa) {
+    return total + concluidoDaEtapaDoCronograma(etapa, etapas);
+  }, 0);
 }
 
 
@@ -11521,10 +11524,10 @@ function ajustarLarguraDoGantt() {
 
 // Larguras guardadas das colunas da tabela do cronograma
 function largurasDasColunasDoCronograma() {
-  var padrao = { selecao: 34, indice: 64, nome: 260, inicio: 118, fim: 118 };
+  var padrao = { selecao: 34, indice: 56, nome: 182, inicio: 104, fim: 104, porcentagem: 84, concluido: 96 };
   try {
     var guardadas = JSON.parse(
-      localStorage.getItem("largurasDasColunasDoCronogramaV2") || "{}");
+      localStorage.getItem("largurasDasColunasDoCronogramaV4") || "{}");
     Object.keys(padrao).forEach(function (coluna) {
       if (Number(guardadas[coluna]) >= 34) padrao[coluna] = Number(guardadas[coluna]);
     });
@@ -11535,41 +11538,67 @@ function largurasDasColunasDoCronograma() {
 // Largura total da tabela da esquerda do cronograma
 function larguraDaTabelaDoCronograma() {
   var larguraGuardada = Number(
-    localStorage.getItem("larguraDaTabelaDoCronogramaV3"));
-  if (larguraGuardada >= 24) return larguraGuardada;
+    localStorage.getItem("larguraDaTabelaDoCronogramaV5"));
+  if (larguraGuardada >= 0 && localStorage.getItem(
+      "larguraDaTabelaDoCronogramaV5") != null) return larguraGuardada;
   var larguras = largurasDasColunasDoCronograma();
   return larguras.selecao + larguras.indice + larguras.nome +
-    larguras.inicio + larguras.fim;
+    larguras.inicio + larguras.fim + (larguras.porcentagem || 84) + (larguras.concluido || 96);
 }
 
 // Arrastar a borda da coluna muda a largura dela
 function iniciarArrastoDaColunaDoCronograma(evento, coluna) {
   evento.preventDefault();
   evento.stopPropagation();
+  var agora = Date.now();
+  if (estado.ultimaColunaClicada == coluna &&
+      agora - (estado.ultimoCliqueNaColuna || 0) < 450) {
+    estado.ultimoCliqueNaColuna = 0;
+    ajustarColunaAoConteudoDoCronograma(coluna);
+    return;
+  }
+  estado.ultimaColunaClicada = coluna;
+  estado.ultimoCliqueNaColuna = agora;
   var grade = document.querySelector(".grade-do-gantt");
   if (!grade) return;
   var larguras = largurasDasColunasDoCronograma();
   var posicaoInicial = evento.clientX;
   var larguraInicial = larguras[coluna];
+  var quadroPendente = null;
+  grade.classList.add("arrastando-coluna-do-gantt");
+  function aplicarColuna() {
+    quadroPendente = null;
+    grade.style.setProperty("--coluna-" + coluna + "-do-gantt",
+      larguras[coluna] + "px");
+    var totalDaTabela = larguras.selecao + larguras.indice + larguras.nome +
+      larguras.inicio + larguras.fim + (larguras.porcentagem || 84) + (larguras.concluido || 96);
+    grade.style.setProperty(
+      "--largura-da-tabela-do-gantt", totalDaTabela + "px");
+    var quadro = document.querySelector(".quadro-do-gantt");
+    if (quadro) {
+      quadro.style.setProperty(
+        "--largura-da-tabela-do-gantt", totalDaTabela + "px");
+    }
+  }
   function moverColuna(eventoDoMovimento) {
-    var larguraMinima = { indice: 64, nome: 90, inicio: 92, fim: 92 }[coluna] || 44;
+    var larguraMinima = { indice: 64, nome: 90, inicio: 92, fim: 92, porcentagem: 64, concluido: 72 }[coluna] || 44;
     larguras[coluna] = Math.min(Math.max(
       larguraInicial + eventoDoMovimento.clientX - posicaoInicial,
       larguraMinima), 520);
-    grade.style.setProperty("--coluna-" + coluna + "-do-gantt",
-      larguras[coluna] + "px");
-    grade.style.setProperty("--largura-da-tabela-do-gantt",
-      (larguras.selecao + larguras.indice + larguras.nome +
-        larguras.inicio + larguras.fim) + "px");
+    if (!quadroPendente) {
+      quadroPendente = requestAnimationFrame(aplicarColuna);
+    }
   }
   function soltarColuna() {
     document.removeEventListener("mousemove", moverColuna);
     document.removeEventListener("mouseup", soltarColuna);
-    localStorage.setItem("largurasDasColunasDoCronogramaV2",
+    if (quadroPendente) cancelAnimationFrame(quadroPendente);
+    grade.classList.remove("arrastando-coluna-do-gantt");
+    localStorage.setItem("largurasDasColunasDoCronogramaV4",
       JSON.stringify(larguras));
-    localStorage.setItem("larguraDaTabelaDoCronogramaV3",
+    localStorage.setItem("larguraDaTabelaDoCronogramaV5",
       larguras.selecao + larguras.indice + larguras.nome +
-        larguras.inicio + larguras.fim);
+        larguras.inicio + larguras.fim + (larguras.porcentagem || 84) + (larguras.concluido || 96));
     desenharTela();
   }
   document.addEventListener("mousemove", moverColuna);
@@ -11577,27 +11606,21 @@ function iniciarArrastoDaColunaDoCronograma(evento, coluna) {
 }
 
 // Menor largura da tabela e folga que sobra para o gráfico
-var larguraMinimaDoDivisor = 24;
+var larguraMinimaDoDivisor = 0;
 
 function larguraMaximaDoDivisor() {
-  var rolagem = document.getElementById("rolagem-do-cronograma");
-  return Math.max(rolagem.clientWidth - 24, larguraMinimaDoDivisor);
+  var larguras = largurasDasColunasDoCronograma();
+  return larguras.selecao + larguras.indice + larguras.nome +
+    larguras.inicio + larguras.fim + (larguras.porcentagem || 84) + (larguras.concluido || 96);
 }
 
 // Muda a largura da tabela, esticando as colunas na mesma proporção
 function aplicarLarguraDaTabelaDoCronograma(totalNovo, larguras) {
-  if (!larguras) {
-    var atuais = largurasDasColunasDoCronograma();
-    var total = atuais.selecao + atuais.indice + atuais.nome +
-      atuais.inicio + atuais.fim;
-    larguras = {};
-    Object.keys(atuais).forEach(function (coluna) {
-      larguras[coluna] = Math.max(atuais[coluna] * totalNovo / total, 34);
-    });
+  if (larguras) {
+    localStorage.setItem("largurasDasColunasDoCronogramaV4",
+      JSON.stringify(larguras));
   }
-  localStorage.setItem("largurasDasColunasDoCronogramaV2",
-    JSON.stringify(larguras));
-  localStorage.setItem("larguraDaTabelaDoCronogramaV3", totalNovo);
+  localStorage.setItem("larguraDaTabelaDoCronogramaV5", totalNovo);
   desenharTela();
 }
 
@@ -11616,8 +11639,18 @@ function iniciarArrastoDoDivisorDoCronograma(evento) {
     totalNovo = Math.min(Math.max(
       larguraInicial + eventoDoMovimento.clientX - posicaoInicial,
       larguraMinimaDoDivisor), larguraMaximaDoDivisor());
-    guia.style.left = (totalNovo + 2) + "px";
-    guia.style.display = "block";
+    quadro.style.setProperty(
+      "--largura-da-tabela-do-gantt", totalNovo + "px");
+    var interno = quadro.querySelector(".quadro-interno-do-gantt");
+    if (interno) {
+      interno.style.setProperty(
+        "--largura-da-tabela-do-gantt", totalNovo + "px");
+    }
+    var grade = quadro.querySelector(".grade-do-gantt");
+    if (grade) {
+      grade.style.setProperty(
+        "--largura-da-tabela-do-gantt", totalNovo + "px");
+    }
   }
   function soltarDivisor() {
     document.removeEventListener("mousemove", moverDivisor);
@@ -11657,8 +11690,46 @@ function recolherPeloDivisorDoCronograma(direcao) {
 
 // Dois cliques na divisória voltam a tabela ao padrão
 function restaurarLarguraDaTabelaDoCronograma() {
-  localStorage.removeItem("largurasDasColunasDoCronogramaV2");
-  localStorage.removeItem("larguraDaTabelaDoCronogramaV3");
+  localStorage.removeItem("largurasDasColunasDoCronogramaV4");
+  localStorage.removeItem("larguraDaTabelaDoCronogramaV5");
+  desenharTela();
+}
+
+// Dois cliques na divisória ajustam a coluna ao conteúdo
+function ajustarColunaAoConteudoDoCronograma(coluna) {
+  var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+  var titulos = { indice: "Índice", nome: "Nome",
+    inicio: "Data inicial", fim: "Data final", porcentagem: "Peso", concluido: "Concluído" };
+  var textos = [titulos[coluna] || ""];
+  var recuoMaximoDoNome = 0;
+  etapas.forEach(function (etapa) {
+    if (coluna == "indice") textos.push(String(etapa.item || ""));
+    if (coluna == "nome") {
+      var recuoDoNome = nivelDaEtapaDoCronograma(etapa) * 12;
+      textos.push(String(etapa.etapa || ""));
+      recuoMaximoDoNome = Math.max(recuoMaximoDoNome, recuoDoNome);
+    }
+    if (coluna == "inicio") textos.push(formatarData(etapa.inicio) + "  📅");
+    if (coluna == "fim") textos.push(formatarData(etapa.fim) + "  📅");
+    if (coluna == "porcentagem") textos.push("100,0%");
+    if (coluna == "concluido") textos.push("100%");
+  });
+  var medidor = document.createElement("canvas").getContext("2d");
+  medidor.font = "700 13px system-ui, sans-serif";
+  var maior = textos.reduce(function (atual, texto) {
+    return Math.max(atual, medidor.measureText(texto).width);
+  }, 0);
+  var larguras = largurasDasColunasDoCronograma();
+  var folgaDaColuna = coluna == "nome"
+    ? recuoMaximoDoNome + 52
+    : (coluna == "inicio" || coluna == "fim" ? 14 : 28);
+  larguras[coluna] = Math.min(Math.max(
+    Math.ceil(maior) + folgaDaColuna, 64), 520);
+  localStorage.setItem("largurasDasColunasDoCronogramaV4",
+    JSON.stringify(larguras));
+  localStorage.setItem("larguraDaTabelaDoCronogramaV5",
+    larguras.selecao + larguras.indice + larguras.nome +
+      larguras.inicio + larguras.fim + (larguras.porcentagem || 84) + (larguras.concluido || 96));
   desenharTela();
 }
 
@@ -11667,11 +11738,16 @@ function alcinhaDaColunaDoCronograma(coluna) {
   return '<span class="alcinha-da-coluna-do-gantt" ' +
     'title="Arraste para ajustar a coluna" ' +
     'onmousedown="iniciarArrastoDaColunaDoCronograma(event, \'' +
+    coluna + '\')" ondblclick="ajustarColunaAoConteudoDoCronograma(\'' +
     coluna + '\')"></span>';
 }
 
 // Marca ou desmarca a etapa clicada no Gantt, para poder excluir
 function selecionarEtapaDoCronograma(posicaoDaEtapa) {
+  if (estado.modoDeDependenciaDoCronograma) {
+    clicarParaDependenciaDoCronograma(posicaoDaEtapa);
+    return;
+  }
   if (estado.ignorarProximoCliqueDoCronograma) {
     estado.ignorarProximoCliqueDoCronograma = false;
     return;
@@ -11704,7 +11780,7 @@ function adicionarTarefaDoCronograma() {
     dataEHora: new Date().toISOString()
   });
   salvarRegistrosDaAdministracao("etapasDoCronograma", etapas);
-  estado.etapasSelecionadasDoCronograma = [etapas.length - 1];
+  estado.etapasSelecionadasDoCronograma = [];
   desenharTela();
 }
 
@@ -11733,7 +11809,7 @@ function adicionarSubatividadeDoCronograma(posicaoDaTarefa) {
     dataEHora: new Date().toISOString()
   });
   salvarRegistrosDaAdministracao("etapasDoCronograma", etapas);
-  estado.etapasSelecionadasDoCronograma = [posicaoDaTarefa + 1];
+  estado.etapasSelecionadasDoCronograma = [];
   desenharTela();
 }
 
@@ -11757,6 +11833,27 @@ function excluirTarefaDoCronograma() {
 }
 
 // Edita índice, nome ou datas direto na tabela da esquerda do Gantt
+// Pai abrange as subatividades: começa na menor e termina na maior data
+function recalcularDatasDosPaisDoCronograma(etapas) {
+  var ordenadas = etapas.slice().sort(function (a, b) {
+    return String(b.item || "").split(".").length -
+      String(a.item || "").split(".").length;
+  });
+  ordenadas.forEach(function (etapa) {
+    var filhos = etapas.filter(function (outra) {
+      return String(outra.item || "").indexOf(
+        String(etapa.item) + ".") == 0;
+    });
+    if (!filhos.length) return;
+    etapa.inicio = filhos.reduce(function (menor, filho) {
+      return filho.inicio < menor ? filho.inicio : menor;
+    }, filhos[0].inicio);
+    etapa.fim = filhos.reduce(function (maior, filho) {
+      return filho.fim > maior ? filho.fim : maior;
+    }, filhos[0].fim);
+  });
+}
+
 function editarEtapaDoCronograma(campo, posicaoDaEtapa, valorNovo) {
   var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
   var etapa = etapas[posicaoDaEtapa];
@@ -11773,7 +11870,22 @@ function editarEtapaDoCronograma(campo, posicaoDaEtapa, valorNovo) {
     desenharTela();
     return;
   }
+  if (campo == "inicio" && etapa[campo]) {
+    var diasMovidos = diasEntreDatasDaEngenharia(etapa[campo], valorLimpo);
+    var filhosDaEtapa = etapas.filter(function (outra) {
+      return String(outra.item || "").indexOf(
+        String(etapa.item) + ".") == 0;
+    });
+    if (filhosDaEtapa.length && diasMovidos != 0) {
+      filhosDaEtapa.forEach(function (filho) {
+        filho.inicio = somarDiasNaDataDaEngenharia(
+          filho.inicio, diasMovidos);
+        filho.fim = somarDiasNaDataDaEngenharia(filho.fim, diasMovidos);
+      });
+    }
+  }
   etapa[campo] = valorLimpo;
+  recalcularDatasDosPaisDoCronograma(etapas);
   salvarRegistrosDaAdministracao("etapasDoCronograma", etapas);
   desenharTela();
 }
@@ -11870,6 +11982,168 @@ function colunasDoCronograma() {
 }
 
 // Gráfico de Gantt com tabela à esquerda
+// Arrastar a barra muda as datas; soltar sobre outra cria dependência
+function iniciarArrastoDaBarraDoCronograma(evento, posicaoDaEtapa) {
+  if (evento.button != 0) return;
+  if (estado.modoDeDependenciaDoCronograma) {
+    evento.preventDefault();
+    evento.stopPropagation();
+    var linhaOrigem = evento.currentTarget.closest(".linha-do-gantt");
+    function soltarDependencia(eventoDoMovimento) {
+      document.removeEventListener("mouseup", soltarDependencia);
+      var alvo = document.elementFromPoint(
+        eventoDoMovimento.clientX, eventoDoMovimento.clientY);
+      var linhaAlvo = alvo ? alvo.closest(".linha-do-gantt") : null;
+      estado.modoDeDependenciaDoCronograma = false;
+      if (!linhaAlvo || linhaAlvo == linhaOrigem) {
+        desenharTela();
+        return;
+      }
+      estado.dependenteDoCronograma = Number(linhaAlvo.dataset.posicao);
+      clicarParaDependenciaDoCronograma(posicaoDaEtapa);
+    }
+    document.addEventListener("mouseup", soltarDependencia);
+    return;
+  }
+  evento.preventDefault();
+  evento.stopPropagation();
+  var escala = estado.escalaDoCronograma || "semanas";
+  var larguraPorDia = escala == "dias" ? 34 : escala == "meses" ? 5 : 14;
+  var posicaoInicial = evento.clientX;
+  var barra = evento.currentTarget;
+  var esquerdaInicial = parseFloat(barra.style.left) || 0;
+  function moverBarra(eventoDoMovimento) {
+    barra.style.left = (esquerdaInicial +
+      eventoDoMovimento.clientX - posicaoInicial) + "px";
+  }
+  function soltarBarra(eventoDoMovimento) {
+    document.removeEventListener("mousemove", moverBarra);
+    document.removeEventListener("mouseup", soltarBarra);
+    var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+    var etapa = etapas[posicaoDaEtapa];
+    if (!etapa) { desenharTela(); return; }
+    barra.style.display = "none";
+    var alvo = document.elementFromPoint(
+      eventoDoMovimento.clientX, eventoDoMovimento.clientY);
+    barra.style.display = "";
+    var linhaAlvo = alvo ? alvo.closest(".linha-do-gantt") : null;
+    var posicaoAlvo = linhaAlvo
+      ? Number(linhaAlvo.dataset.posicao) : posicaoDaEtapa;
+    if (posicaoAlvo != posicaoDaEtapa && etapas[posicaoAlvo]) {
+      var dependente = etapas[posicaoAlvo];
+      var predecessoras = predecessorasDaEtapaDoCronograma(dependente);
+      if (predecessoras.indexOf(String(etapa.item)) == -1) {
+        predecessoras.push(String(etapa.item));
+        dependente.predecessoras = predecessoras.join(", ");
+      }
+      var duracao = diasEntreDatasDaEngenharia(
+        dependente.inicio, dependente.fim);
+      dependente.inicio = somarDiasNaDataDaEngenharia(etapa.fim, 1);
+      dependente.fim = somarDiasNaDataDaEngenharia(
+        dependente.inicio, duracao);
+      recalcularDatasDosPaisDoCronograma(etapas);
+      salvarRegistrosDaAdministracao("etapasDoCronograma", etapas);
+      desenharTela();
+      return;
+    }
+    var diasMovidos = Math.round(
+      (eventoDoMovimento.clientX - posicaoInicial) / larguraPorDia);
+    if (diasMovidos != 0) {
+      etapa.inicio = somarDiasNaDataDaEngenharia(etapa.inicio, diasMovidos);
+      etapa.fim = somarDiasNaDataDaEngenharia(etapa.fim, diasMovidos);
+      etapas.forEach(function (filho) {
+        var segueAEta = String(etapa.item) == "1"
+          ? filho != etapa
+          : String(filho.item || "").indexOf(
+              String(etapa.item) + ".") == 0;
+        if (segueAEta) {
+          filho.inicio = somarDiasNaDataDaEngenharia(
+            filho.inicio, diasMovidos);
+          filho.fim = somarDiasNaDataDaEngenharia(filho.fim, diasMovidos);
+        }
+      });
+      etapas.forEach(function (outra) {
+        if (predecessorasDaEtapaDoCronograma(outra)
+            .indexOf(String(etapa.item)) != -1) {
+          var duracaoDaOutra = diasEntreDatasDaEngenharia(
+            outra.inicio, outra.fim);
+          outra.inicio = somarDiasNaDataDaEngenharia(etapa.fim, 1);
+          outra.fim = somarDiasNaDataDaEngenharia(
+            outra.inicio, duracaoDaOutra);
+        }
+      });
+      recalcularDatasDosPaisDoCronograma(etapas);
+      salvarRegistrosDaAdministracao("etapasDoCronograma", etapas);
+    }
+    desenharTela();
+  }
+  document.addEventListener("mousemove", moverBarra);
+  document.addEventListener("mouseup", soltarBarra);
+}
+
+// Botão liga o modo: clica na dependente, depois na predecessora
+function adicionarDependenciaDoCronograma() {
+  estado.modoDeDependenciaDoCronograma = true;
+  estado.dependenteDoCronograma = null;
+  desenharTela();
+}
+
+function clicarParaDependenciaDoCronograma(posicaoDaEtapa) {
+  if (estado.dependenteDoCronograma == null) {
+    estado.dependenteDoCronograma = posicaoDaEtapa;
+    estado.etapasSelecionadasDoCronograma = [];
+    desenharTela();
+    return;
+  }
+  var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+  var dependente = etapas[estado.dependenteDoCronograma];
+  var predecessora = etapas[posicaoDaEtapa];
+  estado.modoDeDependenciaDoCronograma = false;
+  estado.dependenteDoCronograma = null;
+  if (!dependente || !predecessora || dependente == predecessora) {
+    desenharTela();
+    return;
+  }
+  var predecessoras = predecessorasDaEtapaDoCronograma(dependente);
+  if (predecessoras.indexOf(String(predecessora.item)) == -1) {
+    predecessoras.push(String(predecessora.item));
+    dependente.predecessoras = predecessoras.join(", ");
+  }
+  var duracao = diasEntreDatasDaEngenharia(
+    dependente.inicio, dependente.fim);
+  dependente.inicio = somarDiasNaDataDaEngenharia(predecessora.fim, 1);
+  dependente.fim = somarDiasNaDataDaEngenharia(
+    dependente.inicio, duracao);
+  recalcularDatasDosPaisDoCronograma(etapas);
+  salvarRegistrosDaAdministracao("etapasDoCronograma", etapas);
+  desenharTela();
+}
+
+// Remove as dependências das tarefas selecionadas
+function excluirDependenciaDoCronograma() {
+  var selecionadas = estado.etapasSelecionadasDoCronograma || [];
+  if (!selecionadas.length) {
+    alert("Selecione nas caixas de seleção as tarefas " +
+      "cujas dependências você quer excluir.");
+    return;
+  }
+  var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+  selecionadas.forEach(function (posicao) {
+    if (etapas[posicao]) etapas[posicao].predecessoras = "";
+  });
+  salvarRegistrosDaAdministracao("etapasDoCronograma", etapas);
+  desenharTela();
+}
+
+// Volta tabela e rolagem do Gantt ao padrão
+function voltarCronogramaAoPadrao() {
+  localStorage.removeItem("largurasDasColunasDoCronogramaV4");
+  localStorage.removeItem("larguraDaTabelaDoCronogramaV5");
+  estado.rolagemDoCronograma = null;
+  estado.rolagemVerticalDoCronograma = 0;
+  desenharTela();
+}
+
 function desenharGanttDoCronograma(etapas) {
   var comDatas = etapas.filter(function (etapa) {
     return etapa.inicio && etapa.fim && etapa.fim >= etapa.inicio;
@@ -11912,7 +12186,7 @@ function desenharGanttDoCronograma(etapas) {
   var largurasDasColunas = largurasDasColunasDoCronograma();
   var larguraDaTabela = larguraDaTabelaDoCronograma();
   var alturaDaLinha = 34;
-  var alturaDoCabecalho = 52;
+  var alturaDoCabecalho = 68;
   function posicaoDaData(data) {
     return diasEntreDatasDaEngenharia(inicioDoGrafico, data) * larguraPorDia;
   }
@@ -11964,7 +12238,8 @@ function desenharGanttDoCronograma(etapas) {
       String(cursorDaMarca.getDate()).padStart(2, "0");
     var esquerdaDaMarca = Math.max(posicaoDaData(textoDaMarca), 0);
     var rotuloDaMarca = escala == "dias"
-      ? String(cursorDaMarca.getDate()).padStart(2, "0")
+      ? "DSTQQSS"[cursorDaMarca.getDay()] + "<br>" +
+        String(cursorDaMarca.getDate()).padStart(2, "0")
       : escala == "meses"
         ? cursorDaMarca.toLocaleDateString("pt-BR", { month: "short" })
           .replace(".", "")
@@ -11974,7 +12249,7 @@ function desenharGanttDoCronograma(etapas) {
       (escala == "dias" ? 1 : escala == "semanas" ? 7 : 30);
     marcas += '<span class="marca-do-gantt" style="left:' + esquerdaDaMarca +
       "px;width:" + larguraDaMarca + 'px">' +
-      escaparTexto(rotuloDaMarca) + "</span>";
+      rotuloDaMarca + "</span>";
     if (escala == "dias") cursorDaMarca.setDate(cursorDaMarca.getDate() + 1);
     else if (escala == "semanas") cursorDaMarca.setDate(cursorDaMarca.getDate() + 7);
     else cursorDaMarca.setMonth(cursorDaMarca.getMonth() + 1);
@@ -11999,9 +12274,10 @@ function desenharGanttDoCronograma(etapas) {
     var recuo = nivelDaEtapaDoCronograma(etapa) * 12;
     var duracao = duracaoEmDiasUteisDaEtapa(etapa);
     var barra = "";
+    var posicaoOriginal = etapas.indexOf(etapa);
     // Cor por nível, como tabulação: cada nível é uma cor distante
-    var coresDosNiveis = ["#0284c7", "#9333ea", "#16a34a",
-      "#ea580c", "#db2777", "#0d9488"];
+    var coresDosNiveis = ["#2563eb", "#f97316", "#16a34a",
+      "#db2777", "#7c3aed", "#ca8a04"];
     var nivelDaBarra = nivelDaEtapaDoCronograma(etapa);
     var corDaBarra = coresDosNiveis[
       nivelDaBarra % coresDosNiveis.length];
@@ -12011,7 +12287,7 @@ function desenharGanttDoCronograma(etapas) {
         escaparTexto(etapa.etapa) + ": " + formatarData(etapa.inicio) +
         '"></div>';
     } else if (ehResumo) {
-      barra = '<div class="resumo-do-gantt" style="left:' + esquerda +
+      barra = '<div class="resumo-do-gantt" onmousedown="iniciarArrastoDaBarraDoCronograma(event, ' + posicaoOriginal + ')" style="left:' + esquerda +
         "px;width:" + largura + "px;background:" + corDaBarra +
         '" title="' + escaparTexto(etapa.etapa) +
         ": " + formatarData(etapa.inicio) + " a " + formatarData(etapa.fim) +
@@ -12023,10 +12299,9 @@ function desenharGanttDoCronograma(etapas) {
         : situacao == "Atrasada" ? "barra-atrasada-do-gantt"
         : situacao == "Concluída" ? "barra-concluida-do-gantt"
         : "barra-do-gantt";
-      barra = '<div class="' + classeDaBarra + '" style="left:' + esquerda +
+      barra = '<div class="' + classeDaBarra + '" onmousedown="iniciarArrastoDaBarraDoCronograma(event, ' + posicaoOriginal + ')" style="left:' + esquerda +
         "px;width:" + largura + "px" +
-        (classeDaBarra == "barra-do-gantt"
-          ? ";background:" + corDaBarra : "") +
+        ";background:" + corDaBarra +
         '" title="' + escaparTexto(etapa.etapa) +
         ": " + formatarData(etapa.inicio) + " a " + formatarData(etapa.fim) +
         ", " + progresso + '% concluído">' +
@@ -12040,16 +12315,31 @@ function desenharGanttDoCronograma(etapas) {
         Math.max((diasEntreDatasDaEngenharia(etapa.linhaDeBaseInicio,
           etapa.linhaDeBaseFim) + 1) * larguraPorDia, 8) + 'px"></div>'
       : "";
-    var rotuloAoLado = '<span class="rotulo-da-barra-do-gantt" style="left:' +
-      (esquerda + largura + 8) + 'px">' + escaparTexto(etapa.etapa) +
-      (ehMarco && !ehResumo ? "" : " " + progresso + "%") + "</span>";
+    // Peso no projeto: 100% dividido entre os índices de cada nível
+    var pesoDaEtapa = 100;
+    var partesDoPeso = String(etapa.item || "1").split(".");
+    for (var nivelDoPeso = 1; nivelDoPeso <= partesDoPeso.length;
+         nivelDoPeso++) {
+      var prefixoDoPeso = partesDoPeso.slice(0, nivelDoPeso - 1).join(".");
+      var irmaosDoPeso = etapas.filter(function (outra) {
+        var partesDaOutra = String(outra.item || "").split(".");
+        return partesDaOutra.length == nivelDoPeso &&
+          partesDaOutra.slice(0, nivelDoPeso - 1).join(".") == prefixoDoPeso;
+      }).length;
+      if (irmaosDoPeso > 0) pesoDaEtapa = pesoDaEtapa / irmaosDoPeso;
+    }
+    var pesoFormatado = pesoDaEtapa.toFixed(2).replace(".", ",");
+    var rotuloAoLado = "";
+    var concluidoDaEtapa = Math.round(
+      concluidoDaEtapaDoCronograma(etapa, etapas) * 100) / 100;
+    var concluidoFormatado = concluidoDaEtapa.toFixed(2).replace(".", ",");
     var posicaoOriginal = etapas.indexOf(etapa);
     var selecionada = (estado.etapasSelecionadasDoCronograma || [])
       .indexOf(posicaoOriginal) != -1;
     return '<div class="linha-do-gantt' +
       (ehResumo ? " linha-resumo-do-gantt" : "") +
       (selecionada ? " linha-selecionada-do-gantt" : "") +
-      '" onclick="selecionarEtapaDoCronograma(' + posicaoOriginal + ')">' +
+      '">' +
       '<div class="tabela-do-gantt">' +
       '<span class="celula-do-gantt celula-selecao-do-gantt">' +
       '<input type="checkbox"' + (selecionada ? " checked" : "") +
@@ -12063,8 +12353,10 @@ function desenharGanttDoCronograma(etapas) {
       ', this.value)"></span>' +
       '<span class="celula-do-gantt celula-etapa-do-gantt" style="padding-left:' +
       (4 + recuo) + 'px"><input class="campo-editavel-do-gantt' +
-      (ehResumo ? " nome-resumo-do-gantt" : "") + '" value="' +
-      escaparTexto(etapa.etapa) + '" title="Clique para editar o nome" ' +
+      (String(etapa.item || "").indexOf(".") == -1 ? " nome-resumo-do-gantt" : "") + '" value="' +
+      escaparTexto(etapa.etapa) + '" size="' +
+      Math.max(String(etapa.etapa || "").length, 4) +
+      '" title="Clique para editar o nome" ' +
       'onclick="event.stopPropagation()" ' +
       'onchange="editarEtapaDoCronograma(\'etapa\', ' + posicaoOriginal +
       ', this.value)">' +
@@ -12075,7 +12367,8 @@ function desenharGanttDoCronograma(etapas) {
       "</span>" +
       '<span class="celula-do-gantt celula-data-do-gantt">' +
       '<input class="campo-editavel-do-gantt" type="date" value="' +
-      escaparTexto(etapa.inicio) + '" title="Data inicial" ' +
+      escaparTexto(etapa.inicio) + '"' +
+      ' title="Data inicial" ' +
       'onclick="event.stopPropagation()" ' +
       'onchange="editarEtapaDoCronograma(\'inicio\', ' + posicaoOriginal +
       ', this.value)" oninput="if (this.value.length == 10) ' +
@@ -12083,12 +12376,34 @@ function desenharGanttDoCronograma(etapas) {
       ', this.value)"></span>' +
       '<span class="celula-do-gantt celula-data-do-gantt">' +
       '<input class="campo-editavel-do-gantt" type="date" value="' +
-      escaparTexto(etapa.fim) + '" title="Data final" ' +
+      escaparTexto(etapa.fim) + '"' +
+      ' title="Data final" ' +
       'onclick="event.stopPropagation()" ' +
       'onchange="editarEtapaDoCronograma(\'fim\', ' + posicaoOriginal +
       ', this.value)" oninput="if (this.value.length == 10) ' +
       'editarEtapaDoCronograma(\'fim\', ' + posicaoOriginal +
-      ', this.value)"></span></div>' +
+      ', this.value)"></span>' +
+      '<span class="celula-do-gantt celula-porcentagem-do-gantt">' +
+      pesoFormatado + '%</span>' +
+      (ehResumo
+        ? '<span class="celula-do-gantt celula-concluido-do-gantt ' +
+          'celula-concluido-automatico-do-gantt" ' +
+          'title="Soma automática das subatividades">' +
+          concluidoFormatado + '%</span>'
+        : '<span class="celula-do-gantt celula-concluido-do-gantt">' +
+          '<button type="button" class="botao-concluido-do-gantt" ' +
+          'onclick="event.stopPropagation(); ajustarConcluidoDoCronograma(' +
+          posicaoOriginal + ', -1)">−</button>' +
+          '<span class="valor-concluido-do-gantt">' +
+          '<input class="campo-concluido-do-gantt" value="' +
+          concluidoFormatado + '" ' +
+          'onclick="event.stopPropagation()" ' +
+          'onchange="definirConcluidoDoCronograma(' + posicaoOriginal +
+          ', this.value)">%</span>' +
+          '<button type="button" class="botao-concluido-do-gantt" ' +
+          'onclick="event.stopPropagation(); ajustarConcluidoDoCronograma(' +
+          posicaoOriginal + ', 1)">+</button></span>') +
+      "</div>" +
       '<div class="area-da-barra-do-gantt" style="width:' + larguraDaArea +
       "px;" + fundoDaLinha + '">' + barra + linhaDeBase + rotuloAoLado + "</div></div>";
   }).join("");
@@ -12103,9 +12418,9 @@ function desenharGanttDoCronograma(etapas) {
       var y1 = posicaoAnterior * alturaDaLinha + alturaDaLinha / 2;
       var x2 = posicaoDaData(etapa.inicio);
       var y2 = posicao * alturaDaLinha + alturaDaLinha / 2;
+      var sentidoDaSeta = y2 >= y1 ? 1 : -1;
       setas += '<path d="M' + x1 + " " + y1 +
-        " H" + (x1 + 12) + " V" + (y2 - 12) +
-        " H" + (x2 + 10) + " V" + (y2 - 9) +
+        " H" + (x2 + 10) + " V" + (y2 - sentidoDaSeta * 9) +
         '" fill="none" stroke="currentColor" stroke-width="2" ' +
         'marker-end="url(#seta-do-gantt)"/>';
     });
@@ -12129,8 +12444,21 @@ function desenharGanttDoCronograma(etapas) {
     "＋ Adicionar tarefa</button>" +
     '<button type="button" onclick="excluirTarefaDoCronograma()">' +
     "✕ Excluir tarefa</button>" +
-    '<span class="versao-do-cronograma">versão 14/12 23:05</span></div>' +
+    '<button type="button" onclick="adicionarDependenciaDoCronograma()">' +
+    (estado.modoDeDependenciaDoCronograma
+      ? (estado.dependenteDoCronograma == null
+        ? "⛓ Clique na dependente"
+        : "⛓ Clique na predecessora")
+      : "⛓ Adicionar dependência") + "</button>" +
+    '<button type="button" onclick="excluirDependenciaDoCronograma()">' +
+    "✕ Excluir dependência</button>" +
+
+    '<span class="versao-do-cronograma">versão 15/12 22:42</span></div>' +
     '<div class="quadro-do-gantt" style="--largura-da-tabela-do-gantt:' +
+    larguraDaTabela + 'px">' +
+    '<button type="button" class="botao-padrao-da-rolagem-do-gantt" ' +
+    'title="Voltar ao padrão" onclick="voltarCronogramaAoPadrao()">⟲</button>' +
+    '<div class="quadro-interno-do-gantt" style="--largura-da-tabela-do-gantt:' +
     larguraDaTabela + 'px">' +
     '<div class="rolagem-do-gantt" id="rolagem-do-cronograma" ' +
     'onmousedown="iniciarArrastoDoGantt(event)" ' +
@@ -12162,6 +12490,10 @@ function desenharGanttDoCronograma(etapas) {
     alcinhaDaColunaDoCronograma("inicio") + "</span>" +
     '<span class="celula-do-gantt celula-data-do-gantt">Data final' +
     alcinhaDaColunaDoCronograma("fim") + "</span>" +
+    '<span class="celula-do-gantt celula-porcentagem-do-gantt">Peso' +
+    alcinhaDaColunaDoCronograma("porcentagem") + "</span>" +
+    '<span class="celula-do-gantt celula-porcentagem-do-gantt">Concluído' +
+    alcinhaDaColunaDoCronograma("concluido") + "</span>" +
     "</div>" +
     '<div class="area-da-barra-do-gantt regua-do-gantt" style="width:' +
     larguraDaArea + 'px"><div class="linha-da-regua-do-gantt">' + meses +
@@ -12179,14 +12511,7 @@ function desenharGanttDoCronograma(etapas) {
     'title="Arraste para ajustar a tabela (dois cliques voltam ao padrão)" ' +
     'onmousedown="iniciarArrastoDoDivisorDoCronograma(event)" ' +
     'ondblclick="restaurarLarguraDaTabelaDoCronograma()">' +
-    [[-1, "◂", "Recolher a tabela"], [1, "▸", "Recolher o gráfico"]].map(
-      function (seta) {
-        return '<button type="button" class="seta-do-divisor-do-gantt" ' +
-          'title="' + seta[2] + '" onmousedown="event.stopPropagation()" ' +
-          'ondblclick="event.stopPropagation()" ' +
-          'onclick="recolherPeloDivisorDoCronograma(' + seta[0] + ')">' +
-          seta[1] + "</button>";
-      }).join("") + "</div>" +
+    "</div>" +
     '<div class="guia-do-divisor-do-gantt" style="height:' +
     (alturaDoCabecalho + ordenadas.length * alturaDaLinha) +
     'px"></div>' +
@@ -12207,8 +12532,7 @@ function trocarPeriodoDoGraficoDoCronograma(periodo) {
 // Tela do cronograma: Gantt e tabela de etapas
 function desenharTelaDoCronograma() {
   return cabecalhoDaEngenharia("Cronograma", "gerarDashboardDoCronogramaEmPdf") +
-    desenharPainelDoCronograma() +
-    desenharTabelaDoCronograma();
+    desenharPainelDoCronograma();
 }
 
 // Registra a etapa do cronograma
@@ -12295,6 +12619,9 @@ function gerarPlanilhaEmBrancoDoCronograma() {
 function ganttDoCronogramaParaImpressao(etapas) {
   var comDatas = etapas.filter(function (etapa) {
     return etapa.inicio && etapa.fim && etapa.fim >= etapa.inicio;
+  }).sort(function (a, b) {
+    return String(a.item || "").localeCompare(String(b.item || ""),
+      "pt-BR", { numeric: true });
   });
   if (!comDatas.length) return "";
   var menorData = comDatas.reduce(function (menor, etapa) {
@@ -12304,32 +12631,79 @@ function ganttDoCronogramaParaImpressao(etapas) {
     return etapa.fim > maior ? etapa.fim : maior;
   }, comDatas[0].fim);
   var totalDeDias = Math.max(
-    diasEntreDatasDaEngenharia(menorData, maiorData), 1);
-  var linhas = comDatas.slice().sort(function (a, b) {
-    return String(a.inicio).localeCompare(String(b.inicio));
-  }).map(function (etapa) {
+    diasEntreDatasDaEngenharia(menorData, maiorData) + 1, 1);
+  var coresDosNiveis = ["#2563eb", "#f97316", "#16a34a",
+    "#db2777", "#7c3aed", "#ca8a04"];
+  function pesoDaEtapa(etapa) {
+    var peso = 100;
+    var partes = String(etapa.item || "1").split(".");
+    for (var nivel = 1; nivel <= partes.length; nivel++) {
+      var prefixo = partes.slice(0, nivel - 1).join(".");
+      var irmaos = etapas.filter(function (outra) {
+        var partesDaOutra = String(outra.item || "").split(".");
+        return partesDaOutra.length == nivel &&
+          partesDaOutra.slice(0, nivel - 1).join(".") == prefixo;
+      }).length;
+      if (irmaos > 0) peso = peso / irmaos;
+    }
+    return peso.toFixed(2).replace(".", ",");
+  }
+  var regua = "";
+  for (var dia = 0; dia < totalDeDias; dia++) {
+    var data = new Date(somarDiasNaDataDaEngenharia(
+      menorData, dia) + "T12:00:00");
+    regua += '<span style="flex:1;text-align:center;font-size:9px;' +
+      'border-left:1px solid #ddd">' + "DSTQQSS"[data.getDay()] +
+      "<br>" + String(data.getDate()).padStart(2, "0") + "</span>";
+  }
+  var linhas = comDatas.map(function (etapa) {
     var esquerda = diasEntreDatasDaEngenharia(menorData, etapa.inicio) /
       totalDeDias * 100;
-    var largura = Math.max(diasEntreDatasDaEngenharia(
-      etapa.inicio, etapa.fim) / totalDeDias * 100, 2);
-    var progresso = Math.round(progressoDaEtapaDoCronograma(etapa));
-    var situacao = situacaoDaEtapaDoCronograma(etapa);
-    var cor = situacao == "Atrasada" ? "#d9552c"
-      : situacao == "Concluída" ? "#2f9e6e" : "#2f7df6";
-    return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0">' +
-      '<span style="flex:0 0 180px;white-space:nowrap;overflow:hidden;' +
-      'text-overflow:ellipsis;font-size:11px">' +
-      escaparTexto((etapa.item ? etapa.item + " — " : "") + etapa.etapa) +
-      '</span><div style="position:relative;flex:1;height:16px;' +
-      'background:#eee;border-radius:4px">' +
-      '<div style="position:absolute;left:' + esquerda + "%;width:" + largura +
-      "%;height:16px;border-radius:4px;background:" + cor + '">' +
-      '<div style="width:' + progresso + '%;height:16px;' +
-      'background:rgba(0,0,0,.38);border-radius:4px"></div></div></div>' +
-      '<b style="font-size:11px">' + progresso + "%</b></div>";
+    var largura = Math.max((diasEntreDatasDaEngenharia(
+      etapa.inicio, etapa.fim) + 1) / totalDeDias * 100, 2);
+    var nivel = nivelDaEtapaDoCronograma(etapa);
+    var cor = coresDosNiveis[nivel % coresDosNiveis.length];
+    var negrito = String(etapa.item || "").indexOf(".") == -1
+      ? "font-weight:700;" : "";
+    return '<div style="display:flex;align-items:stretch;' +
+      'border-bottom:1px solid #ddd;font-size:11px">' +
+      '<span style="flex:0 0 44px;padding:4px;text-align:center">' +
+      escaparTexto(etapa.item || "") + '</span>' +
+      '<span style="flex:0 0 190px;padding:4px;' + negrito +
+      'padding-left:' + (4 + nivel * 12) + 'px">' +
+      escaparTexto(etapa.etapa || "") + '</span>' +
+      '<span style="flex:0 0 74px;padding:4px;display:flex;align-items:center;justify-content:center;text-align:center !important">' +
+      formatarData(etapa.inicio) + '</span>' +
+      '<span style="flex:0 0 74px;padding:4px;display:flex;align-items:center;justify-content:center;text-align:center !important">' +
+      formatarData(etapa.fim) + '</span>' +
+      '<span style="flex:0 0 48px;padding:4px;display:flex;align-items:center;justify-content:center;text-align:center !important">' +
+      pesoDaEtapa(etapa) + '%</span>' +
+      '<span style="flex:0 0 64px;padding:4px;display:flex;align-items:center;justify-content:center;text-align:center !important">' +
+      concluidoDaEtapaDoCronograma(etapa, etapas).toFixed(2).replace('.', ',') + '%</span>' +
+      '<div style="position:relative;flex:1;min-height:24px;' +
+      'background:repeating-linear-gradient(90deg,transparent 0,' +
+      'transparent calc(100% / ' + totalDeDias + ' - 1px),' +
+      '#eee calc(100% / ' + totalDeDias + ' - 1px),' +
+      '#eee calc(100% / ' + totalDeDias + '))">' +
+      '<div style="position:absolute;top:5px;left:' + esquerda +
+      "%;width:" + largura + "%;height:14px;border-radius:7px;" +
+      "background:" + cor + '"></div></div></div>';
   }).join("");
-  return "<h2>Gráfico de Gantt — " + formatarData(menorData) + " a " +
-    formatarData(maiorData) + '</h2><div style="margin-bottom:14px">' +
+  return "<h2>Cronograma — " + formatarData(menorData) + " a " +
+    formatarData(maiorData) + '</h2><div style="margin-bottom:14px;' +
+    'border:1px solid #ccc;page-break-inside:avoid;' +
+    'break-inside:avoid">' +
+    '<div style="display:flex;font-size:11px;font-weight:700;' +
+    'border-bottom:1px solid #ccc;background:#f3f4f6">' +
+    '<span style="flex:0 0 44px;padding:4px;text-align:center">Índice</span>' +
+    '<span style="flex:0 0 190px;padding:4px">Nome</span>' +
+    '<span style="flex:0 0 74px;padding:4px;display:flex;align-items:center;justify-content:center;text-align:center !important">' +
+    'Data inicial</span>' +
+    '<span style="flex:0 0 74px;padding:4px;display:flex;align-items:center;justify-content:center;text-align:center !important">' +
+    'Data final</span>' +
+    '<span style="flex:0 0 48px;padding:4px;display:flex;align-items:center;justify-content:center;text-align:center !important">Peso</span>' +
+    '<span style="flex:0 0 64px;padding:4px;display:flex;align-items:center;justify-content:center;text-align:center !important">Concluído</span>' +
+    '<div style="display:flex;flex:1">' + regua + "</div></div>" +
     linhas + "</div>";
 }
 
@@ -12343,21 +12717,32 @@ function gerarDashboardDoCronogramaEmPdf() {
     titulo: "Dashboard do Cronograma", ehDinheiro: false,
     cartoes: [
       { rotulo: "Avanço da obra",
-        valor: Math.round(avancoDoCronograma(etapas)) + "%" },
+        valor: avancoDoCronograma(etapas).toFixed(2).replace(".", ",") + "%" },
       { rotulo: "Etapas concluídas", valor: String(etapas.filter(function (etapa) {
           return situacaoDaEtapaDoCronograma(etapa) == "Concluída";
         }).length) },
       { rotulo: "Etapas atrasadas", valor: String(atrasadas.length) },
       { rotulo: "Total de etapas", valor: String(etapas.length) }
     ],
+    cartoesDosIndices: etapas.filter(function (etapa) {
+      return String(etapa.item || "").indexOf(".") == -1;
+    }).map(function (etapa) {
+      return { rotulo: etapa.etapa,
+        valor: concluidoDaEtapaDoCronograma(etapa, etapas)
+          .toFixed(2).replace(".", ",") + "%" };
+    }),
     paineis: [
       { titulo: "Progresso por etapa (%)", cor: "#2f7df6",
-        itens: etapas.map(function (etapa) {
+        itens: etapas.filter(function (etapa) {
+          return String(etapa.item || "").indexOf(".") != -1;
+        }).map(function (etapa) {
           return { nome: etapa.etapa,
             valor: Math.round(progressoDaEtapaDoCronograma(etapa)) };
         }).sort(function (a, b) { return b.valor - a.valor; }) },
       { titulo: "Atraso por etapa (dias)", cor: "#d9552c",
-        itens: atrasadas.map(function (etapa) {
+        itens: atrasadas.filter(function (etapa) {
+          return String(etapa.item || "").indexOf(".") != -1;
+        }).map(function (etapa) {
           return { nome: etapa.etapa, valor: diasDeAtrasoDaEtapa(etapa) };
         }).sort(function (a, b) { return b.valor - a.valor; }) }
     ],
@@ -12371,26 +12756,7 @@ function gerarDashboardDoCronogramaEmPdf() {
               return situacaoDaEtapaDoCronograma(etapa) == "Atrasada" ? 1 : 0;
             } }
         ]) },
-    conteudoFinal: ganttDoCronogramaParaImpressao(etapas) +
-      "<h2>Etapas do cronograma</h2><table><thead><tr>" +
-      ["Índice", "Etapa", "Disciplina", "Peso (%)", "Progresso (%)",
-        "Início", "Fim", "Situação", "Atraso (dias)"].map(
-        function (cabecalho) {
-          return "<th>" + cabecalho + "</th>";
-        }).join("") + "</tr></thead><tbody>" +
-      (etapas.map(function (etapa) {
-        return "<tr><td>" + escaparTexto(etapa.item || "") + "</td><td>" +
-          escaparTexto(etapa.etapa || "") + "</td><td>" +
-          escaparTexto(etapa.disciplina || "") + "</td><td>" +
-          (Number(etapa.peso) || 0) + "</td><td>" +
-          Math.round(progressoDaEtapaDoCronograma(etapa)) + "</td><td>" +
-          formatarData(etapa.inicio) + "</td><td>" +
-          formatarData(etapa.fim) + "</td><td>" +
-          situacaoDaEtapaDoCronograma(etapa) + "</td><td>" +
-          diasDeAtrasoDaEtapa(etapa) + "</td></tr>";
-      }).join("") ||
-        '<tr><td colspan="9">Nenhum registro ainda.</td></tr>') +
-      "</tbody></table>"
+    conteudoFinal: ""
   });
 }
 
@@ -12929,11 +13295,65 @@ function servicoTemAvancoNosRdos(etapa) {
 }
 
 // Progresso da etapa: soma do % de avanço dos RDOs, ou o manual
-function progressoDaEtapaDoCronograma(etapa) {
-  if (servicoTemAvancoNosRdos(etapa)) {
-    return avancoDoServicoNosRdos(etapa);
+function pesoDaEtapaDoCronograma(etapa, etapas) {
+  var peso = 100;
+  var partes = String(etapa.item || "1").split(".");
+  for (var nivel = 1; nivel <= partes.length; nivel++) {
+    var prefixo = partes.slice(0, nivel - 1).join(".");
+    var irmaos = etapas.filter(function (outra) {
+      var partesDaOutra = String(outra.item || "").split(".");
+      return partesDaOutra.length == nivel &&
+        partesDaOutra.slice(0, nivel - 1).join(".") == prefixo;
+    }).length;
+    if (irmaos > 0) peso = peso / irmaos;
   }
-  return Math.min(Math.max(Number(etapa.progresso) || 0, 0), 100);
+  return peso;
+}
+
+function concluidoDaEtapaDoCronograma(etapa, etapas) {
+  var filhos = etapas.filter(function (outra) {
+    var partes = String(outra.item || "").split(".");
+    var partesDaEtapa = String(etapa.item || "").split(".");
+    return partes.length == partesDaEtapa.length + 1 &&
+      partes.slice(0, -1).join(".") == String(etapa.item);
+  });
+  if (!filhos.length) return Number(etapa.concluido) || 0;
+  return filhos.reduce(function (total, filho) {
+    return total + concluidoDaEtapaDoCronograma(filho, etapas);
+  }, 0);
+}
+
+function progressoDaEtapaDoCronograma(etapa) {
+  var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+  var peso = pesoDaEtapaDoCronograma(etapa, etapas);
+  if (!peso) return 0;
+  return Math.min(Math.max(
+    concluidoDaEtapaDoCronograma(etapa, etapas) / peso * 100, 0), 100);
+}
+
+function definirConcluidoDoCronograma(posicaoDaEtapa, valorNovo) {
+  var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+  var etapa = etapas[posicaoDaEtapa];
+  if (!etapa || etapaEhResumoDoCronograma(etapa, etapas)) return;
+  var peso = pesoDaEtapaDoCronograma(etapa, etapas);
+  var valor = Number(String(valorNovo).replace(",", "."));
+  if (isNaN(valor)) valor = 0;
+  etapa.concluido = Math.min(Math.max(
+    Math.round(valor * 100) / 100, 0), Math.round(peso * 100) / 100);
+  salvarRegistrosDaAdministracao("etapasDoCronograma", etapas);
+  desenharTela();
+}
+
+function ajustarConcluidoDoCronograma(posicaoDaEtapa, passo) {
+  var etapas = carregarRegistrosDaAdministracao("etapasDoCronograma");
+  var etapa = etapas[posicaoDaEtapa];
+  if (!etapa || etapaEhResumoDoCronograma(etapa, etapas)) return;
+  var peso = pesoDaEtapaDoCronograma(etapa, etapas);
+  etapa.concluido = Math.min(Math.max(
+    Math.round(((Number(etapa.concluido) || 0) + passo) * 100) / 100,
+    0), Math.round(peso * 100) / 100);
+  salvarRegistrosDaAdministracao("etapasDoCronograma", etapas);
+  desenharTela();
 }
 
 // Soma do % de avanço de todas as atividades de um RDO
@@ -17893,3 +18313,40 @@ function gerarDashboardDasSolicitacoesEmPdf() {
     })
   });
 }
+
+// Texto seguro para o atributo value="..."
+function atributoSeguro(texto) {
+  return escaparTexto(texto).replace(/"/g, "&quot;");
+}
+
+// As caixas "Pesquisar" do topo e da barra abrem áreas e módulos
+(function ligarPesquisaGeral() {
+  var destinos = [];
+  areas.forEach(function (area) {
+    destinos.push(area);
+    modulosDaArea(area).forEach(function (modulo) { destinos.push(modulo); });
+  });
+  var lista = document.createElement("datalist");
+  lista.id = "destinos-da-pesquisa";
+  destinos.forEach(function (destino) { lista.appendChild(new Option(destino.nome)); });
+  document.body.appendChild(lista);
+  document.querySelectorAll(".topo input, .pesquisa-da-barra").forEach(function (campo) {
+    campo.setAttribute("list", lista.id);
+    campo.setAttribute("aria-label", "Pesquisar área ou módulo");
+    function abrir(aceitarParte) {
+      var texto = normalizarTextoDoColaborador(campo.value);
+      if (!texto) return;
+      var achado = destinos.filter(function (destino) {
+        var nome = normalizarTextoDoColaborador(destino.nome);
+        return aceitarParte ? nome.indexOf(texto) != -1 : nome == texto;
+      })[0];
+      if (!achado) return;
+      campo.value = "";
+      irParaTela(achado.tela);
+    }
+    campo.addEventListener("change", function () { abrir(false); });
+    campo.addEventListener("keydown", function (evento) {
+      if (evento.key == "Enter") abrir(true);
+    });
+  });
+})();

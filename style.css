@@ -2173,7 +2173,7 @@ body.impressao-de-folha.impressao-de-recibo { page: folha-do-recibo; }
 .tabela-do-gantt {
   position: sticky; left: 0; z-index: 4; flex: 0 0 var(--largura-da-tabela-do-gantt, 430px); width: var(--largura-da-tabela-do-gantt, 430px);
   display: grid; box-sizing: border-box; background: var(--fundo); min-width: 0; max-width: var(--largura-da-tabela-do-gantt, 594px);
-  grid-template-columns: var(--coluna-selecao-do-gantt, 34px) var(--coluna-indice-do-gantt, 64px) var(--coluna-nome-do-gantt, 260px) var(--coluna-inicio-do-gantt, 118px) var(--coluna-fim-do-gantt, 118px);
+  grid-template-columns: var(--coluna-selecao-do-gantt, 34px) var(--coluna-indice-do-gantt, 64px) var(--coluna-nome-do-gantt, 260px) var(--coluna-inicio-do-gantt, 118px) var(--coluna-fim-do-gantt, 104px) var(--coluna-porcentagem-do-gantt, 84px) var(--coluna-concluido-do-gantt, 96px);
   border-right: 2px solid var(--linha);
   box-shadow: 4px 0 6px rgba(0,0,0,.18);
   border-bottom: 1px solid var(--linha); font-size: 13px; overflow: hidden;
@@ -4396,4 +4396,278 @@ body[class*="identidade-"] .secao-da-area {
 .guia-do-divisor-do-gantt {
   display: none; position: absolute; top: 0; bottom: 0; width: 6px;
   z-index: 40; background: var(--texto); opacity: 0.7; pointer-events: none;
+}
+
+/* Arrastar coluna sem deixar rastro na tela */
+.grade-do-gantt.arrastando-coluna-do-gantt,
+.grade-do-gantt.arrastando-coluna-do-gantt * {
+  transition: none !important;
+}
+.grade-do-gantt.arrastando-coluna-do-gantt .tabela-do-gantt {
+  background: var(--fundo);
+}
+
+.grade-do-gantt.arrastando-coluna-do-gantt .tabela-do-gantt {
+  transform: translateZ(0); will-change: width;
+}
+.grade-do-gantt.arrastando-coluna-do-gantt { background: var(--fundo); }
+.grade-do-gantt.arrastando-coluna-do-gantt .linha-do-gantt {
+  background: var(--fundo);
+}
+
+/* Nome transborda para a célula vizinha, como na planilha */
+.celula-etapa-do-gantt { overflow: visible; position: relative; z-index: 2; }
+.celula-etapa-do-gantt .campo-editavel-do-gantt {
+  width: max-content; min-width: 100%; max-width: none;
+  text-overflow: clip; background: transparent;
+}
+
+/* Nome cortado na borda da célula, sem reticências */
+.celula-etapa-do-gantt { overflow: hidden; }
+.celula-etapa-do-gantt .campo-editavel-do-gantt {
+  width: 100%; min-width: 0; max-width: 100%;
+  text-overflow: clip;
+}
+.celula-selecao-do-gantt input[type="checkbox"] {
+  width: 18px; height: 18px; margin: 0;
+}
+
+.celula-porcentagem-do-gantt {
+  display: flex; align-items: center; justify-content: center;
+  text-align: center;
+}
+
+.celula-etapa-do-gantt { display: flex; align-items: center; }
+.celula-etapa-do-gantt .campo-editavel-do-gantt {
+  flex: 0 1 auto; width: auto;
+}
+.botao-subatividade-do-gantt { margin-left: 2px; flex: none; }
+
+.celula-etapa-do-gantt .campo-editavel-do-gantt {
+  field-sizing: content; min-width: 4ch;
+}
+
+.celula-etapa-do-gantt .campo-editavel-do-gantt {
+  field-sizing: fixed; flex: 1 1 auto; width: 100%;
+}
+.botao-subatividade-do-gantt { margin-left: auto; }
+
+/* Células da tabela do Gantt todas da mesma cor */
+.tabela-do-gantt .celula-do-gantt { background: var(--cartao); }
+.celula-indice-do-gantt .campo-editavel-do-gantt {
+  text-align: left; padding-left: 6px;
+}
+.barra-do-gantt, .barra-atrasada-do-gantt, .barra-concluida-do-gantt,
+.barra-resumo-do-gantt {
+  height: 16px !important; border-radius: 8px !important;
+}
+.cartao-de-modulo, .cartao-de-area {
+  user-select: none; cursor: pointer;
+}
+
+/* Botões do Cronograma mais bonitinhos */
+.barra-de-tarefas-do-cronograma button {
+  border: 1px solid var(--linha); border-radius: 999px;
+  background: var(--cartao); color: var(--texto);
+  padding: 6px 14px; font-weight: 600; cursor: pointer;
+}
+.barra-de-tarefas-do-cronograma button:hover {
+  border-color: var(--identidade); color: var(--identidade);
+}
+.barra-do-gantt, .resumo-do-gantt, .barra-atrasada-do-gantt,
+.barra-concluida-do-gantt, .barra-critica-do-gantt {
+  cursor: grab; position: absolute; z-index: 3;
+}
+
+.tabela-do-gantt { overflow: hidden; flex: none; }
+.rolagem-do-gantt { scrollbar-width: thin; }
+.rolagem-do-gantt::-webkit-scrollbar { width: 6px; height: 6px; }
+
+.divisor-do-gantt {
+  width: 4px !important; background: var(--linha) !important;
+  border-radius: 2px; cursor: col-resize;
+}
+.divisor-do-gantt:hover { background: var(--identidade) !important; }
+
+.guia-do-divisor-do-gantt { display: none !important; }
+.rolagem-do-gantt { scrollbar-width: none; }
+.rolagem-do-gantt::-webkit-scrollbar { display: none; }
+.divisor-do-gantt {
+  width: 6px !important; margin-left: -3px;
+  background: transparent !important;
+}
+.divisor-do-gantt::after {
+  content: ""; position: absolute; left: 2px; top: 0; bottom: 0;
+  width: 2px; background: var(--linha); border-radius: 2px;
+}
+.divisor-do-gantt:hover::after { background: var(--identidade); }
+.celula-selecao-do-gantt { position: static !important; }
+.tabela-do-gantt {
+  width: var(--largura-da-tabela-do-gantt);
+  min-width: 0 !important; max-width: var(--largura-da-tabela-do-gantt);
+}
+.tabela-do-gantt { flex: 0 0 var(--largura-da-tabela-do-gantt) !important; }
+.quadro-do-gantt .divisor-do-gantt {
+  left: calc(var(--largura-da-tabela-do-gantt) + 2px) !important;
+}
+.tabela-do-gantt .celula-do-gantt { overflow: hidden; min-width: 0; }
+.celula-selecao-do-gantt input[type="checkbox"] { flex: none; }
+
+/* ===== Visual novo: azul de planta + amarelo de canteiro ===== */
+body[class*="identidade-"] { --fundo:#eef1f5; --cartao:#fff; --cartao-alto:#e8edf3; --texto:#14202e; --texto-apagado:#55657a; --linha:#d5dde7; --topo-fundo:#fff;
+  font-family:Barlow,system-ui,sans-serif; }
+@media (prefers-color-scheme:dark){ body[class*="identidade-"] { --fundo:#0c141f; --cartao:#152133; --cartao-alto:#1c2b41; --texto:#eef3f9; --texto-apagado:#9fb0c5; --linha:#263750; --topo-fundo:#101a29; } }
+body[class*="identidade-"] :is(button,input,select,textarea){ font-family:inherit; }
+body[class*="identidade-"] :focus-visible{ outline:3px solid #f5b301; outline-offset:2px; }
+body[class*="identidade-"] #principal{ background-color:var(--fundo); background-image:linear-gradient(rgba(60,100,150,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(60,100,150,.07) 1px,transparent 1px); background-size:32px 32px; }
+body[class*="identidade-"] .barra-lateral{ background:#13233a; border-color:#13233a; color:#fff; }
+body[class*="identidade-"] .barra-lateral :is(.nome-do-sistema,.titulo-da-secao,.dados-do-sistema button){ color:#e6edf6; }
+body[class*="identidade-"] .barra-lateral > button, body[class*="identidade-"] .barra-lateral > button .nome-da-barra{ color:#c9d5e4; }
+body[class*="identidade-"] .barra-lateral > button .icone-da-barra{ color:#8fb4e3; }
+body[class*="identidade-"] .barra-lateral > button:hover{ background:#1d3352; }
+body[class*="identidade-"] .barra-lateral > button.ativa{ background:#f5b301; border-color:#f5b301; box-shadow:none; }
+body[class*="identidade-"] .barra-lateral > button.ativa :is(.nome-da-barra,.icone-da-barra){ color:#13233a; }
+body[class*="identidade-"] .barra-lateral .pesquisa-da-barra{ background:#1d3352; border-color:#2d4668; color:#fff; }
+body[class*="identidade-"] .pesquisa-da-barra::placeholder{ color:#a9bad0; }
+body[class*="identidade-"] h1{ letter-spacing:-.01em; }
+body[class*="identidade-"] .grade-de-areas.fileira-de-cartoes, body[class*="identidade-"] .grade-de-modulos.fileira-de-cartoes{ display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:18px; overflow:visible; }
+body[class*="identidade-"] .fileira-de-cartoes > *{ width:auto; min-width:0; max-width:none; }
+body[class*="identidade-"] .setinhas-da-secao{ display:none; }
+body[class*="identidade-"] :is(.cartao-de-area,.cartao-de-modulo){ background:var(--cartao); border:1px solid var(--linha); border-radius:14px; box-shadow:0 1px 2px rgba(19,35,58,.08); transition:border-color .15s,box-shadow .15s; }
+body[class*="identidade-"] :is(.cartao-de-area,.cartao-de-modulo):hover{ border-color:#f5b301; box-shadow:0 10px 24px rgba(19,35,58,.16); }
+body[class*="identidade-"] .imagem-do-cartao{ height:110px; min-height:0; background:#1f4e79; }
+body[class*="identidade-"] .area-almoxarifado .imagem-do-cartao{ background:#a65312; }
+body[class*="identidade-"] .area-engenharia .imagem-do-cartao{ background:#0b6c94; }
+body[class*="identidade-"] .area-seguranca .imagem-do-cartao{ background:#a3213f; }
+body[class*="identidade-"] .area-sg3 .imagem-do-cartao{ background:#5b3f99; }
+body[class*="identidade-"] .texto-do-cartao b{ text-transform:none; font-size:1.35rem; }
+body[class*="identidade-"] :is(.cartao-de-resumo,.cartao-do-painel){ background:var(--cartao); border:1px solid var(--linha); border-radius:12px; }
+body[class*="identidade-"] .cartao-de-resumo b{ font-variant-numeric:tabular-nums; }
+body[class*="identidade-"] .formulario-de-entrada{ background:var(--cartao); border:1px solid var(--linha); border-top:4px solid #f5b301; border-radius:12px; padding:18px; }
+body[class*="identidade-"] .rolagem-da-tabela{ background:var(--cartao); border-radius:10px; }
+body[class*="identidade-"] .tabela-de-estoque th{ background:var(--cartao-alto); }
+body[class*="identidade-"] .tabela-de-estoque tbody tr:hover{ background:var(--cartao-alto); }
+/* Celular: barra só com ícones para sobrar espaço */
+@media (max-width:640px){
+  body[class*="identidade-"] .barra-lateral{ width:64px !important; min-width:64px !important; flex:0 0 64px !important; padding-left:6px; padding-right:6px; overflow-x:hidden; }
+  body[class*="identidade-"] .barra-lateral :is(.nome-do-sistema,.nome-da-barra,.pesquisa-da-barra,.titulo-da-secao){ display:none !important; }
+  body[class*="identidade-"] .barra-lateral > button{ justify-content:center; padding-left:0; padding-right:0; }
+  body[class*="identidade-"] .alca-da-barra, body[class*="identidade-"] .topo strong{ display:none; }
+  body[class*="identidade-"] .topo input{ width:100%; min-width:0; }
+}
+@media (max-width:640px){
+  body[class*="identidade-"] .dados-do-sistema button{ width:52px; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:clip; padding:10px 0 10px 18px; text-align:left; letter-spacing:1em; }
+}
+
+.marca-do-gantt { line-height: 1.15; text-align: center; }
+.linha-da-regua-do-gantt { height: 34px; }
+.marca-do-gantt { font-size: 11px; line-height: 1.3; padding-top: 2px; }
+.cabecalho-do-gantt { height: 68px !important; }
+.linha-da-regua-do-gantt { height: 34px !important; overflow: visible; }
+.marca-do-gantt { top: 0 !important; height: 34px; overflow: visible; }
+.regua-do-gantt { height: 68px !important; }
+.marca-do-gantt { white-space: normal !important; padding-top: 3px !important; }
+.rolagem-do-gantt { scrollbar-width: thin !important; }
+.rolagem-do-gantt::-webkit-scrollbar { display: block !important; width: 8px; height: 10px; }
+.rolagem-do-gantt::-webkit-scrollbar-thumb {
+  background: var(--texto-apagado); border-radius: 5px;
+}
+.rolagem-do-gantt::-webkit-scrollbar-track { background: var(--cartao); }
+
+.quadro-do-gantt { position: relative; }
+.botao-padrao-da-rolagem-do-gantt {
+  position: absolute; right: 6px; bottom: 14px; z-index: 30;
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 1px solid var(--linha); background: var(--cartao);
+  color: var(--texto); cursor: pointer; font-size: 15px;
+}
+.botao-padrao-da-rolagem-do-gantt:hover {
+  border-color: var(--identidade); color: var(--identidade);
+}
+.botao-padrao-da-rolagem-do-gantt {
+  right: auto; left: 50%; transform: translateX(-50%);
+  bottom: -34px;
+}
+.quadro-do-gantt { margin-bottom: 40px; }
+
+.celula-concluido-do-gantt {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 6px;
+}
+.botao-concluido-do-gantt {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 1px solid var(--linha); background: var(--cartao);
+  color: var(--texto); cursor: pointer; line-height: 1;
+}
+.botao-concluido-do-gantt:hover {
+  border-color: var(--identidade); color: var(--identidade);
+}
+
+.botao-concluido-do-gantt {
+  display: flex; align-items: center; justify-content: center;
+  padding: 0; font-size: 14px;
+}
+.valor-concluido-do-gantt {
+  display: flex; align-items: center; justify-content: center;
+}
+.campo-concluido-do-gantt {
+  width: 34px; text-align: center; background: transparent;
+  border: none; color: inherit; font: inherit; padding: 0;
+}
+
+.campo-concluido-do-gantt {
+  width: auto !important; field-sizing: content; min-width: 1ch;
+  text-align: right;
+}
+.valor-concluido-do-gantt { gap: 0; }
+.botao-concluido-do-gantt {
+  display: grid !important; place-items: center;
+  line-height: 0 !important; padding-bottom: 2px !important;
+}
+
+.celula-concluido-automatico-do-gantt {
+  justify-content: center;
+}
+
+.progresso-do-gantt { background: rgba(0, 0, 0, .38) !important; }
+.resumo-do-gantt {
+  top: 9px !important; height: 15px !important;
+  border-radius: 0 8px 8px 0 !important;
+}
+.barra-do-gantt, .barra-concluida-do-gantt, .barra-atrasada-do-gantt,
+.barra-critica-do-gantt {
+  border-radius: 0 8px 8px 0 !important;
+}
+.progresso-do-gantt { border-radius: 0 !important; }
+.progresso-do-gantt {
+  display: block; height: 100% !important; top: 0 !important;
+  margin: 0 !important;
+}
+.resumo-do-gantt .progresso-do-gantt { height: 100% !important; }
+.barra-do-gantt, .barra-concluida-do-gantt, .barra-atrasada-do-gantt,
+.barra-critica-do-gantt, .resumo-do-gantt {
+  overflow: hidden !important;
+}
+.progresso-do-gantt {
+  position: absolute !important; left: 0; top: 0 !important;
+  height: 100% !important; min-height: 100%;
+}
+.versao-do-cronograma { margin-left: auto; text-align: right; }
+.divisor-do-gantt, .divisoria-do-gantt, .alca-da-divisoria-do-gantt {
+  background: #fff !important;
+}
+.divisor-do-gantt {
+  background: linear-gradient(to right, transparent 5px,
+    #fff 5px, #fff 7px, transparent 7px) !important;
+  border: none !important;
+}
+.guia-do-divisor-do-gantt { display: none !important; }
+.divisor-do-gantt {
+  width: 2px !important;
+  left: var(--largura-da-tabela-do-gantt, 594px) !important;
+  background: #fff !important;
+  border: none !important; box-shadow: none !important;
+}
+.divisor-do-gantt::before, .divisor-do-gantt::after {
+  display: none !important; content: none !important;
 }
