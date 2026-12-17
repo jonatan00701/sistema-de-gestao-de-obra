@@ -1,3 +1,29 @@
+// ============================================================
+// Sistema de Gestão de Obra — organização do código
+// A mesma ordem da interface, em blocos:
+//   1. Tela vazia e estado
+//   2. Botões das disciplinas (áreas e módulos)
+//   3. Tela de cada disciplina, com seus temas
+//   4. Estrutura personalizada de cada tema
+//   5. Telas específicas de cada tema (PDF, Excel)
+// Meus dados: exportar e importar o .json ficam no bloco
+// do backup, sem apagar os botões.
+// ============================================================
+
+// ===== 1. Tela vazia e estado =====
+// Leitura defensiva dos dados locais: JSON inválido não deve derrubar uma tela.
+// O conteúdo original permanece no aparelho para permitir recuperação via backup.
+function lerJSONSeguro(valor, padrao, identificacao) {
+  if (valor === null || valor === undefined || valor === "") return padrao;
+  try {
+    var resultado = JSON.parse(valor);
+    return resultado === null || resultado === undefined ? padrao : resultado;
+  } catch (erro) {
+    console.warn("Dado local inválido" + (identificacao ? " (" + identificacao + ")" : "") + "; usando valor padrão temporário.", erro);
+    return padrao;
+  }
+}
+
 // Estado da tela: qual área ou módulo está aberto
 var estado = {
   tela: "inicio", filtroDeTipo: "todos", buscaNoEstoque: "",
@@ -48,6 +74,7 @@ var estado = {
 };
 var elementoPrincipal = document.getElementById("principal");
 
+// ===== 2. Disciplinas e seus temas =====
 // As áreas da obra e os módulos de cada uma,
 // vindos das planilhas de referência
 var areas = [
@@ -57,7 +84,10 @@ var areas = [
     modulos: [
       { tela: "caixa-da-obra", nome: "Caixa da obra", icone: "R$", descricao: "Entradas e saídas por mês" },
       { tela: "recibos", nome: "Recibos", icone: "✎", descricao: "Modelo de recibo para assinar" },
-      { tela: "refeicoes", nome: "Refeições", icone: "♨", descricao: "Almoço e café por colaborador" }
+      { tela: "refeicoes", nome: "Refeições", icone: "♨", descricao: "Almoço e café por colaborador" },
+      { tela: "orcamento", nome: "Orçamento", icone: "R$", descricao: "Planejamento e acompanhamento do orçamento" },
+      { tela: "medicao", nome: "Medição", icone: "▤", descricao: "Registro e acompanhamento das medições" },
+      { tela: "controle-de-limpeza", nome: "Controle de Limpeza", icone: "✧", descricao: "Registros e acompanhamento da limpeza" }
     ]
   },
   {
@@ -68,7 +98,8 @@ var areas = [
       { tela: "concretagem", nome: "Rastreabilidade do Concreto", icone: "⬢", descricao: "Concretagem, corpos de prova e rompimentos" },
       { tela: "cronograma", nome: "Cronograma", icone: "▥", descricao: "Gantt com avanço vindo dos RDOs" },
       { tela: "controle-pluviometrico", nome: "Controle Pluviométrico", icone: "☂", descricao: "Chuva e dias parados vindos dos RDOs" },
-      { tela: "fotos", nome: "Fotos", icone: "▣", descricao: "Galeria dos RDOs e do concreto" }
+      { tela: "fotos", nome: "Fotos", icone: "▣", descricao: "Galeria dos RDOs e do concreto" },
+      { tela: "solicitacoes-de-compra", nome: "Solicitações de Compra", icone: "▧", descricao: "Solicitações e acompanhamento de compras" }
     ]
   },
   {
@@ -83,7 +114,8 @@ var areas = [
       { tela: "aso", nome: "Controle de ASO", icone: "♥", descricao: "Vencimento dos exames emitidos pela clínica" },
       { tela: "treinamentos", nome: "Treinamentos", icone: "✓", descricao: "Validade e reciclagem dos treinamentos" },
       { tela: "cat", nome: "CAT", icone: "✙", descricao: "Comunicações de acidente de trabalho" },
-      { tela: "documentos-da-empresa", nome: "Documentos da empresa", icone: "▤", descricao: "Controle de PGR, PCMSO, LTCAT e PPP" }
+      { tela: "documentos-da-empresa", nome: "Documentos da empresa", icone: "▤", descricao: "Controle de PGR, PCMSO, LTCAT e PPP" },
+      { tela: "permissao-de-trabalho", nome: "Permissão de Trabalho", icone: "☑", descricao: "Autorização e controle de atividades de risco" }
     ]
   },
   {
@@ -262,6 +294,7 @@ function devolverRolagemDaTela(rolagemGuardada) {
     });
 }
 
+// ===== Tema: dia, noite ou padrão do sistema =====
 // Tema escolhido: dia, noite ou padrão do sistema
 function temaEscolhidoDoSistema() {
   var tema = localStorage.getItem("temaDoSistema");
@@ -296,6 +329,7 @@ function seletorDeTemaDoSistema() {
     botao("sistema", "Padrão do sistema") + "</span>";
 }
 
+// ===== 3. Tela da disciplina e dos temas =====
 // Desenha a tela atual dentro do <main id="principal"> de index.html.
 function desenharTela() {
   aplicarTemaDoSistema();
@@ -450,7 +484,7 @@ desenharTela();
 // Os itens do estoque ficam salvos no aparelho, para não sumirem ao fechar.
 // Cada item: descricao, tipo, unidade, entrada, saida, valorUnitario, codigo.
 function carregarItens() {
-  return JSON.parse(localStorage.getItem("itensDoEstoque") || "[]");
+  return lerJSONSeguro(localStorage.getItem("itensDoEstoque"), [], "itensDoEstoque");
 }
 
 // Item sem movimento nenhum não aparece no estoque; o cadastro fica salvo
@@ -516,6 +550,7 @@ function desenharSeletorDeMoeda() {
   return '<label>Moeda<select onchange="trocarMoeda(this.value)">' + opcoes + "</select></label>";
 }
 
+// ===== 4. Almoxarifado: temas da disciplina =====
 // Tela do estoque: painel com balanço, gráficos e linha do tempo
 function desenharTelaDeEstoque() {
   var todosOsItens = itensComMovimentacao(carregarItens());
@@ -647,10 +682,10 @@ var tiposPadrao = ["CEMIG", "CONSUMÍVEL", "ELÉTRICA", "EPI/EPC", "FERRAMENTA",
 var unidadesPadrao = ["UN", "MT", "KG", "PC", "RL", "BR", "CJ", "LT"];
 
 function carregarTipos() {
-  return JSON.parse(localStorage.getItem("tiposDeMaterial") || JSON.stringify(tiposPadrao));
+  return lerJSONSeguro(localStorage.getItem("tiposDeMaterial"), tiposPadrao.slice(), "tiposDeMaterial");
 }
 function carregarUnidades() {
-  return JSON.parse(localStorage.getItem("unidadesDeMedida") || JSON.stringify(unidadesPadrao));
+  return lerJSONSeguro(localStorage.getItem("unidadesDeMedida"), unidadesPadrao.slice(), "unidadesDeMedida");
 }
 
 // Salva os itens no aparelho
@@ -658,6 +693,7 @@ function salvarItens(itens) {
   localStorage.setItem("itensDoEstoque", JSON.stringify(itens));
 }
 
+// ===== Almoxarifado/Entrada =====
 // Tela de entrada: formulário para cadastrar material ou somar entrada
 function desenharTelaDeEntrada() {
   var opcoesDeTipo = carregarTipos().map(function (tipo) {
@@ -726,7 +762,7 @@ function registrarEntrada() {
 
 // Guarda cada entrada e saída com data e hora, para o painel e a linha do tempo
 function registrarMovimento(tipoDoMovimento, descricao, quantidade, colaborador, unidade, valorUnitario, tipoDoMaterial, codigo, obraDeDestino, responsavel, obraDeOrigem, identificadorDoLancamento, origemDoLancamento, dataDoLancamento) {
-  var movimentos = JSON.parse(localStorage.getItem("movimentosDoEstoque") || "[]");
+  var movimentos = lerJSONSeguro(localStorage.getItem("movimentosDoEstoque"), [], "movimentosDoEstoque");
   movimentos.push({
     tipo: tipoDoMovimento,
     descricao: descricao,
@@ -753,7 +789,7 @@ function novoIdentificadorDoLancamento() {
 
 // Entregas guardadas, de EPI ou de ferramenta, pela chave
 function carregarEntregasEspelhadas(chave) {
-  return JSON.parse(localStorage.getItem(chave) || "[]");
+  return lerJSONSeguro(localStorage.getItem(chave), [], chave);
 }
 
 function salvarEntregasEspelhadas(chave, entregas) {
@@ -857,7 +893,7 @@ function situacaoDaEntregaEspelhada(chave) {
 }
 
 function carregarMovimentos() {
-  return JSON.parse(localStorage.getItem("movimentosDoEstoque") || "[]");
+  return lerJSONSeguro(localStorage.getItem("movimentosDoEstoque"), [], "movimentosDoEstoque");
 }
 
 // Filtros do painel: tipo de material e busca, como no Power BI
@@ -1451,7 +1487,7 @@ function arrastarColuna(evento, alca) {
   function aoSoltar() {
     document.removeEventListener("pointermove", aoArrastar);
     document.removeEventListener("pointerup", aoSoltar);
-    var larguras = JSON.parse(localStorage.getItem("largurasDasColunas") || "{}");
+    var larguras = lerJSONSeguro(localStorage.getItem("largurasDasColunas"), {}, "largurasDasColunas");
     larguras[alca.dataset.coluna] = parseInt(coluna.style.width);
     localStorage.setItem("largurasDasColunas", JSON.stringify(larguras));
   }
@@ -1460,6 +1496,7 @@ function arrastarColuna(evento, alca) {
 }
 
 // Tela de saída: mesmo desenho da entrada, para retirar material
+// ===== Almoxarifado/Saída =====
 function desenharTelaDeSaida() {
   var itens = carregarItens();
   var opcoesDeMaterial = itens.map(function (item, posicao) {
@@ -1788,7 +1825,7 @@ function trocarPeriodoDoGrafico(periodo) {
 function desenharColunasDaTabela(tabela, colunas, temColunaDeSelecao) {
   var larguras = {};
   try {
-    larguras = JSON.parse(localStorage.getItem("largurasDasColunas") || "{}");
+    larguras = lerJSONSeguro(localStorage.getItem("largurasDasColunas"), {}, "largurasDasColunas");
   } catch (erro) {
     larguras = {};
   }
@@ -2217,7 +2254,7 @@ function exportarParaPdf(tabela) {
 
 // Módulos apagados pelo X ficam guardados no aparelho
 function modulosApagados() {
-  return JSON.parse(localStorage.getItem("modulosApagados") || "[]");
+  return lerJSONSeguro(localStorage.getItem("modulosApagados"), [], "modulosApagados");
 }
 
 function moduloEstaApagado(telaDoModulo) {
@@ -2236,7 +2273,7 @@ function apagarModulo(telaDoModulo, nomeDoModulo) {
 // Traz de volta os módulos apagados da disciplina
 function restaurarModulos(telaDaArea) {
   var area = areas.filter(function (item) { return item.tela == telaDaArea; })[0];
-  var telasDaArea = area.modulos.map(function (modulo) { return modulo.tela; });
+  var telasDaArea = modulosDaArea(area).map(function (modulo) { return modulo.tela; });
   var restantes = modulosApagados().filter(function (telaDoModulo) {
     return telasDaArea.indexOf(telaDoModulo) == -1;
   });
@@ -2246,7 +2283,7 @@ function restaurarModulos(telaDaArea) {
 
 // Módulos criados pelo Saga, guardados no aparelho por disciplina
 function modulosPersonalizados() {
-  return JSON.parse(localStorage.getItem("modulosPersonalizados") || "[]");
+  return lerJSONSeguro(localStorage.getItem("modulosPersonalizados"), [], "modulosPersonalizados");
 }
 
 // Módulos da disciplina: os de fábrica mais os criados pelo Saga
@@ -2275,7 +2312,7 @@ function adicionarModulo(telaDaArea) {
 
 // Obras cadastradas por quem usa o sistema, guardadas no aparelho
 function carregarObras() {
-  return JSON.parse(localStorage.getItem("obrasCadastradas") || "[]");
+  return lerJSONSeguro(localStorage.getItem("obrasCadastradas"), [], "obrasCadastradas");
 }
 
 function salvarObras(obras) {
@@ -2465,6 +2502,7 @@ function campoDaObra(idDoCampo, rotulo, textoDeExemplo, classeDoCampo, idDoCampo
 }
 
 // Tela de transferência: mesmo desenho da saída, para outra obra
+// ===== Almoxarifado/Transferência =====
 function desenharTelaDeTransferencia() {
   var itens = carregarItens();
   var opcoesDeMaterial = itens.map(function (item, posicao) {
@@ -2638,7 +2676,7 @@ function apagarTransferenciasSelecionadas() {
 
 // Entregas de ferramentas ficam salvas no aparelho, separadas dos movimentos
 function carregarEntregasDeFerramentas() {
-  return JSON.parse(localStorage.getItem("entregasDeFerramentas") || "[]");
+  return lerJSONSeguro(localStorage.getItem("entregasDeFerramentas"), [], "entregasDeFerramentas");
 }
 
 function salvarEntregasDeFerramentas(entregas) {
@@ -2690,6 +2728,7 @@ function colunasDasFerramentas() {
 }
 
 // Tela de ferramentas: entrega com termo, no mesmo desenho da saída
+// ===== Almoxarifado/Ferramentas =====
 function desenharTelaDeFerramentas() {
   var itens = carregarItens();
   var ferramentas = itens
@@ -3024,7 +3063,7 @@ function gerarTermoDasSelecionadas() {
 
 // Abastecimentos ficam salvos no aparelho, separados do estoque
 function carregarAbastecimentos() {
-  return JSON.parse(localStorage.getItem("abastecimentos") || "[]");
+  return lerJSONSeguro(localStorage.getItem("abastecimentos"), [], "abastecimentos");
 }
 
 function salvarAbastecimentos(abastecimentos) {
@@ -3036,7 +3075,7 @@ var combustiveisPadrao = ["Gasolina", "Etanol", "Diesel", "Diesel S10", "GNV"];
 
 function carregarCombustiveis() {
   var salvos = localStorage.getItem("combustiveis");
-  return salvos ? JSON.parse(salvos) : combustiveisPadrao.slice();
+  return lerJSONSeguro(salvos, combustiveisPadrao.slice(), "combustiveis");
 }
 
 // Valor total de um abastecimento: litros vezes o valor do litro
@@ -3491,6 +3530,7 @@ function trocarPeriodoDoGraficoDoAbastecimento(periodo) {
 }
 
 // Tela de abastecimento: mesmo desenho das outras telas do almoxarifado
+// ===== Almoxarifado/Abastecimento =====
 function desenharTelaDeAbastecimento() {
   var abastecimentos = carregarAbastecimentos();
   var veiculos = [];
@@ -3897,6 +3937,7 @@ function gerarDashboardDoAbastecimentoEmPdf() {
   janela.print();
 }
 
+// ===== Meus dados: exportar e importar o .json =====
 // Todas as chaves que o sistema guarda no aparelho
 var chavesDosDados = [
   "itensDoEstoque", "movimentosDoEstoque", "tiposDeMaterial",
@@ -4558,11 +4599,11 @@ function gerarDadosParaPowerBi() {
 }
 
 
-// ===== Segurança: base comum dos módulos =====
+// ===== 4. Segurança: base comum dos temas =====
 
 // Registros de um módulo da Segurança, guardados no aparelho
 function carregarRegistrosDaSeguranca(chave) {
-  return JSON.parse(localStorage.getItem(chave) || "[]");
+  return lerJSONSeguro(localStorage.getItem(chave), [], chave);
 }
 
 function salvarRegistrosDaSeguranca(chave, registros) {
@@ -4970,7 +5011,7 @@ function opcoesDeEpiDaSeguranca() {
 
 // PROCX do CA: último CA lançado para esse EPI na tabela de entregas
 function buscarCaNaTabelaDeEntregas(codigo) {
-  var entregas = JSON.parse(localStorage.getItem("entregasDeEpi") || "[]");
+  var entregas = lerJSONSeguro(localStorage.getItem("entregasDeEpi"), [], "entregasDeEpi");
   for (var posicao = entregas.length - 1; posicao >= 0; posicao--) {
     if (entregas[posicao].codigo == codigo && entregas[posicao].ca) {
       return entregas[posicao].ca;
@@ -7879,7 +7920,7 @@ function desenharTabelaDeDocumentosDaEmpresa() {
   });
 }
 
-// ===== Administração: base comum dos módulos =====
+// ===== 4. Administração: base comum dos temas =====
 
 // Registros de um módulo da Administração, guardados no aparelho
 function carregarRegistrosDaAdministracao(chave) {
@@ -8037,7 +8078,7 @@ function valoresConhecidosDaAdministracao(fonte) {
       juntar(r[campoDoCabecalho]);
     });
     if (fonte == "obrasDoRdo") {
-      (JSON.parse(localStorage.getItem("obrasCadastradas") || "[]"))
+      (lerJSONSeguro(localStorage.getItem("obrasCadastradas"), [], "obrasCadastradas"))
         .forEach(juntar);
     }
   } else if (fonte == "representantesDoRdo") {
@@ -11363,7 +11404,7 @@ function desenharTelaDeRefeicoes() {
 }
 
 
-// ===== Engenharia: cronograma, concretagem e solicitações =====
+// ===== 4. Engenharia: temas da disciplina =====
 
 // Diferença em dias entre duas datas, sem contar a hora
 function diasEntreDatasDaEngenharia(dataInicial, dataFinal) {
@@ -18366,6 +18407,7 @@ function gerarDashboardDasSolicitacoesEmPdf() {
   });
 }
 
+// ===== Pesquisa geral: topo e barra lateral =====
 // Texto seguro para o atributo value="..."
 function atributoSeguro(texto) {
   return escaparTexto(texto).replace(/"/g, "&quot;");

@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sistema de Gestão de Obra</title>
-    <link rel="stylesheet" href="style.css?v=20261216-1847">
+    <link rel="stylesheet" href="style.css?v=20261217-0900">
 </head>
 <body>
+    <!-- 2. Botões das disciplinas, do lado -->
     <aside class="barra-lateral">
         <strong class="nome-do-sistema">Gestão de Obra</strong>
         <input class="pesquisa-da-barra" type="search" placeholder="Pesquisar">
@@ -16,7 +17,9 @@
         <button data-tela="engenharia">△ Engenharia</button>
         <button data-tela="seguranca">⛨ Segurança</button>
         <button data-tela="sg3">▤ SG3</button>
+        <!-- 3. Temas da disciplina aberta -->
         <div id="secao-da-disciplina"></div>
+        <!-- Meus dados: exportar e importar o .json -->
         <div class="dados-do-sistema">
             <div class="titulo-da-secao">Meus dados</div>
             <button onclick="document.getElementById('arquivo-de-dados').click()">⬆ Abrir dados</button>
@@ -26,12 +29,14 @@
     </aside>
     <div class="alca-da-barra" title="Arraste para ajustar a barra"></div>
     <div class="conteudo">
+        <!-- Topo: nome do sistema e pesquisa -->
         <header class="topo">
             <strong>Sistema de Gestão de Obra</strong>
             <input type="search" placeholder="Pesquisar">
         </header>
+        <!-- 1. Tela vazia: cada disciplina e tema desenha aqui dentro -->
         <main id="principal"></main>
     </div>
-    <script src="script.js?v=20261216-1847"></script>
+    <script src="script.js?v=20261217-0900"></script>
 </body>
 </html>

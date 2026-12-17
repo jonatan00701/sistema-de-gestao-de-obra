@@ -1,3 +1,16 @@
+/* ============================================================
+   Sistema de Gestão de Obra — organização do estilo
+   A mesma ordem da interface, em blocos:
+     1. Tela vazia e base
+     2. Botões das disciplinas (barra lateral e cartões)
+     3. Tela de cada disciplina, com seus temas
+     4. Estrutura personalizada de cada tema
+     5. Telas específicas de cada tema (PDF, Excel)
+   Tema dia/noite/padrão e os ajustes finos ficam nos
+   blocos finais, agrupados por etapa.
+   ============================================================ */
+
+/* ===== 1. Tela vazia e base ===== */
 :root {
   --fundo: #fff;
   --cartao: #f2f2f2;
@@ -26,6 +39,7 @@ body {
   font: 16px system-ui, sans-serif;
   display: flex;
 }
+/* ===== 2. Disciplinas: barra lateral e cartões ===== */
 /* Barra lateral de ícones, como na referência */
 .barra-lateral {
   display: flex;
@@ -171,6 +185,7 @@ h1 { font-size: 26px; margin: 4px 0 20px; }
 .cartao-de-modulo b { font-size: 19px; display: block; }
 .cartao-de-modulo small { color: var(--texto-apagado); font-size: 14px; }
 
+/* ===== 4. Almoxarifado: Estoque e temas ===== */
 /* Tabela do estoque */
 .tabela-de-estoque {
   width: 100%;
@@ -861,6 +876,7 @@ main { min-width: 0; }
 .legenda-do-grafico .cor-abastecimento { background: #d9552c; }
 #painel-do-abastecimento .filtros-do-painel { margin-top: 16px; }
 
+/* ===== 4. Segurança: temas da disciplina ===== */
 /* Segurança: formulário na largura toda e campos de texto longo */
 .formulario-da-seguranca { max-width: none; }
 .formulario-de-entrada textarea {
@@ -1685,6 +1701,7 @@ body.impressao-de-folha {
   color: var(--destaque);
 }
 
+/* ===== 4. Administração: temas da disciplina ===== */
 /* Administração: legendas, grade de refeições e recibo */
 .legenda-do-grafico .cor-entrada { background: #2f9e6e; }
 .legenda-do-grafico .cor-saida { background: #d9552c; }
@@ -2151,6 +2168,7 @@ body.impressao-de-folha.impressao-de-recibo { page: folha-do-recibo; }
   color: var(--texto);
 }
 
+/* ===== 4. Engenharia: Cronograma e temas ===== */
 /* Engenharia: cronograma com tabela e Gantt */
 .cartao-do-cronograma { grid-column: 1 / -1; }
 .cabecalho-do-cronograma {
@@ -2487,6 +2505,7 @@ body.impressao-de-folha.impressao-de-recibo { page: folha-do-recibo; }
 }
 .baixar-foto-grande { top: 18px; right: 76px; font-size: 20px !important; }
 
+/* ===== Engenharia/RDO: folha e documento ===== */
 /* RDO no modelo: blocos do formulário com listas editáveis */
 .titulo-do-bloco-do-rdo {
   margin: 14px 0 0;
@@ -3778,6 +3797,7 @@ body.impressao-do-rdo .folha-impressa:last-child {
   }
 }
 
+/* ===== Identidade visual das disciplinas ===== */
 /* Identidade nova: plataforma escura e limpa, mint no destaque */
 /* Mesmo desenho no claro; só muda a cor de apoio de cada área */
 body[class*="identidade-"] {
@@ -4513,6 +4533,7 @@ body[class*="identidade-"] .secao-da-area {
 .tabela-do-gantt .celula-do-gantt { overflow: hidden; min-width: 0; }
 .celula-selecao-do-gantt input[type="checkbox"] { flex: none; }
 
+/* ===== Identidade atual: azul de planta e amarelo ===== */
 /* ===== Visual novo: azul de planta + amarelo de canteiro ===== */
 body[class*="identidade-"] { --fundo:#eef1f5; --cartao:#fff; --cartao-alto:#e8edf3; --texto:#14202e; --texto-apagado:#55657a; --linha:#d5dde7; --topo-fundo:#fff;
   font-family:Barlow,system-ui,sans-serif; }
@@ -4672,7 +4693,7 @@ body[class*="identidade-"] .tabela-de-estoque tbody tr:hover{ background:var(--c
   display: none !important; content: none !important;
 }
 
-/* Tema forçado: dia, noite ou padrão do sistema */
+/* ===== Tema: dia, noite ou padrão do sistema ===== */
 html[data-tema="dia"] {
   --fundo: #fff; --cartao: #f2f2f2; --texto: #000;
   --texto-apagado: #666; --destaque: #b4472b; --linha: #ddd;
@@ -4808,7 +4829,7 @@ html[data-tema="noite"] body[class*="identidade-"] { --fundo:#0c141f; --cartao:#
 }
 
 
-/* Alinhamentos pedidos: condições do tempo à esquerda, floco ao lado */
+/* ===== Engenharia/RDO: condições do tempo à esquerda ===== */
 .folha-do-rdo-na-tela .linha-do-tempo-do-rdo {
   grid-template-columns: minmax(104px, 1fr) repeat(3, minmax(76px, 1fr));
 }
@@ -4835,7 +4856,7 @@ html[data-tema="noite"] body[class*="identidade-"] { --fundo:#0c141f; --cartao:#
   font-size: 13px;
 }
 
-/* Filtros e flocos da atividade centralizados na altura do campo */
+/* ===== Engenharia/RDO: filtros da atividade centralizados ===== */
 .folha-do-rdo-na-tela .campo-da-atividade-do-rdo.campo-congelavel-do-rdo
   > .botao-congelar-campo-do-rdo {
   top: 31px;
@@ -4876,7 +4897,7 @@ html[data-tema="noite"] body[class*="identidade-"] { --fundo:#0c141f; --cartao:#
   transform: translateY(-50%);
 }
 
-/* Correção de cor: modo claro sem apagado, topo do cartão na cor cheia */
+/* ===== Disciplinas: cor dos cartões no modo claro ===== */
 @media (prefers-color-scheme: light) {
   html:not([data-tema="noite"]) .imagem-do-cartao,
   html:not([data-tema="noite"]) .imagem-do-modulo {
@@ -4916,7 +4937,7 @@ html[data-tema="dia"] body[class*="identidade-"] .cartao-de-modulo {
   box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
 }
 
-/* Dia forçado com o aparelho no escuro: cores claras da identidade */
+/* ===== Tema Dia: cores claras da identidade ===== */
 html[data-tema="dia"] body[class*="identidade-"] {
   --fundo: #f4f6f5; --cartao: #fff; --cartao-alto: #eef2f0;
   --texto: #101613; --texto-apagado: #5b6660; --linha: #dde3df;
@@ -4935,7 +4956,7 @@ html[data-tema="dia"] body.identidade-engenharia { --cor-da-area: #0369a1; --cor
 html[data-tema="dia"] body.identidade-seguranca { --cor-da-area: #be123c; --cor-da-area-suave: #fbe3e9; }
 html[data-tema="dia"] body.identidade-sg3 { --cor-da-area: #7c3aed; --cor-da-area-suave: #ede9fe; }
 
-/* Dia: barra lateral clara com texto escuro e legível */
+/* ===== Tema Dia: barra lateral legível ===== */
 html[data-tema="dia"] body[class*="identidade-"] .barra-lateral {
   background: #fff; border-color: var(--linha); color: #14202e;
 }
@@ -4964,13 +4985,13 @@ html[data-tema="dia"] body[class*="identidade-"] .pesquisa-da-barra::placeholder
   color: #55657a;
 }
 
-/* Valores das tabelas centralizados no meio da célula */
+/* ===== Tabelas: valores centralizados ===== */
 .tabela-de-estoque th, .tabela-de-estoque td {
   text-align: center !important;
   vertical-align: middle;
 }
 
-/* Serviço / etapa: floco e seta dentro do campo, igual à Equipe */
+/* ===== Engenharia/RDO: floco e seta do Serviço / etapa ===== */
 .folha-do-rdo-na-tela .campo-do-servico-da-atividade-do-rdo
   > .seta-lateral-do-campo {
   top: 27px !important;
