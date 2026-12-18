@@ -24,19 +24,46 @@ function lerJSONSeguro(valor, padrao, identificacao) {
   }
 }
 
+
+// Abre o PDF numa aba própria que imprime sozinha, sem travar esta tela
+function abrirJanelaDeImpressao(html) {
+  var pagina = html.replace("<head>",
+    '<head><meta charset="utf-8">');
+  pagina = pagina.replace("</body>",
+    "<script>window.addEventListener('load', function () {" +
+    "setTimeout(function () { window.print(); }, 300); });<\/script></body>");
+  var janela = window.open("", "_blank");
+  if (!janela) { alert("Permita pop-ups para gerar o PDF."); return; }
+  janela.document.open();
+  janela.document.write(pagina);
+  janela.document.close();
+  window.focus();
+}
+
+// Baixa um arquivo sem travar os botões e campos desta tela
+function baixarArquivo(arquivo, nomeDoArquivo) {
+  var ligacao = document.createElement("a");
+  ligacao.href = URL.createObjectURL(arquivo);
+  ligacao.download = nomeDoArquivo;
+  document.body.appendChild(ligacao);
+  ligacao.click();
+  ligacao.remove();
+  setTimeout(function () { URL.revokeObjectURL(ligacao.href); }, 1000);
+  window.focus();
+}
+
 // Estado da tela: qual área ou módulo está aberto
 var estado = {
   tela: "inicio", filtroDeTipo: "todos", buscaNoEstoque: "",
-  filtrosDasTabelas: { entradas: {}, saidas: {}, estoque: {}, transferencias: {}, ferramentas: {}, abastecimentos: {}, requisicoesEpi: {}, fichaEpi: {}, ordensServico: {}, analisesRisco: {}, permissoesTrabalho: {}, dialogosSeguranca: {}, asos: {}, treinamentos: {}, comunicacoesAcidente: {}, documentosEmpresa: {}, caixaObra: {}, orcamentoObra: {}, recibos: {}, medicoes: {}, limpezas: {}, cronogramaObra: {}, concretagensObra: {}, solicitacoesCompra: {}, rdosObra: {}, chuvasObra: {}, fotosObra: {} },
+  filtrosDasTabelas: { movimentosEstoque: {}, estoque: {}, transferencias: {}, ferramentas: {}, abastecimentos: {}, requisicoesEpi: {}, fichaEpi: {}, ordensServico: {}, analisesRisco: {}, permissoesTrabalho: {}, dialogosSeguranca: {}, asos: {}, treinamentos: {}, comunicacoesAcidente: {}, documentosEmpresa: {}, checkListsSeguranca: {}, holerites: {}, folhasDePonto: {}, caixaObra: {}, orcamentoObra: {}, recibos: {}, medicoes: {}, limpezas: {}, cronogramaObra: {}, concretagensObra: {}, solicitacoesCompra: {}, rdosObra: {}, chuvasObra: {}, fotosObra: {} },
   ordenacaoDasTabelas: {
-    entradas: { campo: "data", crescente: false },
-    saidas: { campo: "data", crescente: false },
+    movimentosEstoque: { campo: "data", crescente: false },
     transferencias: { campo: "data", crescente: false },
     ferramentas: { campo: "dataEntrega", crescente: false },
     abastecimentos: { campo: "data", crescente: false },
     requisicoesEpi: { campo: "data", crescente: false },
     fichaEpi: { campo: "dataEntrega", crescente: false },
-    ordensServico: { campo: "data", crescente: false },
+    ordensServico: { campo: "dataDeInicio", crescente: false },
     analisesRisco: { campo: "data", crescente: false },
     permissoesTrabalho: { campo: "inicio", crescente: false },
     dialogosSeguranca: { campo: "data", crescente: false },
@@ -44,6 +71,9 @@ var estado = {
     treinamentos: { campo: "validade", crescente: true },
     comunicacoesAcidente: { campo: "dataDoAcidente", crescente: false },
     documentosEmpresa: { campo: "validade", crescente: true },
+    checkListsSeguranca: { campo: "mes", crescente: false },
+    holerites: { campo: "mes", crescente: false },
+    folhasDePonto: { campo: "mes", crescente: false },
     caixaObra: { campo: "data", crescente: false },
     orcamentoObra: { campo: "descricao", crescente: true },
     recibos: { campo: "data", crescente: false },
@@ -70,7 +100,11 @@ var estado = {
   periodoDoGraficoDoRdo: "mes", periodoDoGraficoDaChuva: "ano",
   periodoDoGraficoDasFotos: "mes", escalaDoCronograma: "dias", mostrarCaminhoCritico: false, mostrarLinhaDeBase: false, etapasSelecionadasDoCronograma: [],
   anoDaPastaDasFotos: "", mesDaPastaDasFotos: "", diaDaPastaDasFotos: "",
-  painelDasRefeicoesDesatualizado: false
+  anoDaPastaDoHolerite: "", mesDaPastaDoHolerite: "",
+  painelDasRefeicoesDesatualizado: false,
+  ferramentaDoCheckList: "", mesDoCheckList: "",
+  colaboradorDaFolhaDePonto: "", mesDaFolhaDePonto: "",
+  tipoDoMovimentoDoEstoque: "entrada"
 };
 var elementoPrincipal = document.getElementById("principal");
 
@@ -80,11 +114,13 @@ var elementoPrincipal = document.getElementById("principal");
 var areas = [
   {
     tela: "administracao", nome: "Administração", icone: "▦",
-    descricao: "Caixa, recibos e refeições",
+    descricao: "Caixa, recibos, refeições, holerite e ponto",
     modulos: [
       { tela: "caixa-da-obra", nome: "Caixa da obra", icone: "R$", descricao: "Entradas e saídas por mês" },
       { tela: "recibos", nome: "Recibos", icone: "✎", descricao: "Modelo de recibo para assinar" },
       { tela: "refeicoes", nome: "Refeições", icone: "♨", descricao: "Almoço e café por colaborador" },
+      { tela: "holerite", nome: "Holerite", icone: "▤", descricao: "Contracheque com proventos e descontos" },
+      { tela: "folha-de-ponto", nome: "Folha de Ponto", icone: "◷", descricao: "Horários, horas extras e faltas do mês" },
       { tela: "orcamento", nome: "Orçamento", icone: "R$", descricao: "Planejamento e acompanhamento do orçamento" },
       { tela: "medicao", nome: "Medição", icone: "▤", descricao: "Registro e acompanhamento das medições" },
       { tela: "controle-de-limpeza", nome: "Controle de Limpeza", icone: "✧", descricao: "Registros e acompanhamento da limpeza" }
@@ -108,14 +144,16 @@ var areas = [
     modulos: [
       { tela: "ficha-de-epi", nome: "Ficha de EPI", icone: "⛨", descricao: "Entrega de equipamentos por colaborador" },
       { tela: "requisicao-de-epi", nome: "Requisição de EPI", icone: "✚", descricao: "Papel do TST para buscar EPI no almoxarifado" },
-      { tela: "ordem-de-servico", nome: "Ordem de serviço", icone: "☑", descricao: "Riscos e regras da função, assinados pelo colaborador" },
+      { tela: "ordem-de-servico", nome: "Ordem de serviço", icone: "☑", descricao: "Área energizada, responsáveis e equipe envolvida" },
       { tela: "analise-preliminar-de-risco", nome: "Análise Preliminar de Risco (APR)", icone: "⚠", descricao: "Riscos e medidas de controle antes da atividade" },
+      { tela: "check-list", nome: "Check-list", icone: "✔", descricao: "Checagem diária das ferramentas, C, NC ou NA" },
       { tela: "dialogo-diario-de-seguranca", nome: "DDS", icone: "◉", descricao: "Diálogo Diário de Segurança com lista de presença" },
       { tela: "aso", nome: "Controle de ASO", icone: "♥", descricao: "Vencimento dos exames emitidos pela clínica" },
       { tela: "treinamentos", nome: "Treinamentos", icone: "✓", descricao: "Validade e reciclagem dos treinamentos" },
       { tela: "cat", nome: "CAT", icone: "✙", descricao: "Comunicações de acidente de trabalho" },
       { tela: "documentos-da-empresa", nome: "Documentos da empresa", icone: "▤", descricao: "Controle de PGR, PCMSO, LTCAT e PPP" },
-      { tela: "permissao-de-trabalho", nome: "Permissão de Trabalho", icone: "☑", descricao: "Autorização e controle de atividades de risco" }
+      { tela: "permissao-de-trabalho", nome: "Permissão de Trabalho", icone: "☑", descricao: "Autorização e controle de atividades de risco" },
+      { tela: "piramide-de-bird", nome: "Pirâmide de Bird", icone: "▲", descricao: "Acidentes, quase acidentes e desvios" }
     ]
   },
   {
@@ -125,11 +163,9 @@ var areas = [
   },
   {
     tela: "almoxarifado", nome: "Almoxarifado", icone: "▦",
-    descricao: "Estoque, entrada e saída",
+    descricao: "Estoque, ferramentas, combustível e transferências",
     modulos: [
-      { tela: "estoque", nome: "Estoque", icone: "▦", descricao: "Saldo e valor de cada material" },
-      { tela: "entrada", nome: "Entrada", icone: "↓", descricao: "Cadastrar material e somar entrada" },
-      { tela: "saida", nome: "Saída", icone: "↑", descricao: "Retirada de material por colaborador" },
+      { tela: "estoque", nome: "Estoque", icone: "▦", descricao: "Entrada, saída, saldo e valor de cada material" },
       { tela: "ferramentas", nome: "Ferramentas", icone: "⚒", descricao: "Termo de entrega de ferramentas" },
       { tela: "abastecimento", nome: "Abastecimento", icone: "⛽", descricao: "Controle de combustível dos veículos" },
       { tela: "transferencia", nome: "Transferência", icone: "⇄", descricao: "Materiais entre obras" }
@@ -411,12 +447,16 @@ function desenharTela() {
       htmlDaTela = desenharTelaDeSolicitacoesDeCompra();
     } else if (estado.tela == "refeicoes") {
       htmlDaTela = desenharTelaDeRefeicoes();
+    } else if (estado.tela == "holerite") {
+      htmlDaTela = desenharTelaDeHolerite();
+    } else if (estado.tela == "folha-de-ponto") {
+      htmlDaTela = desenharTelaDeFolhaDePonto();
     } else if (estado.tela == "estoque") {
       htmlDaTela = desenharTelaDeEstoque();
-    } else if (estado.tela == "entrada") {
-      htmlDaTela = desenharTelaDeEntrada();
-    } else if (estado.tela == "saida") {
-      htmlDaTela = desenharTelaDeSaida();
+    } else if (estado.tela == "entrada" || estado.tela == "saida") {
+      estado.tipoDoMovimentoDoEstoque = estado.tela;
+      estado.tela = "estoque";
+      htmlDaTela = desenharTelaDeEstoque();
     } else if (estado.tela == "transferencia") {
       htmlDaTela = desenharTelaDeTransferencia();
     } else if (estado.tela == "ferramentas") {
@@ -431,6 +471,8 @@ function desenharTela() {
       htmlDaTela = desenharTelaDeOrdemDeServico();
     } else if (estado.tela == "analise-preliminar-de-risco") {
       htmlDaTela = desenharTelaDeAnaliseDeRisco();
+    } else if (estado.tela == "check-list") {
+      htmlDaTela = desenharTelaDeCheckList();
     } else if (estado.tela == "permissao-de-trabalho") {
       htmlDaTela = desenharTelaDePermissaoDeTrabalho();
     } else if (estado.tela == "dialogo-diario-de-seguranca") {
@@ -443,6 +485,8 @@ function desenharTela() {
       htmlDaTela = desenharTelaDeCat();
     } else if (estado.tela == "documentos-da-empresa") {
       htmlDaTela = desenharTelaDeDocumentosDaEmpresa();
+    } else if (estado.tela == "piramide-de-bird") {
+      htmlDaTela = desenharTelaDaPiramideDeBird();
     } else {
       var moduloAtual = null;
       areas.forEach(function (area) {
@@ -591,7 +635,7 @@ function desenharTelaDeEstoque() {
     '<div class="cabecalho-da-tela"><h1>Estoque</h1>' +
     '<div class="acoes-do-estoque">' +
     '<button class="botao-exportar" onclick="gerarDashboardEmPdf()">Dashboard em PDF</button>' +
-    '<button class="botao-criar" onclick="irParaTela(\'entrada\')">＋ Novo item</button>' +
+    '<button class="botao-criar" onclick="focarFormularioDoEstoque()">＋ Novo movimento</button>' +
     "</div></div>" +
     desenharFiltrosDoPainel() +
     '<div class="resumo-do-estoque">' +
@@ -605,10 +649,12 @@ function desenharTelaDeEstoque() {
     "</div>";
 
   if (todosOsItens.length == 0) {
-    return html + '<div class="estado-vazio">Nenhum material cadastrado ainda.<br>Use o botão "＋ Novo item" para cadastrar o primeiro.</div>';
+    return html + '<div class="estado-vazio">Nenhum material cadastrado ainda.<br>Registre a primeira entrada no formulário abaixo.</div>' +
+      desenharFormularioDoEstoque() + desenharTabelaDeMovimentos();
   }
   if (itens.length == 0) {
-    return html + '<div class="estado-vazio">Nenhum material passa nesse filtro.</div>';
+    return html + '<div class="estado-vazio">Nenhum material passa nesse filtro.</div>' +
+      desenharFormularioDoEstoque() + desenharTabelaDeMovimentos();
   }
 
   // Relação entre entrada e saída
@@ -649,8 +695,10 @@ function desenharTelaDeEstoque() {
     });
   });
   html += desenharGraficoPorPeriodo(movimentosDosItens) + "</div>";
+  html += desenharFormularioDoEstoque() + desenharTabelaDeMovimentos();
 
   // Lista completa dos materiais, com os filtros estilo Excel da tabela
+  html += '<div class="acoes-da-tabela"><h2>Materiais em estoque</h2></div>';
   var colunas = colunasDoEstoque();
   var itensDaTabela = filtrarEOrdenarLinhas("estoque", itens, colunas);
   html += '<div class="rolagem-da-tabela"><table class="tabela-de-estoque">' +
@@ -693,70 +741,149 @@ function salvarItens(itens) {
   localStorage.setItem("itensDoEstoque", JSON.stringify(itens));
 }
 
-// ===== Almoxarifado/Entrada =====
-// Tela de entrada: formulário para cadastrar material ou somar entrada
-function desenharTelaDeEntrada() {
+// ===== Almoxarifado/Estoque: formulário de entrada e saída =====
+// Um formulário só: o seletor diz se o movimento é entrada ou saída
+function desenharFormularioDoEstoque() {
+  var ehEntrada = estado.tipoDoMovimentoDoEstoque != "saida";
   var opcoesDeTipo = carregarTipos().map(function (tipo) {
     return "<option>" + tipo + "</option>";
   }).join("");
   var opcoesDeUnidade = carregarUnidades().map(function (unidade) {
     return "<option>" + unidade + "</option>";
   }).join("");
-  return "<h1>Entrada de material</h1>" +
-    '<div class="formulario-de-entrada">' +
-    '<label class="campo-descricao">Descrição<input id="campo-descricao" placeholder="Ex.: Cabo flexível 2,5mm"></label>' +
-    '<button class="botao-registrar" onclick="registrarEntrada()">Registrar entrada</button>' +
+  var materiaisCadastrados = carregarItens().map(function (item) {
+    return '<option value="' + atributoSeguro(item.descricao) + '">';
+  }).join("");
+  return '<div class="acoes-da-tabela"><h2>Registrar movimento</h2></div>' +
+    '<div class="seletor-do-movimento" role="group" aria-label="Tipo do movimento">' +
+    '<button class="' + (ehEntrada ? "selecionado" : "") +
+    '" onclick="trocarTipoDoMovimentoDoEstoque(\'entrada\')">↓ Entrada</button>' +
+    '<button class="' + (!ehEntrada ? "selecionado" : "") +
+    '" onclick="trocarTipoDoMovimentoDoEstoque(\'saida\')">↑ Saída</button></div>' +
+    '<div class="formulario-de-entrada formulario-do-estoque">' +
+    '<label class="campo-descricao">Descrição<input id="campo-descricao" list="materiais-cadastrados" placeholder="Ex.: Cabo flexível 2,5mm" onchange="preencherCamposPeloMaterial()"></label>' +
+    '<datalist id="materiais-cadastrados">' + materiaisCadastrados + "</datalist>" +
+    '<button class="botao-registrar" onclick="registrarMovimentoDoEstoque()">' +
+    (ehEntrada ? "Registrar entrada" : "Registrar saída") + "</button>" +
     '<label class="campo-de-dois">Tipo<select id="campo-tipo">' + opcoesDeTipo + "</select></label>" +
     '<label class="campo-de-dois">Unidade<select id="campo-unidade">' + opcoesDeUnidade + "</select></label>" +
-    '<label class="campo-de-dois">Quantidade que entrou<input id="campo-quantidade" type="number" min="0" step="any" value="1"></label>' +
-    '<label class="campo-de-dois">Código<input id="campo-codigo" placeholder="Ex.: CA-001"></label>' +
+    '<label class="campo-de-dois">Quantidade<input id="campo-quantidade" type="number" min="0" step="any" value="1"></label>' +
+    '<label class="campo-de-dois">Código<input id="campo-codigo" placeholder="Ex.: CA-001" onchange="preencherCamposPeloMaterial()"></label>' +
     '<button class="botao-oval" onclick="adicionarNaLista(\'tipos\')">＋ Adicionar tipo</button>' +
     '<button class="botao-oval" onclick="removerDaLista(\'tipos\', \'campo-tipo\')">－ Remover tipo</button>' +
     '<button class="botao-oval" onclick="adicionarNaLista(\'unidades\')">＋ Adicionar unidade</button>' +
     '<button class="botao-oval" onclick="removerDaLista(\'unidades\', \'campo-unidade\')">－ Remover unidade</button>' +
     '<label class="campo-de-dois">Valor unitário (' + simboloDaMoeda() + ')<input id="campo-valor-unitario" type="number" min="0" step="0.01" value="0"></label>' +
     '<div class="campo-de-dois">' + desenharSeletorDeMoeda() + "</div>" +
+    (ehEntrada ? "" :
+      '<label class="campo-de-dois">Colaborador<input id="campo-colaborador" placeholder="Quem retirou"></label>') +
     "</div>" +
-    "<p>Se o material já existir no estoque, a quantidade soma na entrada dele.</p>" +
-    desenharTabelaDeEntradas();
+    "<p>" + (ehEntrada
+      ? "Se o material já existir no estoque, a quantidade soma na entrada dele."
+      : "A saída diminui o saldo do material no estoque.") + "</p>";
 }
 
-// Registra a entrada: cria o item ou soma no que já existe
-function registrarEntrada() {
+// Troca Entrada/Saída mantendo o que já foi digitado no formulário
+function trocarTipoDoMovimentoDoEstoque(tipoDoMovimento) {
+  estado.tipoDoMovimentoDoEstoque = tipoDoMovimento;
+  redesenharMantendoFormulario();
+}
+
+// Botão Novo movimento leva o cursor ao formulário, em Entrada
+function focarFormularioDoEstoque() {
+  estado.tipoDoMovimentoDoEstoque = "entrada";
+  desenharTela();
+  var campo = document.getElementById("campo-descricao");
+  if (campo) { campo.scrollIntoView(); campo.focus(); }
+}
+
+// PROCX do formulário: descrição ou código conhecidos preenchem o resto
+function preencherCamposPeloMaterial() {
+  var descricao = document.getElementById("campo-descricao").value.trim();
+  var codigo = document.getElementById("campo-codigo").value.trim();
+  var item = carregarItens().filter(function (itemAtual) {
+    return codigo && itemAtual.codigo == codigo ||
+      descricao && itemAtual.descricao.toLowerCase() == descricao.toLowerCase();
+  })[0];
+  if (!item) return;
+  var linhaDaEntrada = buscarNaTabelaDeEntradas(item.codigo);
+  document.getElementById("campo-descricao").value = item.descricao;
+  document.getElementById("campo-codigo").value = item.codigo || codigo;
+  document.getElementById("campo-tipo").value =
+    linhaDaEntrada ? linhaDaEntrada.tipoDoMaterial : item.tipo;
+  document.getElementById("campo-unidade").value =
+    linhaDaEntrada ? linhaDaEntrada.unidade : item.unidade;
+  document.getElementById("campo-valor-unitario").value =
+    linhaDaEntrada ? linhaDaEntrada.valorUnitario : item.valorUnitario;
+}
+
+// Registra o movimento: entrada soma no item, saída baixa e espelha
+function registrarMovimentoDoEstoque() {
+  var ehEntrada = estado.tipoDoMovimentoDoEstoque != "saida";
   var descricao = document.getElementById("campo-descricao").value.trim();
   var quantidade = parseFloat(document.getElementById("campo-quantidade").value) || 0;
+  var codigo = document.getElementById("campo-codigo").value.trim();
   if (!descricao || quantidade <= 0) {
     alert("Preencha a descrição e uma quantidade maior que zero.");
     return;
   }
   var itens = carregarItens();
-  var itemExistente = itens.filter(function (item) {
-    return item.descricao.toLowerCase() == descricao.toLowerCase();
+  var item = itens.filter(function (itemAtual) {
+    return codigo && itemAtual.codigo == codigo ||
+      itemAtual.descricao.toLowerCase() == descricao.toLowerCase();
   })[0];
-  if (itemExistente) {
-    itemExistente.entrada += quantidade;
-    itemExistente.tipo = document.getElementById("campo-tipo").value;
-    itemExistente.unidade = document.getElementById("campo-unidade").value;
-    itemExistente.valorUnitario =
-      parseFloat(document.getElementById("campo-valor-unitario").value) || 0;
-    itemExistente.codigo = document.getElementById("campo-codigo").value.trim();
-  } else {
-    itens.push({
-      descricao: descricao,
-      tipo: document.getElementById("campo-tipo").value,
-      unidade: document.getElementById("campo-unidade").value,
-      entrada: quantidade,
-      saida: 0,
-      valorUnitario: parseFloat(document.getElementById("campo-valor-unitario").value) || 0,
-      codigo: document.getElementById("campo-codigo").value.trim()
-    });
+  if (ehEntrada) {
+    if (item) {
+      item.entrada += quantidade;
+      item.tipo = document.getElementById("campo-tipo").value;
+      item.unidade = document.getElementById("campo-unidade").value;
+      item.valorUnitario =
+        parseFloat(document.getElementById("campo-valor-unitario").value) || 0;
+      if (codigo) item.codigo = codigo;
+    } else {
+      item = {
+        descricao: descricao,
+        tipo: document.getElementById("campo-tipo").value,
+        unidade: document.getElementById("campo-unidade").value,
+        entrada: quantidade,
+        saida: 0,
+        valorUnitario: parseFloat(document.getElementById("campo-valor-unitario").value) || 0,
+        codigo: codigo
+      };
+      itens.push(item);
+    }
+    salvarItens(itens);
+    registrarMovimento("entrada", item.descricao, quantidade, "",
+      document.getElementById("campo-unidade").value,
+      parseFloat(document.getElementById("campo-valor-unitario").value) || 0,
+      document.getElementById("campo-tipo").value, item.codigo || "");
+    desenharTela();
+    return;
   }
+  if (!item) {
+    alert("Material não cadastrado. Registre uma entrada dele primeiro.");
+    return;
+  }
+  if (quantidade > saldoDoItem(item)) {
+    alert("Quantidade maior que o saldo: só há " + saldoDoItem(item) + " " +
+      item.unidade + " de " + item.descricao + ".");
+    return;
+  }
+  var colaborador = document.getElementById("campo-colaborador").value.trim();
+  item.saida += quantidade;
   salvarItens(itens);
-  registrarMovimento("entrada", descricao, quantidade, "",
-    document.getElementById("campo-unidade").value,
-    parseFloat(document.getElementById("campo-valor-unitario").value) || 0,
-    document.getElementById("campo-tipo").value,
-    document.getElementById("campo-codigo").value.trim());
+  var linhaDaEntrada = buscarNaTabelaDeEntradas(item.codigo);
+  var tipoDoMaterial = linhaDaEntrada ? linhaDaEntrada.tipoDoMaterial : item.tipo;
+  var chaveEspelhada = chaveDaEntregaEspelhada(tipoDoMaterial);
+  var identificador = chaveEspelhada ? novoIdentificadorDoLancamento() : "";
+  registrarMovimento("saida", item.descricao, quantidade, colaborador,
+    linhaDaEntrada ? linhaDaEntrada.unidade : item.unidade,
+    linhaDaEntrada ? linhaDaEntrada.valorUnitario : item.valorUnitario,
+    tipoDoMaterial, item.codigo, "", "", "", identificador, "saida");
+  if (chaveEspelhada) {
+    criarEntregaEspelhada(chaveEspelhada, item, quantidade, colaborador,
+      identificador, situacaoDaEntregaEspelhada(chaveEspelhada));
+  }
   desenharTela();
 }
 
@@ -957,99 +1084,149 @@ function escolherSugestao(descricao) {
   desenharTela();
 }
 
-// Planilha das entradas registradas, editável e com seleção para apagar
-function desenharTabelaDeEntradas() {
+// Planilha dos movimentos, entradas e saídas juntas, editável
+function desenharTabelaDeMovimentos() {
   var movimentos = carregarMovimentos();
   var linhasBase = movimentos
     .map(function (movimento, posicao) { return { movimento: movimento, posicao: posicao }; })
-    .filter(function (registro) { return registro.movimento.tipo == "entrada"; });
-  var colunas = colunasDasEntradas();
-  var entradas = filtrarEOrdenarLinhas("entradas", linhasBase, colunas);
-  var html = '<div class="acoes-da-tabela"><h2>Entradas registradas</h2>' +
-    '<div class="grupo-de-acoes">' + botoesDeExportar("entradas") +
-    '<button class="botao-apagar" onclick="apagarEntradasSelecionadas()">Apagar selecionadas</button></div></div>';
-  if (entradas.length == 0) {
-    return html + '<div class="estado-vazio">Nenhuma entrada registrada ainda.</div>';
+    .filter(function (registro) {
+      return registro.movimento.tipo == "entrada" ||
+        registro.movimento.tipo == "saida";
+    });
+  var colunas = colunasDosMovimentos();
+  var linhas = filtrarEOrdenarLinhas("movimentosEstoque", linhasBase, colunas);
+  var html = '<div class="acoes-da-tabela"><h2>Movimentos registrados</h2>' +
+    '<div class="grupo-de-acoes">' + botoesDeExportar("movimentosEstoque") +
+    '<button class="botao-apagar" onclick="apagarMovimentosSelecionados()">Apagar selecionadas</button></div></div>';
+  if (linhasBase.length == 0) {
+    return html + '<div class="estado-vazio">Nenhum movimento registrado ainda.</div>';
   }
   html += '<div class="rolagem-da-tabela"><table class="tabela-de-estoque">' +
-    desenharColunasDaTabela("entradas", colunas, true) +
-    desenharCabecalhoDaTabela("entradas", colunas, linhasBase, true, true) + "<tbody>";
-  entradas.forEach(function (registro) {
-    var entrada = registro.movimento;
+    desenharColunasDaTabela("movimentosEstoque", colunas, true) +
+    desenharCabecalhoDaTabela("movimentosEstoque", colunas, linhasBase, true, true) + "<tbody>";
+  if (linhas.length == 0) {
+    html += '<tr><td colspan="' + (colunas.length + 1) + '">Nenhum movimento passa nesse filtro.</td></tr>';
+  }
+  linhas.forEach(function (registro) {
+    var movimento = registro.movimento;
     var posicao = registro.posicao;
-    var opcoesDeTipo = carregarTipos().map(function (tipo) {
-      return "<option" + (tipo == entrada.tipoDoMaterial ? " selected" : "") + ">" + tipo + "</option>";
-    }).join("");
-    var opcoesDeUnidade = carregarUnidades().map(function (unidade) {
-      return "<option" + (unidade == entrada.unidade ? " selected" : "") + ">" + unidade + "</option>";
-    }).join("");
-    var data = new Date(entrada.dataEHora).toLocaleDateString("pt-BR");
-    html += '<tr><td><input type="checkbox" class="linha-selecionada" value="' + posicao + '"></td>' +
-      '<td><input value="' + atributoSeguro(entrada.descricao) + '" data-posicao="' + posicao + '" data-campo="descricao" onchange="editarEntrada(this)"></td>' +
-      '<td><select data-posicao="' + posicao + '" data-campo="tipoDoMaterial" onchange="editarEntrada(this)">' + opcoesDeTipo + "</select></td>" +
-      '<td><input value="' + atributoSeguro(entrada.codigo) + '" data-posicao="' + posicao + '" data-campo="codigo" onchange="editarEntrada(this)"></td>' +
-      '<td><select data-posicao="' + posicao + '" data-campo="unidade" onchange="editarEntrada(this)">' + opcoesDeUnidade + "</select></td>" +
-      '<td><input type="number" min="0" step="any" value="' + entrada.quantidade + '" data-posicao="' + posicao + '" data-campo="quantidade" onchange="editarEntrada(this)"></td>' +
-      '<td><span class="valor-com-moeda">' + simboloDaMoeda() + '<input type="number" min="0" step="0.01" value="' + (entrada.valorUnitario || 0) + '" data-posicao="' + posicao + '" data-campo="valorUnitario" onchange="editarEntrada(this)"></span></td>' +
-      '<td class="valor-a-esquerda">' + formatarDinheiro(entrada.quantidade * (entrada.valorUnitario || 0)) + "</td>" +
+    var ehEntrada = movimento.tipo == "entrada";
+    var data = new Date(movimento.dataEHora).toLocaleDateString("pt-BR");
+    function celulaEditavel(campo, valor, tipoDoCampo) {
+      if (!ehEntrada && campo != "quantidade" && campo != "colaborador") {
+        return "<td>" + escaparTexto(valor) + "</td>";
+      }
+      return '<td><input' + (tipoDoCampo ? ' type="' + tipoDoCampo + '"' : "") +
+        ' value="' + atributoSeguro(valor) + '" data-posicao="' + posicao +
+        '" data-campo="' + campo + '" onchange="editarMovimentoDoEstoque(this)"></td>';
+    }
+    function celulaDeSelecao(campo, valor, opcoes) {
+      if (!ehEntrada) return "<td>" + escaparTexto(valor) + "</td>";
+      var opcoesHtml = opcoes.map(function (opcao) {
+        return "<option" + (opcao == valor ? " selected" : "") + ">" + opcao + "</option>";
+      }).join("");
+      return '<td><select data-posicao="' + posicao + '" data-campo="' + campo +
+        '" onchange="editarMovimentoDoEstoque(this)">' + opcoesHtml + "</select></td>";
+    }
+    html += '<tr><td><input type="checkbox" class="movimento-selecionado" value="' + posicao + '"></td>' +
+      "<td>" + (ehEntrada ? "Entrada" : "Saída") + "</td>" +
+      celulaEditavel("descricao", movimento.descricao) +
+      celulaDeSelecao("tipoDoMaterial", movimento.tipoDoMaterial || "", carregarTipos()) +
+      celulaEditavel("codigo", movimento.codigo || "") +
+      celulaDeSelecao("unidade", movimento.unidade || "", carregarUnidades()) +
+      celulaEditavel("quantidade", movimento.quantidade, "number") +
+      (ehEntrada
+        ? '<td><span class="valor-com-moeda">' + simboloDaMoeda() +
+          '<input type="number" min="0" step="0.01" value="' + (movimento.valorUnitario || 0) +
+          '" data-posicao="' + posicao + '" data-campo="valorUnitario" onchange="editarMovimentoDoEstoque(this)"></span></td>'
+        : '<td class="valor-a-esquerda">' +
+          formatarDinheiro(valorUnitarioPeloCodigo(movimento)) + "</td>") +
+      '<td class="valor-a-esquerda">' +
+        formatarDinheiro(movimento.quantidade * valorUnitarioPeloCodigo(movimento)) + "</td>" +
+      celulaEditavel("colaborador", movimento.colaborador || "") +
       "<td>" + data + "</td></tr>";
   });
   return html + "</tbody></table></div>";
 }
 
-// Editar uma entrada corrige também o item no estoque
-function editarEntrada(campoEditado) {
+// Editar um movimento corrige o item e a entrega espelhada, se houver
+function editarMovimentoDoEstoque(campoEditado) {
   var posicao = parseInt(campoEditado.dataset.posicao);
   var campo = campoEditado.dataset.campo;
   var novoValor = campoEditado.value;
   var movimentos = carregarMovimentos();
-  var entrada = movimentos[posicao];
+  var movimento = movimentos[posicao];
   var itens = carregarItens();
   var item = itens.filter(function (itemAtual) {
-    return itemAtual.descricao.toLowerCase() == entrada.descricao.toLowerCase();
+    return movimento.codigo ? itemAtual.codigo == movimento.codigo
+      : itemAtual.descricao.toLowerCase() == movimento.descricao.toLowerCase();
   })[0];
+  var chaveEspelhada = movimento.tipo == "saida"
+    ? chaveDaEntregaEspelhada(movimento.tipoDoMaterial) : "";
   if (campo == "quantidade") {
     var novaQuantidade = parseFloat(novoValor) || 0;
-    if (item) item.entrada += novaQuantidade - entrada.quantidade;
-    entrada.quantidade = novaQuantidade;
+    if (item) item[movimento.tipo] += novaQuantidade - movimento.quantidade;
+    movimento.quantidade = novaQuantidade;
+    if (chaveEspelhada) {
+      atualizarEntregaEspelhada(chaveEspelhada,
+        movimento.identificadorDoLancamento, { quantidade: novaQuantidade });
+    }
+  } else if (campo == "colaborador") {
+    movimento.colaborador = novoValor.trim();
+    if (chaveEspelhada) {
+      var camposDoColaborador = { colaborador: movimento.colaborador };
+      if (chaveEspelhada == "entregasDeEpi") {
+        camposDoColaborador.matricula = buscarMatriculaPeloNome(movimento.colaborador);
+      }
+      atualizarEntregaEspelhada(chaveEspelhada,
+        movimento.identificadorDoLancamento, camposDoColaborador);
+    }
   } else if (campo == "descricao") {
     if (item) item.descricao = novoValor.trim();
-    entrada.descricao = novoValor.trim();
+    movimento.descricao = novoValor.trim();
   } else if (campo == "unidade") {
     if (item) item.unidade = novoValor;
-    entrada.unidade = novoValor;
+    movimento.unidade = novoValor;
   } else if (campo == "tipoDoMaterial") {
     if (item) item.tipo = novoValor;
-    entrada.tipoDoMaterial = novoValor;
+    movimento.tipoDoMaterial = novoValor;
   } else if (campo == "codigo") {
     if (item) item.codigo = novoValor.trim();
-    entrada.codigo = novoValor.trim();
+    movimento.codigo = novoValor.trim();
   } else if (campo == "valorUnitario") {
-    entrada.valorUnitario = parseFloat(novoValor) || 0;
-    if (item) item.valorUnitario = entrada.valorUnitario;
+    movimento.valorUnitario = parseFloat(novoValor) || 0;
+    if (item) item.valorUnitario = movimento.valorUnitario;
   }
   localStorage.setItem("movimentosDoEstoque", JSON.stringify(movimentos));
   salvarItens(itens);
   desenharTela();
 }
 
-// Apaga as linhas selecionadas e desfaz a entrada delas no estoque
-function apagarEntradasSelecionadas() {
-  var selecionadas = Array.from(document.querySelectorAll(".linha-selecionada:checked"))
+// Apaga os movimentos selecionados, desfazendo saldo e espelho
+function apagarMovimentosSelecionados() {
+  var selecionadas = Array.from(document.querySelectorAll(".movimento-selecionado:checked"))
     .map(function (caixa) { return parseInt(caixa.value); });
   if (selecionadas.length == 0) {
     alert("Selecione pelo menos uma linha para apagar.");
     return;
   }
-  if (!confirm(selecionadas.length == 1 ? "Apagar uma entrada?" : "Apagar " + selecionadas.length + " entradas?")) return;
+  if (!confirm(selecionadas.length == 1 ? "Apagar um movimento?" : "Apagar " + selecionadas.length + " movimentos?")) return;
   var movimentos = carregarMovimentos();
   var itens = carregarItens();
   selecionadas.forEach(function (posicao) {
-    var entrada = movimentos[posicao];
+    var movimento = movimentos[posicao];
     var item = itens.filter(function (itemAtual) {
-      return itemAtual.descricao.toLowerCase() == entrada.descricao.toLowerCase();
+      return movimento.codigo ? itemAtual.codigo == movimento.codigo
+        : itemAtual.descricao.toLowerCase() == movimento.descricao.toLowerCase();
     })[0];
-    if (item) item.entrada -= entrada.quantidade;
+    if (item) item[movimento.tipo] -= movimento.quantidade;
+    if (movimento.tipo == "saida") {
+      var chaveEspelhada = chaveDaEntregaEspelhada(movimento.tipoDoMaterial);
+      if (chaveEspelhada) {
+        removerEntregaEspelhada(chaveEspelhada,
+          movimento.identificadorDoLancamento);
+      }
+    }
   });
   movimentos = movimentos.filter(function (movimento, posicao) {
     return selecionadas.indexOf(posicao) == -1;
@@ -1062,7 +1239,7 @@ function apagarEntradasSelecionadas() {
 // Guarda o formulário digitado, redesenha e devolve os valores
 function redesenharMantendoFormulario() {
   var valores = {};
-  document.querySelectorAll(".formulario-de-entrada input, .formulario-de-entrada select").forEach(function (campo) {
+  document.querySelectorAll(".formulario-do-estoque input, .formulario-do-estoque select").forEach(function (campo) {
     if (campo.id) valores[campo.id] = campo.value;
   });
   desenharTela();
@@ -1123,13 +1300,18 @@ document.querySelector(".alca-da-barra").addEventListener("pointerdown", functio
   document.addEventListener("pointerup", aoSoltar);
 });
 
-// Colunas da tabela de entradas: nome, valor do filtro e valor da ordenação
-function colunasDasEntradas() {
+// Colunas da tabela de movimentos: entrada e saída na mesma lista
+function colunasDosMovimentos() {
   return [
+    { campo: "tipo", nome: "Tipo",
+      valorDoFiltro: function (registro) {
+        return registro.movimento.tipo == "entrada" ? "Entrada" : "Saída";
+      },
+      valorDaOrdenacao: function (registro) { return registro.movimento.tipo; } },
     { campo: "descricao", nome: "Descrição do material",
       valorDoFiltro: function (registro) { return registro.movimento.descricao; },
       valorDaOrdenacao: function (registro) { return registro.movimento.descricao; } },
-    { campo: "tipoDoMaterial", nome: "Tipo",
+    { campo: "tipoDoMaterial", nome: "Tipo do material",
       valorDoFiltro: function (registro) { return registro.movimento.tipoDoMaterial || ""; },
       valorDaOrdenacao: function (registro) { return registro.movimento.tipoDoMaterial || ""; } },
     { campo: "codigo", nome: "Código",
@@ -1138,45 +1320,16 @@ function colunasDasEntradas() {
     { campo: "unidade", nome: "Unidade de medida",
       valorDoFiltro: function (registro) { return registro.movimento.unidade || ""; },
       valorDaOrdenacao: function (registro) { return registro.movimento.unidade || ""; } },
-    { campo: "quantidade", nome: "Quantidade que entrou",
+    { campo: "quantidade", nome: "Quantidade",
       valorDoFiltro: function (registro) { return String(registro.movimento.quantidade); },
       valorDaOrdenacao: function (registro) { return registro.movimento.quantidade; } },
     { campo: "valorUnitario", nome: "Valor unitário (" + simboloDaMoeda() + ")",
-      valorDoFiltro: function (registro) { return String(registro.movimento.valorUnitario || 0); },
-      valorDaOrdenacao: function (registro) { return registro.movimento.valorUnitario || 0; } },
-    { campo: "valor", nome: "Valor (" + simboloDaMoeda() + ")",
       valorDoFiltro: function (registro) {
-        return formatarDinheiro(registro.movimento.quantidade * (registro.movimento.valorUnitario || 0));
+        return formatarDinheiro(valorUnitarioPeloCodigo(registro.movimento));
       },
       valorDaOrdenacao: function (registro) {
-        return registro.movimento.quantidade * (registro.movimento.valorUnitario || 0);
+        return valorUnitarioPeloCodigo(registro.movimento);
       } },
-    { campo: "data", campoDaAlca: "dataEHora", nome: "Data",
-      valorDoFiltro: function (registro) {
-        return new Date(registro.movimento.dataEHora).toLocaleDateString("pt-BR");
-      },
-      valorDaOrdenacao: function (registro) { return registro.movimento.dataEHora; } }
-  ];
-}
-
-// Colunas da tabela de saídas; o valor vem do PROCX, como o exibido
-function colunasDasSaidas() {
-  return [
-    { campo: "descricao", nome: "Descrição do material",
-      valorDoFiltro: function (registro) { return registro.movimento.descricao; },
-      valorDaOrdenacao: function (registro) { return registro.movimento.descricao; } },
-    { campo: "tipoDoMaterial", nome: "Tipo",
-      valorDoFiltro: function (registro) { return registro.movimento.tipoDoMaterial || ""; },
-      valorDaOrdenacao: function (registro) { return registro.movimento.tipoDoMaterial || ""; } },
-    { campo: "codigo", nome: "Código",
-      valorDoFiltro: function (registro) { return registro.movimento.codigo || ""; },
-      valorDaOrdenacao: function (registro) { return registro.movimento.codigo || ""; } },
-    { campo: "unidade", nome: "Unidade de medida",
-      valorDoFiltro: function (registro) { return registro.movimento.unidade || ""; },
-      valorDaOrdenacao: function (registro) { return registro.movimento.unidade || ""; } },
-    { campo: "quantidade", nome: "Quantidade que saiu",
-      valorDoFiltro: function (registro) { return String(registro.movimento.quantidade); },
-      valorDaOrdenacao: function (registro) { return registro.movimento.quantidade; } },
     { campo: "valor", nome: "Valor (" + simboloDaMoeda() + ")",
       valorDoFiltro: function (registro) {
         return formatarDinheiro(registro.movimento.quantidade * valorUnitarioPeloCodigo(registro.movimento));
@@ -1187,7 +1340,7 @@ function colunasDasSaidas() {
     { campo: "colaborador", nome: "Colaborador",
       valorDoFiltro: function (registro) { return registro.movimento.colaborador || ""; },
       valorDaOrdenacao: function (registro) { return registro.movimento.colaborador || ""; } },
-    { campo: "data", nome: "Data",
+    { campo: "data", campoDaAlca: "dataEHora", nome: "Data",
       valorDoFiltro: function (registro) {
         return new Date(registro.movimento.dataEHora).toLocaleDateString("pt-BR");
       },
@@ -1495,187 +1648,6 @@ function arrastarColuna(evento, alca) {
   document.addEventListener("pointerup", aoSoltar);
 }
 
-// Tela de saída: mesmo desenho da entrada, para retirar material
-// ===== Almoxarifado/Saída =====
-function desenharTelaDeSaida() {
-  var itens = carregarItens();
-  var opcoesDeMaterial = itens.map(function (item, posicao) {
-    return '<option value="' + posicao + '">' + item.descricao +
-      " — " + item.tipo + " — " + item.unidade + "</option>";
-  }).join("");
-  var html = "<h1>Saída de material</h1>";
-  if (itens.length == 0) {
-    return html + '<div class="estado-vazio">Nenhum material no estoque ainda.<br>Cadastre pela tela de Entrada primeiro.</div>';
-  }
-  html += '<div class="formulario-de-entrada">' +
-    '<label class="campo-descricao">Descrição<select id="campo-material-da-saida" onchange="mostrarCodigoDoMaterial()">' +
-    opcoesDeMaterial + "</select></label>" +
-    '<button class="botao-registrar" onclick="registrarSaida()">Registrar saída</button>' +
-    '<label class="campo-de-dois">Colaborador<input id="campo-colaborador" placeholder="Quem retirou"></label>' +
-    '<label class="campo-de-dois">Quantidade que saiu<input id="campo-quantidade-da-saida" type="number" min="0" step="any" value="1"></label>' +
-    '<label class="campo-de-dois">Código do produto<input id="campo-codigo-do-produto" placeholder="Digite o código" onchange="buscarMaterialPeloCodigo()"></label>' +
-    "</div>" +
-    "<p>A saída diminui o saldo do material no estoque.</p>" +
-    desenharTabelaDeSaidas();
-  setTimeout(mostrarCodigoDoMaterial, 0);
-  return html;
-}
-
-// Mostra o código do material escolhido na lista
-function mostrarCodigoDoMaterial() {
-  var campo = document.getElementById("campo-material-da-saida");
-  if (!campo) return;
-  var item = carregarItens()[parseInt(campo.value)];
-  document.getElementById("campo-codigo-do-produto").value = item ? item.codigo || "" : "";
-}
-
-// Digitar o código encontra o produto certo, mesmo com descrição repetida
-function buscarMaterialPeloCodigo() {
-  var codigo = document.getElementById("campo-codigo-do-produto").value.trim();
-  var itens = carregarItens();
-  var posicao = itens.findIndex(function (item) { return item.codigo == codigo; });
-  if (posicao == -1) {
-    alert("Nenhum produto com o código " + codigo + ".");
-    mostrarCodigoDoMaterial();
-    return;
-  }
-  document.getElementById("campo-material-da-saida").value = posicao;
-}
-
-// Registra a saída, avisando se passar do saldo
-function registrarSaida() {
-  var posicaoDoItem = parseInt(document.getElementById("campo-material-da-saida").value);
-  var quantidade = parseFloat(document.getElementById("campo-quantidade-da-saida").value) || 0;
-  var colaborador = document.getElementById("campo-colaborador").value.trim();
-  if (quantidade <= 0) {
-    alert("Informe uma quantidade maior que zero.");
-    return;
-  }
-  var itens = carregarItens();
-  var item = itens[posicaoDoItem];
-  if (quantidade > saldoDoItem(item)) {
-    alert("Quantidade maior que o saldo: só há " + saldoDoItem(item) + " " + item.unidade + " de " + item.descricao + ".");
-    return;
-  }
-  item.saida += quantidade;
-  salvarItens(itens);
-  var linhaDaEntrada = buscarNaTabelaDeEntradas(item.codigo);
-  var tipoDoMaterial = linhaDaEntrada ? linhaDaEntrada.tipoDoMaterial : item.tipo;
-  var chaveEspelhada = chaveDaEntregaEspelhada(tipoDoMaterial);
-  var identificador = chaveEspelhada ? novoIdentificadorDoLancamento() : "";
-  registrarMovimento("saida", item.descricao, quantidade, colaborador,
-    linhaDaEntrada ? linhaDaEntrada.unidade : item.unidade,
-    linhaDaEntrada ? linhaDaEntrada.valorUnitario : item.valorUnitario,
-    tipoDoMaterial, item.codigo, "", "", "", identificador, "saida");
-  if (chaveEspelhada) {
-    criarEntregaEspelhada(chaveEspelhada, item, quantidade, colaborador,
-      identificador, situacaoDaEntregaEspelhada(chaveEspelhada));
-  }
-  desenharTela();
-}
-
-// Planilha das saídas registradas, editável e com seleção para apagar
-function desenharTabelaDeSaidas() {
-  var movimentos = carregarMovimentos();
-  var linhasBase = movimentos
-    .map(function (movimento, posicao) { return { movimento: movimento, posicao: posicao }; })
-    .filter(function (registro) { return registro.movimento.tipo == "saida"; });
-  var colunas = colunasDasSaidas();
-  var saidas = filtrarEOrdenarLinhas("saidas", linhasBase, colunas);
-  var html = '<div class="acoes-da-tabela"><h2>Saídas registradas</h2>' +
-    '<div class="grupo-de-acoes">' + botoesDeExportar("saidas") +
-    '<button class="botao-apagar" onclick="apagarSaidasSelecionadas()">Apagar selecionadas</button></div></div>';
-  if (linhasBase.length == 0) {
-    return html + '<div class="estado-vazio">Nenhuma saída registrada ainda.</div>';
-  }
-  html += '<div class="rolagem-da-tabela"><table class="tabela-de-estoque">' +
-    desenharColunasDaTabela("saidas", colunas, true) +
-    desenharCabecalhoDaTabela("saidas", colunas, linhasBase, true, true) + "<tbody>";
-  if (saidas.length == 0) {
-    html += '<tr><td colspan="' + (colunas.length + 1) + '">Nenhuma saída passa nesse filtro.</td></tr>';
-  }
-  saidas.forEach(function (registro) {
-    var saida = registro.movimento;
-    var posicao = registro.posicao;
-    var data = new Date(saida.dataEHora).toLocaleDateString("pt-BR");
-    html += '<tr><td><input type="checkbox" class="saida-selecionada" value="' + posicao + '"></td>' +
-      "<td>" + escaparTexto(saida.descricao) + "</td><td>" + (saida.tipoDoMaterial || "") + "</td>" +
-      "<td>" + (saida.codigo || "") + "</td><td>" + (saida.unidade || "") + "</td>" +
-      '<td><input type="number" min="0" step="any" value="' + saida.quantidade +
-      '" data-posicao="' + posicao + '" onchange="editarSaida(this)"></td>' +
-      '<td class="valor-a-esquerda">' + formatarDinheiro(saida.quantidade * valorUnitarioPeloCodigo(saida)) + "</td>" +
-      '<td><input value="' + atributoSeguro(saida.colaborador) +
-      '" data-posicao="' + posicao + '" data-campo="colaborador" onchange="editarSaida(this)"></td>' +
-      "<td>" + data + "</td></tr>";
-  });
-  return html + "</tbody></table></div>";
-}
-
-// Editar a quantidade da saída corrige o saldo no estoque
-function editarSaida(campoEditado) {
-  var posicao = parseInt(campoEditado.dataset.posicao);
-  var movimentos = carregarMovimentos();
-  var saida = movimentos[posicao];
-  var itens = carregarItens();
-  var item = itens.filter(function (itemAtual) {
-    return itemAtual.descricao.toLowerCase() == saida.descricao.toLowerCase();
-  })[0];
-  var chaveEspelhada = chaveDaEntregaEspelhada(saida.tipoDoMaterial);
-  if (campoEditado.dataset.campo == "colaborador") {
-    saida.colaborador = campoEditado.value.trim();
-    if (chaveEspelhada) {
-      var camposDoColaborador = { colaborador: saida.colaborador };
-      if (chaveEspelhada == "entregasDeEpi") {
-        camposDoColaborador.matricula = buscarMatriculaPeloNome(saida.colaborador);
-      }
-      atualizarEntregaEspelhada(chaveEspelhada,
-        saida.identificadorDoLancamento, camposDoColaborador);
-    }
-  } else {
-    var novaQuantidade = parseFloat(campoEditado.value) || 0;
-    if (item) item.saida += novaQuantidade - saida.quantidade;
-    saida.quantidade = novaQuantidade;
-    if (chaveEspelhada) {
-      atualizarEntregaEspelhada(chaveEspelhada,
-        saida.identificadorDoLancamento, { quantidade: novaQuantidade });
-    }
-  }
-  localStorage.setItem("movimentosDoEstoque", JSON.stringify(movimentos));
-  salvarItens(itens);
-  desenharTela();
-}
-
-// Apaga as saídas selecionadas e devolve a quantidade ao estoque
-function apagarSaidasSelecionadas() {
-  var selecionadas = Array.from(document.querySelectorAll(".saida-selecionada:checked"))
-    .map(function (caixa) { return parseInt(caixa.value); });
-  if (selecionadas.length == 0) {
-    alert("Selecione pelo menos uma linha para apagar.");
-    return;
-  }
-  if (!confirm(selecionadas.length == 1 ? "Apagar uma saída?" : "Apagar " + selecionadas.length + " saídas?")) return;
-  var movimentos = carregarMovimentos();
-  var itens = carregarItens();
-  selecionadas.forEach(function (posicao) {
-    var saida = movimentos[posicao];
-    var item = itens.filter(function (itemAtual) {
-      return saida.codigo ? itemAtual.codigo == saida.codigo
-        : itemAtual.descricao.toLowerCase() == saida.descricao.toLowerCase();
-    })[0];
-    if (item) item.saida -= saida.quantidade;
-    var chaveEspelhada = chaveDaEntregaEspelhada(saida.tipoDoMaterial);
-    if (chaveEspelhada) {
-      removerEntregaEspelhada(chaveEspelhada, saida.identificadorDoLancamento);
-    }
-  });
-  movimentos = movimentos.filter(function (movimento, posicao) {
-    return selecionadas.indexOf(posicao) == -1;
-  });
-  localStorage.setItem("movimentosDoEstoque", JSON.stringify(movimentos));
-  salvarItens(itens);
-  desenharTela();
-}
-
 // PROCX: procura na tabela de entradas a linha mais recente do código
 // e devolve os valores dela (tipo, unidade, valor unitário)
 function buscarNaTabelaDeEntradas(codigo) {
@@ -1868,23 +1840,17 @@ function botoesDeExportar(tabela) {
 
 // Linhas e colunas da tabela como estão na tela, com filtros aplicados
 function dadosDaTabela(tabela) {
-  if (tabela == "entradas") {
-    var colunas = colunasDasEntradas();
-    var linhas = filtrarEOrdenarLinhas("entradas",
+  if (tabela == "movimentosEstoque") {
+    var colunas = colunasDosMovimentos();
+    var linhas = filtrarEOrdenarLinhas("movimentosEstoque",
       carregarMovimentos()
         .map(function (movimento, posicao) { return { movimento: movimento, posicao: posicao }; })
-        .filter(function (registro) { return registro.movimento.tipo == "entrada"; }),
+        .filter(function (registro) {
+          return registro.movimento.tipo == "entrada" ||
+            registro.movimento.tipo == "saida";
+        }),
       colunas);
-    return { titulo: "Entradas registradas", colunas: colunas, linhas: linhas };
-  }
-  if (tabela == "saidas") {
-    var colunasSaidas = colunasDasSaidas();
-    var linhasSaidas = filtrarEOrdenarLinhas("saidas",
-      carregarMovimentos()
-        .map(function (movimento, posicao) { return { movimento: movimento, posicao: posicao }; })
-        .filter(function (registro) { return registro.movimento.tipo == "saida"; }),
-      colunasSaidas);
-    return { titulo: "Saídas registradas", colunas: colunasSaidas, linhas: linhasSaidas };
+    return { titulo: "Movimentos do estoque", colunas: colunas, linhas: linhas };
   }
   if (tabela == "transferencias") {
     var colunasTransferencias = colunasDasTransferencias();
@@ -1923,6 +1889,9 @@ function dadosDaTabela(tabela) {
     treinamentos: { titulo: "Treinamentos", chave: "treinamentos", colunas: colunasDosTreinamentos },
     comunicacoesAcidente: { titulo: "CATs", chave: "comunicacoesDeAcidente", colunas: colunasDasComunicacoesDeAcidente },
     documentosEmpresa: { titulo: "Documentos da empresa", chave: "documentosDaEmpresa", colunas: colunasDosDocumentosDaEmpresa },
+    checkListsSeguranca: { titulo: "Check-lists", chave: "checkListsDaSeguranca", colunas: colunasDosCheckLists },
+    holerites: { titulo: "Holerites", chave: "holeritesEmitidos", colunas: colunasDosHolerites },
+    folhasDePonto: { titulo: "Folhas de ponto", chave: "folhasDePonto", colunas: colunasDasFolhasDePonto },
     caixaObra: { titulo: "Lançamentos do caixa", chave: "lancamentosDoCaixa", colunas: colunasDoCaixaDaObra },
     orcamentoObra: { titulo: "Orçamento da obra", chave: "itensDoOrcamento", colunas: colunasDoOrcamento },
     recibos: { titulo: "Recibos emitidos", chave: "recibosEmitidos", colunas: colunasDosRecibos },
@@ -1983,11 +1952,7 @@ function exportarParaExcel(tabela) {
     }));
   });
   var arquivo = montarArquivoExcel(dados.titulo, linhas);
-  var ligacao = document.createElement("a");
-  ligacao.href = URL.createObjectURL(arquivo);
-  ligacao.download = tabela + ".xlsx";
-  ligacao.click();
-  URL.revokeObjectURL(ligacao.href);
+  baixarArquivo(arquivo, tabela + ".xlsx");
 }
 
 // Monta um .xlsx: é um zip com os XML que o Excel espera
@@ -2246,10 +2211,7 @@ function exportarParaPdf(tabela) {
       }).join("") + "</tr>";
     }).join("") +
     "</tbody></table></body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.print();
+  abrirJanelaDeImpressao(html);
 }
 
 // Módulos apagados pelo X ficam guardados no aparelho
@@ -3054,10 +3016,7 @@ function gerarTermoDasSelecionadas() {
     '<div class="assinatura"><div class="linha">' + textoSeguro(nomeDoColaborador) +
     "</div></div></div>" +
     "</body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.print();
+  abrirJanelaDeImpressao(html);
 }
 
 
@@ -3793,10 +3752,7 @@ function gerarPlanilhaEmBrancoDoAbastecimento() {
     }).join("") + "</colgroup><thead><tr>" +
     colunas.map(function (coluna) { return "<th>" + coluna + "</th>"; }).join("") +
     "</tr></thead><tbody>" + linhasEmBranco + "</tbody></table></body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.print();
+  abrirJanelaDeImpressao(html);
 }
 
 
@@ -3931,10 +3887,7 @@ function gerarDashboardDoAbastecimentoEmPdf() {
     "<th>Valor total (" + simboloDaMoeda() + ")</th><th>Posto</th>" +
     "</tr></thead><tbody>" + linhasDosAbastecimentos + "</tbody></table>" +
     "</body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.print();
+  abrirJanelaDeImpressao(html);
 }
 
 // ===== Meus dados: exportar e importar o .json =====
@@ -3946,10 +3899,13 @@ var chavesDosDados = [
   "obrasCadastradas", "entregasDeFerramentas", "abastecimentos", "combustiveis",
   "requisicoesDeEpi", "entregasDeEpi", "ordensDeServico", "analisesDeRisco",
   "permissoesDeTrabalho", "dialogosDeSeguranca", "asos", "treinamentos",
-  "comunicacoesDeAcidente", "documentosDaEmpresa", "nomeDaEmpresa",
+  "comunicacoesDeAcidente", "documentosDaEmpresa", "piramideDeBird", "nomeDaEmpresa",
+  "ferramentasDoCheckList", "checkListsDaSeguranca",
   "lancamentosDoCaixa", "notasForaDoCaixa", "itensDoOrcamento", "recibosEmitidos",
   "medicoesDaObra", "refeicoesDosColaboradores", "limpezasRegistradas",
   "colaboradoresDasRefeicoes", "precosDasRefeicoes", "tiposDeRecibo",
+  "holeritesEmitidos", "folhasDePonto", "rascunhoDaFolhaDePonto",
+  "camposCongeladosDaFolhaDePonto", "camposCongeladosDoHolerite",
   "etapasDoCronograma", "concretagensRegistradas", "solicitacoesDeCompra",
   "relatoriosDiariosDaObra", "equipesDoRdo", "camposCongeladosDoRdo"
 ];
@@ -3970,12 +3926,8 @@ function salvarDados() {
   var dataDoArquivo = hoje.getFullYear() + "-" +
     String(hoje.getMonth() + 1).padStart(2, "0") + "-" +
     String(hoje.getDate()).padStart(2, "0");
-  var ligacao = document.createElement("a");
-  ligacao.href = URL.createObjectURL(new Blob(
-    [JSON.stringify(arquivo, null, 2)], { type: "application/json" }));
-  ligacao.download = "dados-gestao-de-obra-" + dataDoArquivo + ".json";
-  ligacao.click();
-  URL.revokeObjectURL(ligacao.href);
+  baixarArquivo(new Blob(
+    [JSON.stringify(arquivo, null, 2)], { type: "application/json" }), "dados-gestao-de-obra-" + dataDoArquivo + ".json");
 }
 
 // Confere se o arquivo é mesmo um backup deste sistema
@@ -4151,7 +4103,11 @@ function juntarDadosDoArquivo(dadosAtuais, dadosDoArquivo) {
       return;
     }
     if (chave == "largurasDasColunas" ||
-        chave == "camposCongeladosDoRdo") {
+        chave == "camposCongeladosDoRdo" ||
+        chave == "camposCongeladosDoHolerite" ||
+        chave == "camposCongeladosDaFolhaDePonto" ||
+        chave == "rascunhoDaFolhaDePonto" ||
+        chave == "piramideDeBird") {
       var objetoDoArquivo = JSON.parse(doArquivo);
       var objetoAtual = JSON.parse(atual);
       var objetoJuntado = Object.assign({},
@@ -4216,6 +4172,51 @@ function juntarDadosDoArquivo(dadosAtuais, dadosDoArquivo) {
       });
       novos = novos.filter(function (lancamento) {
         return !origensVinculadasAtuais[lancamento.origem];
+      });
+    }
+    if (chave == "ferramentasDoCheckList") {
+      var ferramentasJuntadas = listaAtual.map(function (ferramenta) {
+        return { nome: ferramenta.nome,
+          itens: (ferramenta.itens || []).slice() };
+      });
+      listaDoArquivo.forEach(function (ferramentaDoArquivo) {
+        var existente = ferramentasJuntadas.filter(function (ferramenta) {
+          return String(ferramenta.nome).toLowerCase() ==
+            String(ferramentaDoArquivo.nome).toLowerCase();
+        })[0];
+        if (!existente) {
+          ferramentasJuntadas.push({ nome: ferramentaDoArquivo.nome,
+            itens: (ferramentaDoArquivo.itens || []).slice() });
+          return;
+        }
+        (ferramentaDoArquivo.itens || []).forEach(function (item) {
+          if (existente.itens.indexOf(item) == -1) existente.itens.push(item);
+        });
+      });
+      dadosJuntados[chave] = JSON.stringify(ferramentasJuntadas);
+      return;
+    }
+    if (chave == "checkListsDaSeguranca") {
+      var folhasAtuais = {};
+      listaAtual.forEach(function (folha) {
+        folhasAtuais[String(folha.ferramenta).toLowerCase() + "|" +
+          folha.mes] = true;
+      });
+      novos = novos.filter(function (folha) {
+        return !folhasAtuais[String(folha.ferramenta).toLowerCase() +
+          "|" + folha.mes];
+      });
+    }
+    if (chave == "folhasDePonto") {
+      var folhasDePontoAtuais = {};
+      listaAtual.forEach(function (folha) {
+        folhasDePontoAtuais[
+          normalizarTextoDoColaborador(folha.colaborador) + "|" +
+          folha.mes] = true;
+      });
+      novos = novos.filter(function (folha) {
+        return !folhasDePontoAtuais[
+          normalizarTextoDoColaborador(folha.colaborador) + "|" + folha.mes];
       });
     }
     if (chavesDeListaSimples.indexOf(chave) != -1) {
@@ -4349,10 +4350,7 @@ function gerarPlanilhaEmBranco() {
     }).join("") + "</colgroup><thead><tr>" +
     colunas.map(function (coluna) { return "<th>" + coluna + "</th>"; }).join("") +
     "</tr></thead><tbody>" + linhasEmBranco + "</tbody></table></body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.print();
+  abrirJanelaDeImpressao(html);
 }
 
 // Texto do usuário seguro para entrar no HTML de impressão
@@ -4535,10 +4533,7 @@ function gerarDashboardEmPdf() {
     "<th>Valor total (" + simboloDaMoeda() + ")</th>" +
     "</tr></thead><tbody>" + linhasDosMateriais + "</tbody></table>" +
     "</body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.print();
+  abrirJanelaDeImpressao(html);
 }
 
 // Excel com abas prontas para o Power BI importar e montar o dashboard
@@ -4591,11 +4586,7 @@ function gerarDadosParaPowerBi() {
     { nome: "Movimentos", linhas: linhasDeMovimentos },
     { nome: "Ferramentas", linhas: linhasDeFerramentas }
   ]);
-  var ligacao = document.createElement("a");
-  ligacao.href = URL.createObjectURL(arquivo);
-  ligacao.download = "dados-power-bi-" + dataDeHoje() + ".xlsx";
-  ligacao.click();
-  URL.revokeObjectURL(ligacao.href);
+  baixarArquivo(arquivo, "dados-power-bi-" + dataDeHoje() + ".xlsx");
 }
 
 
@@ -4743,7 +4734,9 @@ function desenharTabelaDaSeguranca(configuracao) {
   });
   var linhas = filtrarEOrdenarLinhas(configuracao.tabela, linhasBase, configuracao.colunas);
   var html = '<div class="acoes-da-tabela"><h2>' + configuracao.titulo + "</h2>" +
-    '<div class="grupo-de-acoes">';
+    '<div class="grupo-de-acoes' +
+    (configuracao.apagarSoComSelecao ? " grupo-de-acoes-da-selecao" : "") +
+    '">';
   if (configuracao.rotuloDoBotaoGerar) {
     html += '<button id="' + configuracao.idDoBotaoGerar +
       '" class="botao-exportar escondido" onclick="' + configuracao.aoGerar + '">' +
@@ -4755,9 +4748,24 @@ function desenharTabelaDaSeguranca(configuracao) {
       (configuracao.rotuloDaPlanilhaEmBranco ||
         "Planilha em branco (PDF)") + "</button>";
   }
-  html += botoesDeExportar(configuracao.tabela) +
-    '<button class="botao-apagar" onclick="' + configuracao.aoApagar +
-    '">Apagar selecionadas</button></div></div>';
+  html += (configuracao.semBotoesDeExportar ? "" :
+    botoesDeExportar(configuracao.tabela));
+  if (configuracao.apagarSoComSelecao) {
+    html += '<strong class="contagem-da-selecao escondido" ' +
+      'id="contagem-da-selecao-' + configuracao.tabela + '"></strong>' +
+      '<button class="botao-apagar escondido" ' +
+      'id="botao-apagar-' + configuracao.tabela + '" onclick="' +
+      configuracao.aoApagar + '">Apagar selecionadas</button>' +
+      '<button class="botao-exportar escondido" ' +
+      'id="botao-cancelar-' + configuracao.tabela + '" ' +
+      'onclick="cancelarSelecaoDaTabela(\'' +
+      configuracao.classeDeSelecao + "', '" + configuracao.tabela +
+      '\')">Cancelar</button>';
+  } else {
+    html += '<button class="botao-apagar" onclick="' +
+      configuracao.aoApagar + '">Apagar selecionadas</button>';
+  }
+  html += "</div></div>";
   if (linhasBase.length == 0) {
     return html + '<div class="estado-vazio">' + configuracao.mensagemVazia + "</div>";
   }
@@ -4776,7 +4784,9 @@ function desenharTabelaDaSeguranca(configuracao) {
   linhas.forEach(function (linha) {
     html += '<tr><td><input type="checkbox" class="' + configuracao.classeDeSelecao +
       '" value="' + linha.posicao + '" onchange="atualizarBotaoDaSeguranca(\'' +
-      configuracao.classeDeSelecao + "', '" + configuracao.idDoBotaoGerar + '\')"></td>' +
+      configuracao.classeDeSelecao + "', '" + configuracao.idDoBotaoGerar +
+      '\');atualizarSelecaoDaTabela(\'' + configuracao.classeDeSelecao +
+      "', '" + configuracao.tabela + '\')"></td>' +
       configuracao.celulas(linha.registro, linha.posicao) +
       (configuracao.acoesDaLinha
         ? '<td><div class="acoes-da-linha">' +
@@ -4794,6 +4804,29 @@ function atualizarBotaoDaSeguranca(classeDeSelecao, idDoBotao) {
   var algumaSelecionada =
     document.querySelectorAll("." + classeDeSelecao + ":checked").length > 0;
   botao.classList.toggle("escondido", !algumaSelecionada);
+}
+
+// Como nas Fotos: apagar e cancelar só aparecem com seleção, com contagem
+function atualizarSelecaoDaTabela(classeDeSelecao, tabela) {
+  var botaoApagar = document.getElementById("botao-apagar-" + tabela);
+  if (!botaoApagar) return;
+  var total = document.querySelectorAll(
+    "." + classeDeSelecao + ":checked").length;
+  var contagem = document.getElementById("contagem-da-selecao-" + tabela);
+  var botaoCancelar = document.getElementById("botao-cancelar-" + tabela);
+  contagem.textContent = total == 1 ? "1 selecionado"
+    : total + " selecionados";
+  [contagem, botaoApagar, botaoCancelar].forEach(function (elemento) {
+    elemento.classList.toggle("escondido", total == 0);
+  });
+}
+
+// Cancelar limpa as caixinhas e esconde os botões da seleção
+function cancelarSelecaoDaTabela(classeDeSelecao, tabela) {
+  document.querySelectorAll("." + classeDeSelecao + ":checked")
+    .forEach(function (caixinha) { caixinha.checked = false; });
+  atualizarSelecaoDaTabela(classeDeSelecao, tabela);
+  atualizarBotaoDaSeguranca(classeDeSelecao, "botao-gerar-do-holerite");
 }
 
 // Registros marcados nas caixinhas da tabela
@@ -4824,6 +4857,14 @@ function editarRegistroDaSeguranca(campoEditado, chave) {
       .filter(function (nome) { return nome; }).join("\n");
   } else {
     registro[campo] = campoEditado.value.trim();
+  }
+  // Na ordem, editar o modelo novo espelha os campos antigos
+  if (chave == "ordensDeServico") {
+    if (campo == "dataDeInicio") registro.data = registro.dataDeInicio;
+    if (campo == "descricaoDoTrabalho") {
+      registro.atividades = registro.descricaoDoTrabalho;
+    }
+    if (campo == "local") registro.setor = registro.local;
   }
   // Na APR, a Data da tabela é a data de início do documento impresso
   if (chave == "analisesDeRisco" && campo == "data" && registro.data) {
@@ -4871,10 +4912,7 @@ function imprimirDocumentoDaSeguranca(titulo, paginas) {
     paginas.map(function (pagina) {
       return '<div class="pagina">' + pagina + "</div>";
     }).join("") + "</body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.print();
+  abrirJanelaDeImpressao(html);
 }
 
 // Tabela simples dentro do documento impresso
@@ -4942,11 +4980,7 @@ function imprimirFolhasDaSeguranca(titulo, paginas, classeExtraDoCorpo,
     paginas.map(function (pagina) {
       return '<div class="folha-impressa">' + pagina + "</div>";
     }).join("") + "</body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.focus();
-  setTimeout(function () { janela.print(); }, 300);
+  abrirJanelaDeImpressao(html);
 }
 
 // Imprime um documento para cada registro selecionado
@@ -4981,10 +5015,7 @@ function gerarPlanilhaEmBrancoDaSeguranca(titulo, colunas, larguras) {
     }).join("") + "</colgroup><thead><tr>" +
     colunas.map(function (coluna) { return "<th>" + coluna + "</th>"; }).join("") +
     "</tr></thead><tbody>" + linhasEmBranco + "</tbody></table></body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.print();
+  abrirJanelaDeImpressao(html);
 }
 
 // Itens de EPI do estoque; sem nenhum, lista todos os itens
@@ -5090,8 +5121,52 @@ function normalizarTextoDoColaborador(texto) {
 function colaboradoresConhecidosDaSeguranca() {
   var chaves = ["entregasDeEpi", "requisicoesDeEpi", "ordensDeServico",
     "asos", "treinamentos", "comunicacoesDeAcidente",
-    "colaboradoresDasRefeicoes", "refeicoesDosColaboradores"];
+    "colaboradoresDasRefeicoes", "refeicoesDosColaboradores",
+    "holeritesEmitidos", "folhasDePonto"];
   var conhecidos = [];
+  carregarRegistrosDaSeguranca("analisesDeRisco").forEach(function (analise) {
+    var pessoas = Array.isArray(analise.envolvidos) ? analise.envolvidos.slice() : [];
+    if (analise.responsavel) {
+      pessoas.push({ nome: analise.responsavel,
+        registro: analise.registroDoResponsavel || "" });
+    }
+    pessoas.forEach(function (pessoa) {
+      var nome = String(pessoa.nome || "").trim();
+      var matricula = String(pessoa.registro || "").trim();
+      if (!nome || !matricula) return;
+      var jaExiste = conhecidos.filter(function (conhecido) {
+        return normalizarTextoDoColaborador(conhecido.colaborador) ==
+          normalizarTextoDoColaborador(nome) && conhecido.matricula == matricula;
+      })[0];
+      if (jaExiste) { jaExiste.colaborador = nome; }
+      else { conhecidos.push({ colaborador: nome, matricula: matricula }); }
+    });
+  });
+  carregarRegistrosDaSeguranca("ordensDeServico").forEach(function (ordem) {
+    var pessoas = Array.isArray(ordem.equipeEnvolvida)
+      ? ordem.equipeEnvolvida.slice() : [];
+    if (ordem.colaborador) {
+      pessoas.push({ nome: ordem.colaborador,
+        funcao: funcaoDaOrdemDeServico(ordem),
+        registro: ordem.matricula || "" });
+    }
+    pessoas.forEach(function (pessoa) {
+      var nome = String(pessoa.nome || "").trim();
+      var matricula = String(pessoa.registro || "").trim();
+      if (!nome || !matricula) return;
+      var jaExiste = conhecidos.filter(function (conhecido) {
+        return normalizarTextoDoColaborador(conhecido.colaborador) ==
+          normalizarTextoDoColaborador(nome) && conhecido.matricula == matricula;
+      })[0];
+      if (jaExiste) {
+        jaExiste.colaborador = nome;
+        if (pessoa.funcao) jaExiste.funcao = pessoa.funcao;
+      } else {
+        conhecidos.push({ colaborador: nome, matricula: matricula,
+          funcao: pessoa.funcao || "" });
+      }
+    });
+  });
   chaves.forEach(function (chave) {
     carregarRegistrosDaSeguranca(chave).forEach(function (registro) {
       var nome = String(registro.colaborador || "").trim();
@@ -5103,8 +5178,10 @@ function colaboradoresConhecidosDaSeguranca() {
       })[0];
       if (jaExiste) {
         jaExiste.colaborador = nome;
+        if (registro.funcao) jaExiste.funcao = registro.funcao;
       } else {
-        conhecidos.push({ colaborador: nome, matricula: matricula });
+        conhecidos.push({ colaborador: nome, matricula: matricula,
+          funcao: registro.funcao || "" });
       }
     });
   });
@@ -5209,7 +5286,8 @@ function mostrarSugestoesDoColaborador(idDoNome, idDaMatricula) {
     return '<button type="button" onmousedown="event.preventDefault(); ' +
       "escolherSugestaoDoColaborador('" + idDoNome + "', '" + idDaMatricula + "', '" +
       encodeURIComponent(conhecido.colaborador).replace(/'/g, "%27") + "', '" +
-      encodeURIComponent(conhecido.matricula).replace(/'/g, "%27") + '\')">' +
+      encodeURIComponent(conhecido.matricula).replace(/'/g, "%27") + "', '" +
+      encodeURIComponent(conhecido.funcao || "").replace(/'/g, "%27") + '\')">' +
       escaparTexto(conhecido.colaborador) +
       "<small>matrícula " + escaparTexto(conhecido.matricula) + "</small></button>";
   }).join("");
@@ -5223,9 +5301,16 @@ function fecharSugestoesDoColaborador(idDoNome) {
 }
 
 // Clicar na sugestão preenche nome e matrícula de uma vez
-function escolherSugestaoDoColaborador(idDoNome, idDaMatricula, nome, matricula) {
+function escolherSugestaoDoColaborador(idDoNome, idDaMatricula, nome, matricula,
+    funcao) {
   document.getElementById(idDoNome).value = decodeURIComponent(nome);
   document.getElementById(idDaMatricula).value = decodeURIComponent(matricula);
+  // Na equipe da ordem, a função fica no campo irmão do nome
+  var campoDaFuncao = document.getElementById(
+    idDoNome.replace("-nome-", "-funcao-"));
+  if (campoDaFuncao && funcao && !campoDaFuncao.value.trim()) {
+    campoDaFuncao.value = decodeURIComponent(funcao);
+  }
   fecharSugestoesDoColaborador(idDoNome);
   fecharSugestoesDoColaborador(idDaMatricula);
 }
@@ -5271,6 +5356,28 @@ function responsaveisConhecidosDaSeguranca() {
       })) nomes.push(nome);
     });
   });
+  carregarRegistrosDaSeguranca("ordensDeServico").forEach(function (ordem) {
+    responsaveisDaOrdem(ordem).concat(equipeDaOrdem(ordem))
+      .forEach(function (pessoa) {
+        var nome = String(pessoa.nome || "").trim();
+        if (nome && !nomes.some(function (existente) {
+          return normalizarTextoDoColaborador(existente) ==
+            normalizarTextoDoColaborador(nome);
+        })) nomes.push(nome);
+      });
+  });
+  carregarRegistrosDaSeguranca("checkListsDaSeguranca")
+    .forEach(function (folha) {
+      var nomesDaFolha = Object.values(folha.operadores || {})
+        .concat([folha.vistoDoLider, folha.vistoDaSeguranca]);
+      nomesDaFolha.forEach(function (nome) {
+        var texto = String(nome || "").trim();
+        if (texto && !nomes.some(function (existente) {
+          return normalizarTextoDoColaborador(existente) ==
+            normalizarTextoDoColaborador(texto);
+        })) nomes.push(texto);
+      });
+    });
   colaboradoresConhecidosDaSeguranca().forEach(function (conhecido) {
     if (!nomes.some(function (existente) {
       return normalizarTextoDoColaborador(existente) ==
@@ -5628,11 +5735,7 @@ function imprimirPapeizinhosDaRequisicao(papeizinhos) {
   var html = "<html><head><title>Requisição de EPI</title>" +
     '<link rel="stylesheet" href="style.css"></head>' +
     '<body class="impressao-de-papeizinhos">' + folhas + "</body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.focus();
-  setTimeout(function () { janela.print(); }, 300);
+  abrirJanelaDeImpressao(html);
 }
 
 // Um papeizinho de requisição, com os itens de um colaborador
@@ -5958,17 +6061,32 @@ function apagarEntregasDeEpiSelecionadas() {
 function dadosDoCabecalhoDaFicha(colaborador, matricula) {
   var ordens = carregarRegistrosDaSeguranca("ordensDeServico");
   var ordemDoColaborador = null;
+  var funcaoNaOrdem = "";
   ordens.forEach(function (ordem) {
     var mesmoNome = normalizarTextoDoColaborador(ordem.colaborador) ==
       normalizarTextoDoColaborador(colaborador);
     var mesmaMatricula = matricula && ordem.matricula == matricula;
-    if (mesmoNome || mesmaMatricula) ordemDoColaborador = ordem;
+    if (mesmoNome || mesmaMatricula) {
+      ordemDoColaborador = ordem;
+      funcaoNaOrdem = funcaoDaOrdemDeServico(ordem);
+    }
+    equipeDaOrdem(ordem).concat(responsaveisDaOrdem(ordem))
+      .forEach(function (pessoa) {
+        var nomeIgual = normalizarTextoDoColaborador(pessoa.nome) ==
+          normalizarTextoDoColaborador(colaborador);
+        var registroIgual = matricula && pessoa.registro == matricula;
+        if (nomeIgual || registroIgual) {
+          ordemDoColaborador = ordem;
+          funcaoNaOrdem = pessoa.funcao || funcaoNaOrdem;
+        }
+      });
   });
   return {
     colaborador: colaborador || "",
     matricula: matricula || "",
-    funcao: ordemDoColaborador ? funcaoDaOrdemDeServico(ordemDoColaborador) : "",
-    secao: ordemDoColaborador ? ordemDoColaborador.setor || "" : "",
+    funcao: funcaoNaOrdem,
+    secao: ordemDoColaborador
+      ? ordemDoColaborador.local || ordemDoColaborador.setor || "" : "",
     admissao: ordemDoColaborador ? ordemDoColaborador.admissao || "" : "",
     demissao: "",
     empresa: (ordemDoColaborador && ordemDoColaborador.empresa) ||
@@ -6056,66 +6174,171 @@ function gerarPlanilhaEmBrancoDaFichaDeEpi() {
     [paginaDaFichaDeEpi(dadosEmBranco, [], true)]);
 }
 
-// ===== Ordem de serviço =====
+// ===== Ordem de serviço para área energizada =====
 
-// Texto padrão da ordem de serviço, conforme a NR-1
-var textoPadraoDaOrdemDeServico =
-  "Pela presente Ordem de Serviço, objetivamos informar os trabalhadores " +
-  "que executam suas atividades laborais nesse setor, conforme estabelece " +
-  "a NR-1, item 1.7, sobre as condições de segurança e saúde às quais " +
-  "estão expostos, como medida preventiva e, tendo como parâmetro os " +
-  "agentes físicos, químicos, e biológicos citados na NR-9 – Programa de " +
-  "Prevenção de Riscos Ambientais (Lei nº 6.514 de 22/12/1977, Portaria " +
-  "nº 3.214 de 08/06/1978), bem como os procedimentos de aplicação da " +
-  "NR-6 – Equipamento de Proteção Individual – EPI, NR-17 – Ergonomia, " +
-  "de forma a padronizar comportamentos para prevenir acidentes e/ou " +
-  "doenças ocupacionais.";
+// Observações gerais da O.S., transcritas do modelo
+var observacoesGeraisDaOrdem = [
+  "1. Todo trabalho em instalações elétricas energizadas em AT, bem como " +
+    "aquelas que interajam com o SEP, somente pode ser realizado mediante " +
+    "ordem de serviço específica para data e local, assinada por superior " +
+    "responsável pela área.",
+  "2. Antes da execução da tarefa, deve-se realizar seu planejamento, " +
+    "identificando e analisando os riscos envolvidos através da APR – " +
+    "Análise Preliminar de Risco, eliminando-os ou aplicando suas " +
+    "respectivas medidas de controle e/ou tomando providências cabíveis.",
+  "3. Atividades de riscos devem ser complementadas com Permissão de " +
+    "Trabalho – PT.",
+  "4. As áreas devem ser sinalizadas e isoladas para o desenvolvimento " +
+    "das atividades quando estas oferecerem riscos;",
+  "5. É obrigatória a utilização de todos os EPIs em tempo integral " +
+    "durante a realização da atividade.",
+  "6. As ferramentas e equipamentos a serem utilizados, antes de iniciar " +
+    "as atividades devem ser inspecionados e devem estar em bom estado " +
+    "de conservação",
+  "7. Qualquer intervenção a ser realizada em área energizada, deve-se " +
+    "cumprir o procedimento padrão de segurança, utilizando métodos de " +
+    "aplicação dos EPCs (Detector de tensão, varas de manobra, luva, " +
+    "aterramentos).",
+  "8. Deve ser seguido os procedimentos interno operacionais para a " +
+    "realização segura e correta da tarefa.",
+  "9. É proibido o uso de objetos metálicos, como correntes, chaves, " +
+    "relógio e anteparo metálico.",
+  "10. Em caso de acidentes, devem ser comunicados imediatamente a " +
+    "supervisão e proceder de acordo com o Plano de Atendimento a " +
+    "Emergência (PAE) da obra.",
+  "11. Manter sempre a distância segura das áreas energizadas conforme " +
+    "determina NR10"
+];
 
-// Campos da ordem começam em branco, para preencher do zero
-var exemploDaOrdemDeServico = {
-  funcao: "", atividades: "", riscoFisicos: "", riscoQuimicos: "",
-  riscoBiologicos: "", riscoErgonomicos: "", riscoAcidentes: "",
-  episNecessarios: "", medidasPreventivas: ""
-};
+// Distâncias do item 11, como estão escritas no modelo
+var distanciasDaOrdem = [
+  "≥10 e <15  distância = 0.38 —— 1.38",
+  "≥60 e <70  distâncias = 0.90 —— 1.90",
+  "220 e <275 distâncias = 1.80 —— 3.80"
+];
 
-// Função única da ordem; ordens antigas guardavam em cargo ou cbo
+// Função da ordem; ordens antigas guardavam em cargo ou cbo
 function funcaoDaOrdemDeServico(ordem) {
-  return ordem.funcao || ordem.cargo || ordem.cbo || "";
+  if (ordem.funcao || ordem.cargo || ordem.cbo) {
+    return ordem.funcao || ordem.cargo || ordem.cbo;
+  }
+  var equipe = Array.isArray(ordem.equipeEnvolvida) ? ordem.equipeEnvolvida : [];
+  return equipe.length ? equipe[0].funcao || "" : "";
 }
 
-// Colunas da tabela de ordens, com os campos do modelo impresso
+// Responsáveis da ordem; ordem antiga vira o primeiro responsável
+function responsaveisDaOrdem(ordem) {
+  if (Array.isArray(ordem.responsaveisPelaAtividade)) {
+    return ordem.responsaveisPelaAtividade;
+  }
+  return ordem.responsavel
+    ? [{ nome: ordem.responsavel, funcao: "", contato: "" }] : [];
+}
+
+// Equipe da ordem; ordem antiga vira a primeira pessoa da equipe
+function equipeDaOrdem(ordem) {
+  if (Array.isArray(ordem.equipeEnvolvida)) return ordem.equipeEnvolvida;
+  return ordem.colaborador
+    ? [{ nome: ordem.colaborador, funcao: funcaoDaOrdemDeServico(ordem),
+        registro: ordem.matricula || "" }] : [];
+}
+
+// Nomes dos responsáveis, para a tabela e para a exportação
+function nomesDosResponsaveisDaOrdem(ordem) {
+  return responsaveisDaOrdem(ordem).map(function (responsavel) {
+    return responsavel.nome || "";
+  }).filter(function (nome) { return nome; }).join("; ");
+}
+
+// Nomes da equipe envolvida, para a tabela e para a exportação
+function nomesDaEquipeDaOrdem(ordem) {
+  return equipeDaOrdem(ordem).map(function (pessoa) {
+    return pessoa.nome || "";
+  }).filter(function (nome) { return nome; }).join("; ");
+}
+
+// APR vinculada: se existir nas registradas, vale o número dela
+function numeroDaAprVinculadaDaOrdem(ordem) {
+  var numero = String(ordem.numeroDaAprVinculada || "").trim();
+  if (!numero) return "";
+  var vinculada = carregarRegistrosDaSeguranca("analisesDeRisco")
+    .filter(function (analise) {
+      return String(analise.numeroDaApr) == numero.replace(/^0+(?=\d)/, "");
+    })[0];
+  return vinculada ? String(vinculada.numeroDaApr) : numero;
+}
+
+// Descrição do trabalho; ordem antiga guardava em atividades
+function descricaoDoTrabalhoDaOrdem(ordem) {
+  return ordem.descricaoDoTrabalho || ordem.atividades || "";
+}
+
+// Riscos potenciais; ordem antiga separava riscos, EPIs e medidas
+function riscosPotenciaisDaOrdem(ordem) {
+  if (ordem.riscosPotenciais) return ordem.riscosPotenciais;
+  var partes = [
+    ["Riscos físicos", ordem.riscoFisicos],
+    ["Riscos químicos", ordem.riscoQuimicos],
+    ["Riscos biológicos", ordem.riscoBiologicos],
+    ["Riscos ergonômicos", ordem.riscoErgonomicos],
+    ["Riscos de acidentes", ordem.riscoAcidentes || ordem.riscos],
+    ["EPIs necessários", ordem.episNecessarios],
+    ["Medidas preventivas", ordem.medidasPreventivas || ordem.medidas]
+  ].filter(function (parte) { return parte[1]; });
+  return partes.map(function (parte) {
+    return parte[0] + ": " + parte[1];
+  }).join("\n");
+}
+
+// Colunas da tabela de ordens, com os campos do modelo novo
 function colunasDasOrdensDeServico() {
   return [
     colunaDeNumeroDaSeguranca("numeroDaOrdem", "Nº da Ordem"),
-    colunaDeTextoDaSeguranca("colaborador", "Nome do colaborador"),
-    colunaDeTextoDaSeguranca("matricula", "Matrícula"),
-    { campo: "funcao", nome: "Função",
+    { campo: "dataDeInicio", nome: "Data do Início",
       valorDoFiltro: function (linha) {
-        return funcaoDaOrdemDeServico(linha.registro);
+        return formatarData(linha.registro.dataDeInicio || linha.registro.data);
       },
       valorDaOrdenacao: function (linha) {
-        return funcaoDaOrdemDeServico(linha.registro);
+        return linha.registro.dataDeInicio || linha.registro.data || "";
       } },
-    colunaDeDataDaSeguranca("admissao", "Admissão"),
-    colunaDeTextoDaSeguranca("setor", "Setor"),
-    colunaDeTextoDaSeguranca("atividades", "Atividades"),
-    colunaDeTextoDaSeguranca("riscoFisicos", "Riscos físicos"),
-    colunaDeTextoDaSeguranca("riscoQuimicos", "Riscos químicos"),
-    colunaDeTextoDaSeguranca("riscoBiologicos", "Riscos biológicos"),
-    colunaDeTextoDaSeguranca("riscoErgonomicos", "Riscos ergonômicos"),
-    colunaDeTextoDaSeguranca("riscoAcidentes", "Riscos de acidentes"),
-    colunaDeTextoDaSeguranca("episNecessarios", "EPIs necessários"),
-    { campo: "medidasPreventivas", nome: "Medidas preventivas",
+    colunaDeDataDaSeguranca("dataDoTermino", "Data do término"),
+    colunaDeTextoDaSeguranca("projeto", "Projeto"),
+    { campo: "local", nome: "Local",
       valorDoFiltro: function (linha) {
-        return linha.registro.medidasPreventivas ||
-          linha.registro.medidas || "";
+        return linha.registro.local || linha.registro.setor || "";
       },
       valorDaOrdenacao: function (linha) {
-        return linha.registro.medidasPreventivas ||
-          linha.registro.medidas || "";
+        return linha.registro.local || linha.registro.setor || "";
       } },
-    colunaDeDataDaSeguranca("data", "Data"),
-    colunaDeTextoDaSeguranca("responsavel", "Responsável/TST"),
+    { campo: "descricaoDoTrabalho", nome: "Descrição do Trabalho",
+      valorDoFiltro: function (linha) {
+        return descricaoDoTrabalhoDaOrdem(linha.registro);
+      },
+      valorDaOrdenacao: function (linha) {
+        return descricaoDoTrabalhoDaOrdem(linha.registro);
+      } },
+    { campo: "numeroDaAprVinculada", nome: "APR Nº",
+      valorDoFiltro: function (linha) {
+        return numeroDaAprVinculadaDaOrdem(linha.registro);
+      },
+      valorDaOrdenacao: function (linha) {
+        return numeroDaAprVinculadaDaOrdem(linha.registro);
+      } },
+    colunaDeTextoDaSeguranca("numeroDaSolicitacaoDeServico", "S/S Nº"),
+    { campo: "responsaveisPelaAtividade", nome: "Responsáveis pela atividade",
+      valorDoFiltro: function (linha) {
+        return nomesDosResponsaveisDaOrdem(linha.registro);
+      },
+      valorDaOrdenacao: function (linha) {
+        return nomesDosResponsaveisDaOrdem(linha.registro);
+      } },
+    { campo: "equipeEnvolvida", nome: "Equipe envolvida",
+      valorDoFiltro: function (linha) {
+        return nomesDaEquipeDaOrdem(linha.registro);
+      },
+      valorDaOrdenacao: function (linha) {
+        return nomesDaEquipeDaOrdem(linha.registro);
+      } },
     colunaDeTextoDaSeguranca("empresa", "Empresa")
   ];
 }
@@ -6158,108 +6381,291 @@ function proximoNumeroDaOrdem(ordens) {
   return maiorNumero + 1;
 }
 
-// Campo de texto longo do formulário, já com o exemplo preenchido
-function campoLongoDaOrdem(classeDoCampo, idDoCampo, rotulo, valor, linhas) {
-  return '<label class="' + classeDoCampo + '">' + rotulo +
-    '<textarea id="' + idDoCampo + '" rows="' + linhas + '">' +
-    escaparTexto(valor) + "</textarea></label>";
+// Funções já registradas para esse nome, a última vale
+function buscarFuncaoPeloNomeDaOrdem(nome) {
+  var procurado = normalizarTextoDoColaborador(nome);
+  var funcao = "";
+  carregarRegistrosDaSeguranca("ordensDeServico").forEach(function (ordem) {
+    responsaveisDaOrdem(ordem).concat(equipeDaOrdem(ordem))
+      .forEach(function (pessoa) {
+        if (pessoa.funcao &&
+            normalizarTextoDoColaborador(pessoa.nome) == procurado) {
+          funcao = pessoa.funcao;
+        }
+      });
+    if (ordem.colaborador && funcaoDaOrdemDeServico(ordem) &&
+        normalizarTextoDoColaborador(ordem.colaborador) == procurado) {
+      funcao = funcaoDaOrdemDeServico(ordem);
+    }
+  });
+  return funcao;
 }
 
-// Tela da ordem de serviço, no modelo da NR-1
+// Nome conhecido preenche a função, sem apagar o que foi digitado
+function preencherFuncaoDaOrdem(idDoNome, idDaFuncao) {
+  var campoDaFuncao = document.getElementById(idDaFuncao);
+  if (!campoDaFuncao || campoDaFuncao.value.trim()) return;
+  var funcao = buscarFuncaoPeloNomeDaOrdem(
+    document.getElementById(idDoNome).value);
+  if (funcao) campoDaFuncao.value = funcao;
+}
+
+// Sugestões de APR registrada: número, descrição ou obra pelo prefixo
+function mostrarSugestoesDaAprVinculada() {
+  var campo = document.getElementById("campo-apr-vinculada-da-ordem");
+  var lista = document.getElementById("campo-apr-vinculada-da-ordem-sugestoes");
+  if (!campo || !lista) return;
+  var texto = normalizarTextoDoColaborador(campo.value);
+  var sugestoes = texto
+    ? garantirNumerosDasAprs(carregarRegistrosDaSeguranca("analisesDeRisco"))
+      .filter(function (analise) {
+        return String(analise.numeroDaApr).startsWith(texto) ||
+          normalizarTextoDoColaborador(
+            analise.descricaoDoServico || analise.atividade || "")
+            .startsWith(texto) ||
+          normalizarTextoDoColaborador(analise.nomeDaObra || "")
+            .startsWith(texto);
+      }).slice(0, 10) : [];
+  if (sugestoes.length == 0) {
+    lista.innerHTML = "";
+    lista.classList.add("escondido");
+    return;
+  }
+  lista.innerHTML = sugestoes.map(function (analise) {
+    var referencia = "APR nº " + analise.numeroDaApr +
+      (analise.descricaoDoServico || analise.atividade
+        ? " — " + (analise.descricaoDoServico || analise.atividade) : "") +
+      (analise.nomeDaObra ? " — " + analise.nomeDaObra : "");
+    return '<button type="button" onmousedown="event.preventDefault(); ' +
+      "escolherAprVinculadaDaOrdem('" + analise.numeroDaApr + '\')">' +
+      escaparTexto(referencia) + "</button>";
+  }).join("");
+  lista.classList.remove("escondido");
+}
+
+// Clicar na sugestão preenche o número da APR vinculada
+function escolherAprVinculadaDaOrdem(numeroDaApr) {
+  document.getElementById("campo-apr-vinculada-da-ordem").value = numeroDaApr;
+  fecharSugestoesDoColaborador("campo-apr-vinculada-da-ordem");
+}
+
+// Campo de texto do formulário, com linha como no papel
+function campoDeTextoDaOrdem(idDoCampo, rotulo, classeDoCampo) {
+  return '<label class="' + (classeDoCampo || "campo-de-dois") + '">' + rotulo +
+    '<input id="' + idDoCampo + '" autocomplete="off"></label>';
+}
+
+// Bloco de um responsável: nome, função e contato
+function blocoDoResponsavelDaOrdem(posicao) {
+  var idDoNome = "campo-responsavel-" + posicao + "-da-ordem";
+  var idDaFuncao = "campo-funcao-do-responsavel-" + posicao + "-da-ordem";
+  return '<div class="bloco-do-responsavel-da-ordem">' +
+    '<label class="campo-do-colaborador">Nome' +
+    '<input id="' + idDoNome + '" autocomplete="off"' +
+    ' oninput="mostrarSugestoesDoResponsavel(\'' + idDoNome + '\'); ' +
+    "preencherFuncaoDaOrdem('" + idDoNome + "', '" + idDaFuncao + '\')"' +
+    ' onchange="preencherFuncaoDaOrdem(\'' + idDoNome + "', '" + idDaFuncao + '\')"' +
+    ' onblur="fecharSugestoesDoColaborador(\'' + idDoNome + '\')">' +
+    '<div id="' + idDoNome + '-sugestoes" class="lista-de-sugestoes escondido"></div></label>' +
+    '<label>Função<input id="' + idDaFuncao + '" autocomplete="off"></label>' +
+    '<label>Contato<input id="campo-contato-do-responsavel-' + posicao +
+    '-da-ordem" autocomplete="off"></label>' +
+    '<p class="assinatura-do-formulario-da-ordem">Assinatura:</p></div>';
+}
+
+// Linha da equipe: nome, função e RE com PROCX dos dois lados
+function linhaDaEquipeDaOrdem(posicao) {
+  var idDoNome = "campo-equipe-nome-" + posicao + "-da-ordem";
+  var idDaFuncao = "campo-equipe-funcao-" + posicao + "-da-ordem";
+  var idDoRegistro = "campo-equipe-registro-" + posicao + "-da-ordem";
+  return '<div class="linha-da-equipe-da-ordem">' +
+    '<span class="numero-da-equipe-da-ordem">' + (posicao + 1) + ")</span>" +
+    '<label class="campo-do-colaborador">Nome' +
+    '<input id="' + idDoNome + '" autocomplete="off"' +
+    ' oninput="mostrarSugestoesDoColaborador(\'' + idDoNome + "', '" +
+    idDoRegistro + '\'); ' +
+    "preencherFuncaoDaOrdem('" + idDoNome + "', '" + idDaFuncao + '\')"' +
+    ' onchange="preencherFuncaoDaOrdem(\'' + idDoNome + "', '" + idDaFuncao + '\')"' +
+    ' onblur="fecharSugestoesDoColaborador(\'' + idDoNome + '\')">' +
+    '<div id="' + idDoNome + '-sugestoes" class="lista-de-sugestoes escondido"></div></label>' +
+    '<label>Função<input id="' + idDaFuncao + '" autocomplete="off"></label>' +
+    '<label class="campo-do-colaborador">RE' +
+    '<input id="' + idDoRegistro + '" autocomplete="off"' +
+    ' oninput="mostrarSugestoesDaMatricula(\'' + idDoNome + "', '" +
+    idDoRegistro + '\')"' +
+    ' onchange="preencherFuncaoDaOrdem(\'' + idDoNome + "', '" + idDaFuncao + '\')"' +
+    ' onblur="fecharSugestoesDoColaborador(\'' + idDoRegistro + '\')">' +
+    '<div id="' + idDoRegistro + '-sugestoes" class="lista-de-sugestoes escondido"></div></label>' +
+    "</div>";
+}
+
+// Faixa de título de seção do formulário da ordem
+function faixaDoFormularioDaOrdem(titulo) {
+  return '<div class="campo-inteiro faixa-do-formulario-da-apr">' +
+    titulo + "</div>";
+}
+
+// Tela da ordem: formulário igual ao papel, depois a tabela de registradas
 function desenharTelaDeOrdemDeServico() {
   var ordens = garantirNumerosDasOrdens(
     carregarRegistrosDaSeguranca("ordensDeServico"));
-  var exemplo = exemploDaOrdemDeServico;
+  var blocosDosResponsaveis = "";
+  for (var posicao = 0; posicao < 5; posicao++) {
+    blocosDosResponsaveis += blocoDoResponsavelDaOrdem(posicao);
+  }
+  var linhasDaEquipe = "";
+  for (var linha = 0; linha < 15; linha++) {
+    linhasDaEquipe += linhaDaEquipeDaOrdem(linha);
+  }
   return "<h1>Ordem de serviço</h1>" + desenharResumoDaSeguranca([
-    { rotulo: "Ordens no mês", valor: registrosDoMesDaSeguranca(ordens, "data").length },
+    { rotulo: "Ordens no mês",
+      valor: registrosDoMesDaSeguranca(ordens, "data").length },
     { rotulo: "Total de ordens", valor: ordens.length },
     { rotulo: "Próxima ordem", valor: "Nº " +
       String(proximoNumeroDaOrdem(ordens)).padStart(2, "0") }
   ]) +
-  '<div class="formulario-de-entrada formulario-da-seguranca">' +
-    '<label class="campo-de-dois">Nome da empresa' +
-    '<input id="campo-empresa-da-ordem" placeholder="Empresa que emite a ordem" value="' +
-    escaparTexto(nomeDaEmpresaSalvo()).replace(/"/g, "&quot;") + '"></label>' +
-    campoDoResponsavelDaSeguranca("campo-de-dois", "campo-responsavel-da-ordem",
-      "Responsável/TST", "Quem emite a ordem") +
-    '<label class="campo-de-dois">Data<input id="campo-data-da-ordem" ' +
-    'type="date" value="' + dataDeHoje() + '"></label>' +
-    campoDoNomeDoColaborador("campo-descricao", "campo-colaborador-da-ordem",
-      "campo-matricula-da-ordem", "Quem assina a ordem") +
-    campoDaMatriculaDoColaborador("campo-colaborador-da-ordem",
-      "campo-matricula-da-ordem") +
-    '<label class="campo-de-dois">Função<input id="campo-funcao-da-ordem" value="' +
-    escaparTexto(exemplo.funcao) + '"></label>' +
-    '<label class="campo-de-dois">Admissão' +
-    '<input id="campo-admissao-da-ordem" type="date"></label>' +
-    '<label class="campo-de-dois">Setor' +
-    '<input id="campo-setor-da-ordem" placeholder="Ex.: Subestação"></label>' +
-    campoLongoDaOrdem("campo-inteiro", "campo-atividades-da-ordem",
-      "Atividades", exemplo.atividades, 4) +
-    campoLongoDaOrdem("campo-de-tres", "campo-risco-fisicos-da-ordem",
-      "Riscos físicos", exemplo.riscoFisicos, 2) +
-    campoLongoDaOrdem("campo-de-tres", "campo-risco-quimicos-da-ordem",
-      "Riscos químicos", exemplo.riscoQuimicos, 2) +
-    campoLongoDaOrdem("campo-de-tres", "campo-risco-biologicos-da-ordem",
-      "Riscos biológicos", exemplo.riscoBiologicos, 2) +
-    campoLongoDaOrdem("campo-de-tres", "campo-risco-ergonomicos-da-ordem",
-      "Riscos ergonômicos", exemplo.riscoErgonomicos, 2) +
-    campoLongoDaOrdem("campo-inteiro", "campo-risco-acidentes-da-ordem",
-      "Riscos de acidentes", exemplo.riscoAcidentes, 3) +
-    campoLongoDaOrdem("campo-de-tres", "campo-epis-da-ordem",
-      "EPIs necessários (um por linha)", exemplo.episNecessarios, 6) +
-    campoLongoDaOrdem("campo-de-tres", "campo-medidas-da-ordem",
-      "Medidas preventivas (uma por linha)", exemplo.medidasPreventivas, 6) +
-    '<button class="botao-registrar botao-registrar-no-fim" onclick="registrarOrdemDeServico()">Registrar ordem</button>' +
+  '<div class="formulario-de-entrada formulario-da-seguranca formulario-da-ordem">' +
+    '<div class="campo-inteiro cabecalho-do-formulario-da-apr">' +
+    "<b>O.S. – ORDEM DE SERVIÇO PARA ÁREA ENERGIZADA</b>" +
+    "<span>O.S. nº " + proximoNumeroDaOrdem(ordens) + "</span></div>" +
+    faixaDoFormularioDaOrdem("INFORMAÇÕES GERAIS") +
+    campoDeTextoDaOrdem("campo-empresa-da-ordem", "Empresa") +
+    '<label class="campo-de-dois">Data do Início' +
+    '<input id="campo-data-de-inicio-da-ordem" type="date" value="' +
+    dataDeHoje() + '"></label>' +
+    '<label class="campo-de-dois">Data do término' +
+    '<input id="campo-data-do-termino-da-ordem" type="date"></label>' +
+    campoDeTextoDaOrdem("campo-projeto-da-ordem", "Projeto") +
+    campoDeTextoDaOrdem("campo-local-da-ordem", "Local") +
+    '<label>Horário Início' +
+    '<input id="campo-horario-de-inicio-da-ordem" type="text" ' +
+    'inputmode="numeric" maxlength="5" placeholder="00:00" ' +
+    'oninput="formatarHoraDigitada(this)"></label>' +
+    '<label>Horário Término' +
+    '<input id="campo-horario-de-termino-da-ordem" type="text" ' +
+    'inputmode="numeric" maxlength="5" placeholder="00:00" ' +
+    'oninput="formatarHoraDigitada(this)"></label>' +
+    faixaDoFormularioDaOrdem("DESCRIÇÃO DO TRABALHO") +
+    '<label class="campo-inteiro">' +
+    '<textarea id="campo-descricao-do-trabalho-da-ordem" rows="5"></textarea></label>' +
+    faixaDoFormularioDaOrdem("DOCUMENTOS VINCULADOS AO TRABALHO") +
+    '<label class="campo-de-tres campo-do-colaborador">APR Nº' +
+    '<input id="campo-apr-vinculada-da-ordem" autocomplete="off" ' +
+    'placeholder="Número, descrição ou obra da APR" ' +
+    'oninput="mostrarSugestoesDaAprVinculada()" ' +
+    'onblur="fecharSugestoesDoColaborador(\'campo-apr-vinculada-da-ordem\')">' +
+    '<div id="campo-apr-vinculada-da-ordem-sugestoes" ' +
+    'class="lista-de-sugestoes escondido"></div></label>' +
+    campoDeTextoDaOrdem("campo-solicitacao-de-servico-da-ordem", "S/S Nº",
+      "campo-de-tres") +
+    faixaDoFormularioDaOrdem("RESPONSÁVEIS PELA ATIVIDADE") +
+    '<div class="campo-inteiro">' + blocosDosResponsaveis + "</div>" +
+    faixaDoFormularioDaOrdem("EQUIPE ENVOLVIDA") +
+    '<div class="campo-inteiro">' + linhasDaEquipe + "</div>" +
+    faixaDoFormularioDaOrdem("OBSERVAÇÕES GERAIS") +
+    '<div class="campo-inteiro observacoes-do-formulario-da-ordem">' +
+    observacoesGeraisDaOrdem.map(function (observacao) {
+      return "<p>" + escaparTexto(observacao) + "</p>";
+    }).join("") +
+    '<p class="distancias-do-formulario-da-ordem">' +
+    distanciasDaOrdem.map(escaparTexto).join("<br>") + "</p></div>" +
+    faixaDoFormularioDaOrdem("IDENTIFICAÇÃO DOS RISCOS POTENCIAIS") +
+    '<label class="campo-inteiro">' +
+    '<textarea id="campo-riscos-potenciais-da-ordem" rows="5"></textarea></label>' +
+    '<button class="botao-registrar botao-registrar-no-fim" ' +
+    'onclick="registrarOrdemDeServico()">Registrar ordem</button>' +
   "</div>" +
+  "<p>Selecione as ordens e gere o documento para a equipe assinar.</p>" +
   desenharTabelaDeOrdensDeServico();
 }
 
-// Registra a ordem com o próximo número da sequência
+// Responsáveis preenchidos no formulário, nome, função e contato
+function responsaveisDoFormularioDaOrdem() {
+  var responsaveis = [];
+  for (var posicao = 0; posicao < 5; posicao++) {
+    var nome = textoDoCampoDaSeguranca(
+      "campo-responsavel-" + posicao + "-da-ordem");
+    var funcao = textoDoCampoDaSeguranca(
+      "campo-funcao-do-responsavel-" + posicao + "-da-ordem");
+    var contato = textoDoCampoDaSeguranca(
+      "campo-contato-do-responsavel-" + posicao + "-da-ordem");
+    if (nome || funcao || contato) {
+      responsaveis.push({ nome: nome, funcao: funcao, contato: contato });
+    }
+  }
+  return responsaveis;
+}
+
+// Equipe preenchida no formulário, nome, função e RE
+function equipeDoFormularioDaOrdem() {
+  var equipe = [];
+  for (var posicao = 0; posicao < 15; posicao++) {
+    var nome = textoDoCampoDaSeguranca(
+      "campo-equipe-nome-" + posicao + "-da-ordem");
+    var funcao = textoDoCampoDaSeguranca(
+      "campo-equipe-funcao-" + posicao + "-da-ordem");
+    var registro = textoDoCampoDaSeguranca(
+      "campo-equipe-registro-" + posicao + "-da-ordem") ||
+      buscarMatriculaPeloNome(nome);
+    if (nome || funcao || registro) {
+      equipe.push({ nome: nome, funcao: funcao, registro: registro });
+    }
+  }
+  return equipe;
+}
+
+// Registra a ordem, guardando também os campos antigos espelhados
 function registrarOrdemDeServico() {
-  var colaborador = textoDoCampoDaSeguranca("campo-colaborador-da-ordem");
-  var funcao = textoDoCampoDaSeguranca("campo-funcao-da-ordem");
-  if (!colaborador) { alert("Informe o nome do colaborador."); return; }
-  if (!funcao) { alert("Informe a função do colaborador."); return; }
-  var empresa = textoDoCampoDaSeguranca("campo-empresa-da-ordem");
-  salvarNomeDaEmpresa(empresa);
+  var descricaoDoTrabalho = textoDoCampoDaSeguranca(
+    "campo-descricao-do-trabalho-da-ordem");
+  if (!descricaoDoTrabalho) {
+    alert("Informe a descrição do trabalho da ordem.");
+    return;
+  }
   var ordens = garantirNumerosDasOrdens(
     carregarRegistrosDaSeguranca("ordensDeServico"));
-  var medidasPreventivas = textoDoCampoDaSeguranca("campo-medidas-da-ordem");
+  var responsaveis = responsaveisDoFormularioDaOrdem();
+  var equipe = equipeDoFormularioDaOrdem();
+  var dataDeInicio =
+    document.getElementById("campo-data-de-inicio-da-ordem").value ||
+    dataDeHoje();
+  var riscosPotenciais = textoDoCampoDaSeguranca(
+    "campo-riscos-potenciais-da-ordem");
+  var primeiraPessoa = equipe[0] || responsaveis[0] || {};
   ordens.push({
     numeroDaOrdem: proximoNumeroDaOrdem(ordens),
-    empresa: empresa,
-    colaborador: colaborador,
-    matricula: textoDoCampoDaSeguranca("campo-matricula-da-ordem") ||
-      buscarMatriculaPeloNome(colaborador),
-    funcao: funcao,
-    admissao: document.getElementById("campo-admissao-da-ordem").value,
-    setor: textoDoCampoDaSeguranca("campo-setor-da-ordem"),
-    atividades: textoDoCampoDaSeguranca("campo-atividades-da-ordem"),
-    riscoFisicos: textoDoCampoDaSeguranca("campo-risco-fisicos-da-ordem"),
-    riscoQuimicos: textoDoCampoDaSeguranca("campo-risco-quimicos-da-ordem"),
-    riscoBiologicos: textoDoCampoDaSeguranca("campo-risco-biologicos-da-ordem"),
-    riscoErgonomicos: textoDoCampoDaSeguranca("campo-risco-ergonomicos-da-ordem"),
-    riscoAcidentes: textoDoCampoDaSeguranca("campo-risco-acidentes-da-ordem"),
-    episNecessarios: textoDoCampoDaSeguranca("campo-epis-da-ordem"),
-    medidasPreventivas: medidasPreventivas,
-    medidas: medidasPreventivas,
-    data: document.getElementById("campo-data-da-ordem").value || dataDeHoje(),
-    responsavel: textoDoCampoDaSeguranca("campo-responsavel-da-ordem")
+    empresa: textoDoCampoDaSeguranca("campo-empresa-da-ordem"),
+    dataDeInicio: dataDeInicio,
+    data: dataDeInicio,
+    dataDoTermino:
+      document.getElementById("campo-data-do-termino-da-ordem").value,
+    projeto: textoDoCampoDaSeguranca("campo-projeto-da-ordem"),
+    local: textoDoCampoDaSeguranca("campo-local-da-ordem"),
+    setor: textoDoCampoDaSeguranca("campo-local-da-ordem"),
+    horarioDeInicio: textoDoCampoDaSeguranca(
+      "campo-horario-de-inicio-da-ordem"),
+    horarioDeTermino: textoDoCampoDaSeguranca(
+      "campo-horario-de-termino-da-ordem"),
+    descricaoDoTrabalho: descricaoDoTrabalho,
+    atividades: descricaoDoTrabalho,
+    numeroDaAprVinculada: textoDoCampoDaSeguranca(
+      "campo-apr-vinculada-da-ordem"),
+    numeroDaSolicitacaoDeServico: textoDoCampoDaSeguranca(
+      "campo-solicitacao-de-servico-da-ordem"),
+    responsaveisPelaAtividade: responsaveis,
+    responsavel: responsaveis.length ? responsaveis[0].nome : "",
+    equipeEnvolvida: equipe,
+    colaborador: primeiraPessoa.nome || "",
+    matricula: equipe.length ? equipe[0].registro || "" : "",
+    funcao: primeiraPessoa.funcao || "",
+    riscosPotenciais: riscosPotenciais,
+    riscoAcidentes: riscosPotenciais
   });
   salvarRegistrosDaSeguranca("ordensDeServico", ordens);
   desenharTela();
 }
 
-// Célula de texto longo editável, sem perder as quebras de linha
-function celulaLongaDaOrdem(ordem, posicao, campo, valor) {
-  return '<td><textarea rows="2" data-posicao="' + posicao +
-    '" data-campo="' + campo +
-    '" onchange="editarRegistroDaSeguranca(this, \'ordensDeServico\')">' +
-    escaparTexto(valor || "") + "</textarea></td>";
-}
-
-// Tabela de ordens registradas, editável e com filtros
+// Tabela editável das ordens registradas, sem Exportar PDF como pedido
 function desenharTabelaDeOrdensDeServico() {
   var editar = "editarRegistroDaSeguranca(this, 'ordensDeServico')";
   return desenharTabelaDaSeguranca({
@@ -6272,33 +6678,68 @@ function desenharTabelaDeOrdensDeServico() {
     idDoBotaoGerar: "botao-gerar-ordem",
     rotuloDoBotaoGerar: "Gerar ordem",
     aoGerar: "gerarOrdensSelecionadas()",
+    rotuloDaPlanilhaEmBranco: "Ordem em branco",
     aoGerarPlanilhaEmBranco: "gerarPlanilhaEmBrancoDaOrdem()",
     aoApagar: "apagarRegistrosDaSeguranca('ordem-selecionada', " +
       "'ordensDeServico', 'uma ordem', 'ordens')",
     mensagemVazia: "Nenhuma ordem de serviço registrada ainda.",
     celulas: function (ordem, posicao) {
-      return celulaDeNumeroDaSeguranca(ordem, posicao, "numeroDaOrdem", editar) +
-        celulaDeTextoDaSeguranca(ordem, posicao, "colaborador", editar) +
-        celulaDeTextoDaSeguranca(ordem, posicao, "matricula", editar) +
+      return celulaDeNumeroDaSeguranca(ordem, posicao, "numeroDaOrdem",
+          editar, true) +
+        celulaDeDataDaSeguranca(
+          { dataDeInicio: ordem.dataDeInicio || ordem.data || "" },
+          posicao, "dataDeInicio", editar) +
+        celulaDeDataDaSeguranca(ordem, posicao, "dataDoTermino", editar) +
+        celulaDeTextoDaSeguranca(ordem, posicao, "projeto", editar) +
         celulaDeTextoDaSeguranca(
-          { funcao: funcaoDaOrdemDeServico(ordem) }, posicao, "funcao", editar) +
-        celulaDeDataDaSeguranca(ordem, posicao, "admissao", editar) +
-        celulaDeTextoDaSeguranca(ordem, posicao, "setor", editar) +
-        celulaLongaDaOrdem(ordem, posicao, "atividades", ordem.atividades) +
-        celulaLongaDaOrdem(ordem, posicao, "riscoFisicos", ordem.riscoFisicos) +
-        celulaLongaDaOrdem(ordem, posicao, "riscoQuimicos", ordem.riscoQuimicos) +
-        celulaLongaDaOrdem(ordem, posicao, "riscoBiologicos", ordem.riscoBiologicos) +
-        celulaLongaDaOrdem(ordem, posicao, "riscoErgonomicos", ordem.riscoErgonomicos) +
-        celulaLongaDaOrdem(ordem, posicao, "riscoAcidentes",
-          ordem.riscoAcidentes || ordem.riscos) +
-        celulaLongaDaOrdem(ordem, posicao, "episNecessarios", ordem.episNecessarios) +
-        celulaLongaDaOrdem(ordem, posicao, "medidasPreventivas",
-          ordem.medidasPreventivas || ordem.medidas) +
-        celulaDeDataDaSeguranca(ordem, posicao, "data", editar) +
-        celulaDeTextoDaSeguranca(ordem, posicao, "responsavel", editar) +
+          { local: ordem.local || ordem.setor || "" }, posicao, "local",
+          editar) +
+        '<td><textarea rows="2" data-posicao="' + posicao +
+        '" data-campo="descricaoDoTrabalho" onchange="' + editar + '">' +
+        escaparTexto(descricaoDoTrabalhoDaOrdem(ordem)) + "</textarea></td>" +
+        celulaDeTextoDaSeguranca(
+          { numeroDaAprVinculada: numeroDaAprVinculadaDaOrdem(ordem) },
+          posicao, "numeroDaAprVinculada", editar) +
+        celulaDeTextoDaSeguranca(ordem, posicao,
+          "numeroDaSolicitacaoDeServico", editar) +
+        "<td>" + escaparTexto(nomesDosResponsaveisDaOrdem(ordem)) + "</td>" +
+        "<td>" + escaparTexto(nomesDaEquipeDaOrdem(ordem)) + "</td>" +
         celulaDeTextoDaSeguranca(ordem, posicao, "empresa", editar);
     }
   });
+}
+
+// Faixa de título de seção da ordem impressa
+function faixaDaOrdemDeServico(titulo) {
+  return '<div class="faixa-da-ordem">' + titulo + "</div>";
+}
+
+// Valor impresso ou linha em branco para preencher à mão
+function valorImpressoDaOrdem(valor) {
+  return valor ? escaparTexto(valor)
+    : '<span class="linha-em-branco-da-ordem"></span>';
+}
+
+// Cabeçalho da ordem impressa, com o quadro de controle do formulário
+function cabecalhoImpressoDaOrdem(pagina) {
+  return '<table class="cabecalho-da-ordem"><tbody><tr>' +
+    '<td class="empresa-do-cabecalho-da-ordem"></td>' +
+    '<td class="titulo-do-cabecalho-da-ordem"><small>FORMULÁRIO</small>' +
+    "<b>O.S. – ORDEM DE SERVIÇO PARA ÁREA ENERGIZADA</b></td>" +
+    '<td class="controle-da-ordem"><table><tbody>' +
+    "<tr><td>CÓDIGO:</td><td></td></tr>" +
+    "<tr><td>VERSÃO:</td><td></td></tr>" +
+    "<tr><td>DATA:</td><td></td></tr>" +
+    "<tr><td>PÁGINA:</td><td>" + pagina + "</td></tr>" +
+    "</tbody></table></td></tr></tbody></table>";
+}
+
+// Rodapé da ordem impressa, com a empresa só se foi preenchida
+function rodapeImpressoDaOrdem(ordem, emBranco) {
+  var empresa = emBranco ? "" : ordem.empresa || "";
+  return '<p class="rodape-da-ordem">Documento pertencente a ' +
+    (empresa ? escaparTexto(empresa)
+      : '<span class="linha-do-rodape-da-ordem"></span>') + "</p>";
 }
 
 // Linhas pautadas para escrever à mão na ordem em branco
@@ -6310,272 +6751,258 @@ function linhasPautadasDaOrdem(quantidadeDeLinhas) {
   return '<div class="linhas-pautadas-da-ordem">' + linhas + "</div>";
 }
 
-// Grade de checkbox para marcar à mão na ordem em branco
-function gradeDeCheckboxDaOrdem(itens) {
-  var celulas = itens.map(function (item) {
-    return '<div class="item-de-checkbox-da-ordem">' +
-      '<span class="caixinha-da-ordem">☐</span> ' + item + "</div>";
-  });
-  celulas.push('<div class="item-de-checkbox-da-ordem outros-da-ordem">' +
-    '<span class="caixinha-da-ordem">☐</span> Outros:' +
-    '<span class="linha-de-outros-da-ordem"></span></div>');
-  return '<div class="grade-de-checkbox-da-ordem">' +
-    celulas.join("") + "</div>";
-}
-
-// Principais riscos de obra, para marcar na ordem em branco
-var riscosDeObraDaOrdem = [
-  "Agentes biológicos", "Armazenamento inadequado",
-  "Arranjo físico inadequado", "Calor",
-  "Choque elétrico", "Cimento/cal (álcalis cáusticos)",
-  "Cortes", "Esforço físico/levantamento de peso",
-  "Iluminação deficiente", "Improvisação de ferramentas",
-  "Máquinas sem proteção", "Perfurações",
-  "Poeira", "Posturas inadequadas",
-  "Projeção de partículas", "Queda de altura",
-  "Queda de objetos", "Ruído",
-  "Soterramento", "Trabalho em espaço confinado",
-  "Umidade", "Vibração"
-];
-
-// EPIs usados em obra, para marcar na ordem em branco
-var episDeObraDaOrdem = [
-  "Avental", "Botina com biqueira",
-  "Calçado de segurança", "Capacete",
-  "Cinto de segurança com trava-quedas", "Colete refletivo",
-  "Luva de látex", "Luva de raspa",
-  "Luva nitrílica", "Máscara/respirador",
-  "Óculos de segurança", "Perneira",
-  "Protetor auditivo", "Protetor facial"
-];
-
-// Faixa azul de título de seção da ordem impressa
-function faixaDaOrdemDeServico(titulo) {
-  return '<div class="faixa-da-ordem">' + titulo + "</div>";
-}
-
-// Página da ordem de serviço no modelo com faixas azuis
-function paginaDaOrdemDeServico(ordem, emBranco) {
-  var empresa = ordem.empresa || nomeDaEmpresaSalvo();
-  var numero = emBranco ? "________________"
-    : String(Number(ordem.numeroDaOrdem) || 0).padStart(2, "0");
-  var riscos = [
-    ["Físicos", ordem.riscoFisicos],
-    ["Químicos", ordem.riscoQuimicos],
-    ["Biológicos", ordem.riscoBiologicos],
-    ["Ergonômicos", ordem.riscoErgonomicos],
-    ["Acidentes", ordem.riscoAcidentes]
-  ];
-  var temRiscosSeparados = riscos.some(function (risco) { return risco[1]; });
-  var corpoDosRiscos;
-  if (temRiscosSeparados) {
-    corpoDosRiscos = "<ul>" + riscos.map(function (risco) {
-      return "<li><b>" + risco[0] + ":</b> " +
-        textoImpressoComQuebras(risco[1] || "") + "</li>";
-    }).join("") + "</ul>";
-  } else if (ordem.riscos) {
-    corpoDosRiscos = "<p>" + textoImpressoComQuebras(ordem.riscos) + "</p>";
-  } else {
-    corpoDosRiscos = '<div class="espaco-em-branco espaco-alto"></div>';
+// Páginas da ordem no modelo, página 1 e página 2
+function paginasDaOrdemDeServico(ordem, emBranco) {
+  function valor(campo) { return emBranco ? "" : ordem[campo] || ""; }
+  var responsaveis = emBranco ? [] : responsaveisDaOrdem(ordem).slice();
+  while (responsaveis.length < 5) {
+    responsaveis.push({ nome: "", funcao: "", contato: "" });
   }
-  return '<div class="documento-da-ordem-de-servico' +
-    (emBranco ? " ordem-em-branco" : "") + '">' +
-    (emBranco
-      ? '<p class="empresa-da-ordem linha-da-empresa-da-ordem">' +
-        "<b>Empresa:</b>" +
-        '<span class="linha-para-escrever-da-ordem"></span></p>'
-      : '<p class="empresa-da-ordem">' + escaparTexto(empresa) + "</p>") +
-    '<div class="titulo-da-ordem"><h1>ORDEM DE SERVIÇO – O.S.</h1>' +
-    '<div class="numero-e-data-da-ordem">' +
-    '<b class="numero-da-ordem">Nº da Ordem: ' + numero + "</b>" +
-    '<b class="data-do-topo-da-ordem">Data: ' +
-    (emBranco ? "_____/_____/_________" : formatarData(ordem.data)) +
-    "</b></div></div>" +
-    '<div class="quadro-da-ordem">' +
+  var equipe = emBranco ? [] : equipeDaOrdem(ordem).slice();
+  while (equipe.length < 15) {
+    equipe.push({ nome: "", funcao: "", registro: "" });
+  }
+  var descricao = emBranco ? "" : descricaoDoTrabalhoDaOrdem(ordem);
+  var riscos = emBranco ? "" : riscosPotenciaisDaOrdem(ordem);
+  var paginaUm = '<div class="documento-da-ordem-de-servico">' +
+    cabecalhoImpressoDaOrdem("1/2") +
+    faixaDaOrdemDeServico("INFORMAÇÕES GERAIS") +
     '<table class="dados-da-ordem"><tbody>' +
-    "<tr><td><b>Nome:</b> " + escaparTexto(ordem.colaborador || "") + "</td>" +
-    "<td><b>Admissão:</b> " + formatarData(ordem.admissao) + "</td></tr>" +
-    "<tr><td><b>Função:</b> " +
-      escaparTexto(funcaoDaOrdemDeServico(ordem)) + "</td>" +
-    "<td><b>Matrícula:</b> " + escaparTexto(ordem.matricula || "") +
+    "<tr><td><b>Empresa:</b> " + valorImpressoDaOrdem(valor("empresa")) +
+    "</td><td><b>Data do Início:</b> " +
+    (emBranco || !(ordem.dataDeInicio || ordem.data)
+      ? '<span class="linha-em-branco-da-ordem"></span>'
+      : escaparTexto(formatarData(ordem.dataDeInicio || ordem.data))) +
+    "</td><td><b>Data do término:</b> " +
+    (emBranco || !ordem.dataDoTermino
+      ? '<span class="linha-em-branco-da-ordem"></span>'
+      : escaparTexto(formatarData(ordem.dataDoTermino))) +
     "</td></tr>" +
-    "</tbody></table>" +
-    '<p class="texto-da-ordem">' + textoPadraoDaOrdemDeServico + "</p>" +
-    faixaDaOrdemDeServico("ATIVIDADES") +
-    '<div class="conteudo-da-ordem">' + (emBranco
-      ? linhasPautadasDaOrdem(4)
-      : ordem.atividades
-        ? "<p>" + textoImpressoComQuebras(ordem.atividades) + "</p>"
-        : '<div class="espaco-em-branco espaco-alto"></div>') + "</div>" +
-    faixaDaOrdemDeServico("RISCO E AVALIAÇÃO") +
-    '<div class="conteudo-da-ordem">' + (emBranco
-      ? gradeDeCheckboxDaOrdem(riscosDeObraDaOrdem)
-      : corpoDosRiscos) + "</div>" +
-    faixaDaOrdemDeServico(
-      "EQUIPAMENTOS DE PROTEÇÃO INDIVIDUAL (EPI) NECESSÁRIOS E/OU UTILIZADOS") +
-    '<div class="conteudo-da-ordem">' + (emBranco
-      ? gradeDeCheckboxDaOrdem(episDeObraDaOrdem)
-      : listaImpressaDaSeguranca(ordem.episNecessarios)) + "</div>" +
-    faixaDaOrdemDeServico("MEDIDAS PREVENTIVAS PARA OS RISCOS DE AMBIENTAIS") +
-    '<div class="conteudo-da-ordem">' + (emBranco
-      ? linhasPautadasDaOrdem(3)
-      : listaImpressaDaSeguranca(ordem.medidasPreventivas || ordem.medidas)) +
-    "</div></div>" +
-    '<div class="assinaturas-da-ordem">' +
-    '<div class="assinatura-da-ordem"><div class="linha-da-assinatura-da-ordem">' +
-    escaparTexto(ordem.colaborador || "") +
-    "</div><small>Colaborador</small></div>" +
-    '<div class="assinatura-da-ordem"><div class="linha-da-assinatura-da-ordem">' +
-    escaparTexto(ordem.responsavel || "") +
-    "</div><small>Responsável/TST</small></div></div>" +
-    "</div>";
+    "<tr><td><b>Projeto:</b> " + valorImpressoDaOrdem(valor("projeto")) +
+    "</td><td><b>Local:</b> " +
+    valorImpressoDaOrdem(valor("local") || valor("setor")) +
+    "</td><td><b>Horário Início:</b> " +
+    valorImpressoDaOrdem(valor("horarioDeInicio")) +
+    "<br><b>Horário Término:</b> " +
+    valorImpressoDaOrdem(valor("horarioDeTermino")) +
+    "</td></tr></tbody></table>" +
+    faixaDaOrdemDeServico("DESCRIÇÃO DO TRABALHO") +
+    '<div class="descricao-impressa-da-ordem">' +
+    (descricao
+      ? "<p>" + textoImpressoComQuebras(descricao) + "</p>"
+      : linhasPautadasDaOrdem(5)) + "</div>" +
+    faixaDaOrdemDeServico("DOCUMENTOS VINCULADOS AO TRABALHO") +
+    '<table class="dados-da-ordem"><tbody><tr>' +
+    "<td><b>APR Nº:</b> " +
+    valorImpressoDaOrdem(emBranco ? ""
+      : numeroDaAprVinculadaDaOrdem(ordem)) +
+    "</td><td><b>S/S Nº:</b> " +
+    valorImpressoDaOrdem(valor("numeroDaSolicitacaoDeServico")) +
+    "</td></tr></tbody></table>" +
+    '<div class="responsaveis-e-equipe-da-ordem">' +
+    '<div class="coluna-dos-responsaveis-da-ordem">' +
+    faixaDaOrdemDeServico("RESPONSÁVEIS PELA ATIVIDADE") +
+    responsaveis.slice(0, 5).map(function (responsavel) {
+      return '<div class="responsavel-impresso-da-ordem">' +
+        "<p><b>Nome:</b> " + valorImpressoDaOrdem(responsavel.nome) + "</p>" +
+        "<p><b>Função:</b> " + valorImpressoDaOrdem(responsavel.funcao) + "</p>" +
+        "<p><b>Contato:</b> " + valorImpressoDaOrdem(responsavel.contato) + "</p>" +
+        '<p class="assinatura-impressa-da-ordem"><b>Assinatura:</b></p></div>';
+    }).join("") + "</div>" +
+    '<div class="coluna-da-equipe-da-ordem">' +
+    faixaDaOrdemDeServico("EQUIPE ENVOLVIDA") +
+    '<table class="tabela-da-equipe-da-ordem"><thead><tr>' +
+    "<th>NOME:</th><th>FUNÇÃO / RE</th><th>ASSINATURA</th>" +
+    "</tr></thead><tbody>" +
+    equipe.slice(0, 15).map(function (pessoa, posicao) {
+      var funcaoERegistro = [pessoa.funcao, pessoa.registro]
+        .filter(function (parte) { return parte; }).join(" ");
+      return "<tr><td>" + (posicao + 1) + ") " +
+        escaparTexto(pessoa.nome || "") + "</td><td>" +
+        escaparTexto(funcaoERegistro) + "</td><td></td></tr>";
+    }).join("") + "</tbody></table></div></div>" +
+    rodapeImpressoDaOrdem(ordem, emBranco) + "</div>";
+  var paginaDois = '<div class="documento-da-ordem-de-servico">' +
+    cabecalhoImpressoDaOrdem("2/2") +
+    faixaDaOrdemDeServico("OBSERVAÇÕES GERAIS") +
+    '<div class="observacoes-impressas-da-ordem">' +
+    observacoesGeraisDaOrdem.map(function (observacao) {
+      return "<p>" + escaparTexto(observacao) + "</p>";
+    }).join("") +
+    '<p class="distancias-impressas-da-ordem">' +
+    distanciasDaOrdem.map(escaparTexto).join("<br>") + "</p></div>" +
+    faixaDaOrdemDeServico("IDENTIFICAÇÃO DOS RISCOS POTENCIAIS") +
+    '<div class="riscos-impressos-da-ordem">' +
+    (riscos
+      ? "<p>" + textoImpressoComQuebras(riscos) + "</p>"
+      : linhasPautadasDaOrdem(12)) + "</div>" +
+    rodapeImpressoDaOrdem(ordem, emBranco) + "</div>";
+  return [paginaUm, paginaDois];
 }
 
-// Imprime as ordens selecionadas, uma folha para cada uma
+// Imprime as ordens selecionadas, duas páginas para cada uma
 function gerarOrdensSelecionadas() {
   var selecionadas = selecionadosDaSeguranca("ordem-selecionada",
     "ordensDeServico");
   if (selecionadas.length == 0) return;
   garantirNumerosDasOrdens(carregarRegistrosDaSeguranca("ordensDeServico"));
-  imprimirFolhasDaSeguranca("Ordem de serviço",
-    selecionadas.map(function (ordem) {
-      return paginaDaOrdemDeServico(ordem, false);
-    }));
+  var paginas = [];
+  selecionadas.forEach(function (ordem) {
+    paginasDaOrdemDeServico(ordem, false).forEach(function (pagina) {
+      paginas.push(pagina);
+    });
+  });
+  imprimirFolhasDaSeguranca("Ordem de serviço para área energizada",
+    paginas, "impressao-da-ordem");
 }
 
 // Ordem em branco no mesmo modelo, para preencher à mão
 function gerarPlanilhaEmBrancoDaOrdem() {
-  imprimirFolhasDaSeguranca("Ordem de serviço",
-    [paginaDaOrdemDeServico({ empresa: nomeDaEmpresaSalvo() }, true)]);
+  imprimirFolhasDaSeguranca("Ordem de serviço para área energizada",
+    paginasDaOrdemDeServico({}, true), "impressao-da-ordem");
 }
 
 // ===== Análise Preliminar de Risco (APR) =====
 
-// Listas da APR, como nos modelos, em ordem alfabética
-var perguntasDaAnalisePessoalDaApr = [
-  "As ferramentas/equipamentos da equipe estão ok",
-  "As pessoas sabem onde a equipe está",
-  "Existe rota de fuga",
-  "Os equipamentos e máquinas estarão desligados",
-  "Todos conhecem a atividade a ser executada",
-  "Todos estão habilitados e autorizados a executá-la",
-  "Todos se sentem bem para executar a atividade"
+// Listas da APR de subestações e linhas de transmissão, como no modelo
+var riscosDaApr = [
+  "Queda em serviços em altura",
+  "Queda em serviços em mesmo nível",
+  "Projeção / Impacto / Cortes",
+  "Riscos com eletricidade/equip. Elétricos",
+  "Explosão",
+  "Ruído",
+  "Produtos químicos",
+  "Ergonômico",
+  "Radiação N ionizante",
+  "Animais domésticos (cães, bovinos, calavos, etc.)",
+  "Animais peçonhentos (aranha, cobra, escorpião, etc.)",
+  "Insetos (abelhas, formigas, etc.)",
+  "Trânsito (Atropelamento, colisão, invasão da área Delimitada e sinalizada, etc.)",
+  "Queimaduras",
+  "Prensamento de Membro",
+  "Outros: Cortes/ Perfurações"
 ];
-var acessosRestritosDaApr = [
-  "Carregamento de produtos ou carga perigosas",
-  "Média e alta tensão NR-10",
-  "Sala elétrica, casa de comando, subestações",
-  "Torres de controle"
+var equipamentosDeProtecaoDaApr = [
+  "Capacete + jugular",
+  "Óculos de seg – Escuro / Incolor",
+  "Protetor Auricular Plug / concha",
+  "Luva Multitato",
+  "Luva de Vaqueta",
+  "Luva Anti Impacto",
+  "Luva Nitrílica",
+  "Botina de segurança",
+  "Bota PVC",
+  "Protetor solar",
+  "Uniforme Antichama (Camisa e Calça)",
+  "Cinto de segurança tipo paraquedista",
+  "Talabarte Y",
+  "Talabarte de Posicionamento (Abdominal)",
+  "Talabarte absorvedor 12 metros",
+  "Linha de vida (móvel)",
+  "Perneira de segurança",
+  "Protetor facial",
+  "Avental de couro",
+  "Respirador PFF2",
+  "Balaclava / Touca Árabe",
+  "Balaclava Antichama (NR-10)"
 ];
-var atividadesComPtDaApr = [
-  "Espaço confinado", "Explosivos (detonações)",
-  "Içamento", "Trabalho em altura"
+var sinalizacoesDaApr = [
+  "Cone reflexivo",
+  "Bandeirola",
+  "Fita reflexiva",
+  "Pisca alerta (Sinalização luminosa)",
+  "Corda de sinalização",
+  "Placa de sinalização",
+  "Cartão de impedimento de Operação - CIO",
+  "Outros"
 ];
-var riscosPotenciaisDaApr = [
-  "Choque elétrico", "Concentração de vapores orgânicos, incêndio, explosão",
-  "Contato com ferramentas e peças com cantos vivos, rebarbas",
-  "Contato de produto químico com a pele", "Detonações",
-  "Escavação/desmoronamento", "Escoriações/ferimentos",
-  "Explosão", "Expor terceiros em perigo", "Exposição a fumos metálicos",
-  "Exposição a gases e vapores", "Exposição a poeiras", "Exposição ao sol",
-  "Fatores ergonômicos", "Levantamento/transporte de peso",
-  "Manuseio de equipamentos de guindar",
-  "Manuseio de produtos inflamáveis (fogo, explosões)",
-  "Movimentação de máquinas", "Piso escorregadio", "Produtos inflamáveis",
-  "Projeção de partículas", "Queda de andaime", "Queda de diferença de nível",
-  "Queda de escada", "Queda de objetos em geral", "Ruído excessivo",
-  "Torção/fraturas", "Trabalho a quente",
-  "Trabalho a quente ou projeção de faíscas com risco de explosão",
-  "Trabalho em espaço confinado", "Trabalho sobre telhado",
-  "Uso de veículo/atropelamento"
-];
-var episNecessariosDaApr = [
-  "Avental de PVC/raspa", "Botina com bico de aço",
-  "Botina com bico PVC (eletricista)", "Capacete com jugular",
-  "Cinto tipo paraquedista", "Coberturas isolantes", "Cones de sinalização",
-  "Conjunto de ferramentas", "Escoramento", "Extintores",
-  "Fita de sinalização", "Guarda-corpo", "Isolamento da área",
-  "Linha de vida móvel", "Luva de malha", "Luva de PVC", "Luva de raspa",
-  "Luva de vaqueta", "Luva isolante (eletricista)", "Luva nitrílica",
-  "Luva PFF1", "Mangote de raspa", "Máscara com filtro", "Máscara PFF2",
-  "Máscara soldador", "Óculos de proteção incolor",
-  "Óculos de proteção lente escura", "Óculos tipo maçarico", "Perneira",
-  "Perneira de raspa", "Placas de sinalização", "Protetor auricular tipo concha",
-  "Protetor auricular tipo plug", "Protetor facial", "Talabarte Y ou 2 talabartes",
-  "Tapume para solda", "Uniforme (calça e camisa)", "Uniforme para eletricista"
-];
-var medidasPreventivasDaApr = [
-  "Acender somente com acendedor de maçarico",
-  "Afastar as mãos da zona de ação de equipamentos e ferramentas",
-  "Analisar o ambiente antes do início da tarefa",
-  "Armazenar inflamável em local adequado",
-  "Armazenar materiais e equipamentos adequadamente",
-  "Colaborador capacitado e treinado",
-  "Colaborador treinado e habilitado para trabalho em altura",
-  "Condições climáticas favoráveis",
-  "Condutor habilitado na categoria do veículo",
-  "Cuidados com parte elétrica, cabos e extensões",
-  "Desenergizar as redes", "Dirigir em velocidade às condições da via obedecendo sinalização",
-  "Embalar/amarrar peças para o transporte",
-  "Equipamento de solda com válvula ante-chama",
-  "Informar os envolvidos da área",
-  "Manter áreas sinalizadas e/ou isoladas",
-  "Manter cilindros de gás na vertical, amarrados em local seguro",
-  "Manter ferramentas e equipamentos em boas condições",
-  "Manter fogo e faísca afastados de inflamáveis",
-  "Manter seguro o transporte de ferramentas e materiais em altura",
-  "Não ficar ou passar embaixo de cargas suspensas",
-  "Prender escada extensível",
-  "Proteger líquidos inflamáveis e materiais combustíveis",
-  "Sinalizar equipamentos elétricos (cartões/cadeados/chaves)",
-  "Travar cintos/talabartes", "Usar escadas com pé de borracha/antiderrapante",
-  "Usar escadas de madeira e fibra em bom estado", "Uso do guarda-corpo",
-  "Utilizar iluminação", "Utilizar linha de vida"
+var bastoesIsolantesDaApr = [
+  "Bastão de Manobra",
+  "Bastão pega tudo (GLV)",
+  "Bastão de Linha Viva para LT's",
+  "Outro"
 ];
 
-// Itens da APR em ordem alfabética, ignorando acentos
-function ordenarItensDaApr(itens) {
-  return itens.slice().sort(function (primeiro, segundo) {
-    var a = normalizarTextoDoColaborador(primeiro);
-    var b = normalizarTextoDoColaborador(segundo);
-    return a < b ? -1 : a > b ? 1 : 0;
-  });
+// Pergunta SIM/NÃO do formulário, com rádios como no papel
+function perguntaSimNaoDaApr(campo, texto) {
+  return '<div class="pergunta-da-apr"><span>' + texto + "</span>" +
+    '<span class="respostas-da-apr">' +
+    '<label><input type="radio" name="campo-' + campo + '-da-apr" value="SIM"> SIM</label>' +
+    '<label><input type="radio" name="campo-' + campo + '-da-apr" value="NÃO"> NÃO</label>' +
+    "</span></div>";
 }
 
-// Grade de checkbox clicáveis do formulário da APR
-function gradeDeCheckboxDoFormularioDaApr(classeDosItens, itens, idDosOutros) {
-  return '<div class="grade-de-checkbox-da-apr">' + ordenarItensDaApr(itens).map(function (item) {
-    return '<label class="item-de-checkbox-da-apr"><input type="checkbox" class="' +
-      classeDosItens + '" value="' + escaparTexto(item).replace(/"/g, "&quot;") +
-      '"> ' + escaparTexto(item) + "</label>";
-  }).join("") +
-    '<label class="item-de-checkbox-da-apr outros-da-apr">Outros:' +
-    '<input id="' + idDosOutros + '" placeholder="Escreva aqui"></label></div>';
+// Resposta marcada numa pergunta SIM/NÃO do formulário
+function respostaSimNaoDaApr(campo) {
+  var marcada = document.querySelector(
+    'input[name="campo-' + campo + '-da-apr"]:checked');
+  return marcada ? marcada.value : "";
 }
 
-// Perguntas SIM/NÃO da análise pessoal, uma por linha
-function perguntasSimNaoDaApr() {
-  return '<div class="grade-de-checkbox-da-apr grade-de-perguntas-do-formulario-da-apr">' +
-    ordenarItensDaApr(perguntasDaAnalisePessoalDaApr).map(function (pergunta) {
-      var posicao = perguntasDaAnalisePessoalDaApr.indexOf(pergunta);
-      return '<label class="item-de-checkbox-da-apr pergunta-da-analise-pessoal-da-apr">' +
-        '<span>' + escaparTexto(pergunta) + "</span>" +
-        '<select id="campo-analise-pessoal-' + posicao + '">' +
-        '<option value="">—</option><option>SIM</option><option>NÃO</option>' +
-        "</select></label>";
-    }).join("") +
-    '<label class="item-de-checkbox-da-apr outros-da-apr">Outros:' +
-    '<input id="campo-outros-analise-pessoal-da-apr" placeholder="Outra observação da análise pessoal"></label>' +
+// Grade de caixas em duas colunas, na ordem do modelo
+function gradeDeCaixasDaApr(classeDosItens, itens) {
+  var metade = Math.ceil(itens.length / 2);
+  function coluna(parte) {
+    return '<div class="coluna-de-caixas-da-apr">' + parte.map(function (item) {
+      return '<label class="item-de-caixa-da-apr">' +
+        '<input type="checkbox" class="' + classeDosItens + '" value="' +
+        escaparTexto(item).replace(/"/g, "&quot;") + '"> ' +
+        escaparTexto(item) + "</label>";
+    }).join("") + "</div>";
+  }
+  return '<div class="grade-de-caixas-da-apr">' +
+    coluna(itens.slice(0, metade)) + coluna(itens.slice(metade)) + "</div>";
+}
+
+// Itens marcados numa grade de caixas, um por linha
+function itensMarcadosDaApr(classeDosItens) {
+  return Array.from(document.querySelectorAll("." + classeDosItens + ":checked"))
+    .map(function (caixinha) { return caixinha.value; }).join("\n");
+}
+
+// Campo de texto do formulário, com linha como no papel
+function campoDeTextoDaApr(idDoCampo, rotulo, classeDoCampo) {
+  return '<label class="' + (classeDoCampo || "campo-de-dois") + '">' + rotulo +
+    '<input id="' + idDoCampo + '" autocomplete="off"></label>';
+}
+
+// Campo de nome com sugestões de responsáveis já registrados
+function campoDeNomeDaApr(idDoCampo, rotulo, classeDoCampo) {
+  return '<label class="' + (classeDoCampo || "campo-de-dois") +
+    ' campo-do-colaborador">' + rotulo +
+    '<input id="' + idDoCampo + '" autocomplete="off"' +
+    ' oninput="mostrarSugestoesDoResponsavel(\'' + idDoCampo + '\')"' +
+    ' onblur="fecharSugestoesDoColaborador(\'' + idDoCampo + '\')">' +
+    '<div id="' + idDoCampo + '-sugestoes" class="lista-de-sugestoes escondido"></div></label>';
+}
+
+// Linha de envolvido: nome e nº de registro com PROCX dos dois lados
+function linhaDoEnvolvidoDaApr(posicao) {
+  var idDoNome = "campo-envolvido-" + posicao + "-da-apr";
+  var idDoRegistro = "campo-registro-do-envolvido-" + posicao + "-da-apr";
+  return '<div class="linha-do-envolvido-da-apr">' +
+    '<span class="numero-do-envolvido-da-apr">' + (posicao + 1) + "</span>" +
+    '<label class="campo-do-colaborador">Nome' +
+    '<input id="' + idDoNome + '" autocomplete="off"' +
+    ' oninput="mostrarSugestoesDoColaborador(\'' + idDoNome + "', '" +
+    idDoRegistro + '\')"' +
+    ' onblur="fecharSugestoesDoColaborador(\'' + idDoNome + '\')">' +
+    '<div id="' + idDoNome + '-sugestoes" class="lista-de-sugestoes escondido"></div></label>' +
+    '<label class="campo-do-colaborador">Nº registro' +
+    '<input id="' + idDoRegistro + '" autocomplete="off"' +
+    ' oninput="mostrarSugestoesDaMatricula(\'' + idDoNome + "', '" +
+    idDoRegistro + '\')"' +
+    ' onblur="fecharSugestoesDoColaborador(\'' + idDoRegistro + '\')">' +
+    '<div id="' + idDoRegistro + '-sugestoes" class="lista-de-sugestoes escondido"></div></label>' +
     "</div>";
 }
 
-// Itens marcados numa grade de checkbox da APR, mais os outros escritos
-function itensMarcadosDaApr(classeDosItens, idDosOutros) {
-  var marcados = Array.from(document.querySelectorAll("." + classeDosItens + ":checked"))
-    .map(function (caixinha) { return caixinha.value; });
-  var outros = textoDoCampoDaSeguranca(idDosOutros);
-  if (outros) marcados.push("Outros: " + outros);
-  return marcados.join("\n");
+// Máscara leve da hora digitada à mão, no formato HH:MM
+function formatarHoraDigitada(campo) {
+  var digitos = campo.value.replace(/\D/g, "").slice(0, 4);
+  campo.value = digitos.length > 2
+    ? digitos.slice(0, 2) + ":" + digitos.slice(2) : digitos;
 }
 
 // Próximo número da APR, seguindo a sequência das registradas
@@ -6598,139 +7025,283 @@ function garantirNumerosDasAprs(analises) {
   return analises;
 }
 
+// Colunas da tabela de APRs registradas
 function colunasDasAnalisesDeRisco() {
   return [
     colunaDeNumeroDaSeguranca("numeroDaApr", "APR nº"),
-    colunaDeTextoDaSeguranca("atividade", "Atividade"),
-    colunaDeTextoDaSeguranca("local", "Setor/local"),
-    colunaDeTextoDaSeguranca("numeroDaPt", "PT nº"),
     colunaDeDataDaSeguranca("data", "Data"),
-    colunaDeTextoDaSeguranca("riscos", "Riscos potenciais"),
-    colunaDeTextoDaSeguranca("epis", "EPIs/EPCs necessários"),
-    colunaDeTextoDaSeguranca("medidas", "Medidas preventivas"),
-    colunaDeTextoDaSeguranca("equipe", "Pessoas liberadas"),
-    colunaDeTextoDaSeguranca("responsavel", "Responsável/elaborador")
+    colunaDeTextoDaSeguranca("nomeDaObra", "Nome da Obra"),
+    colunaDeTextoDaSeguranca("local", "Local - Cidade-Estado"),
+    colunaDeTextoDaSeguranca("atividade", "Descrição do Serviço"),
+    colunaDeTextoDaSeguranca("equipeDeTrabalho", "Equipe"),
+    colunaDeTextoDaSeguranca("responsavel", "Responsável pela execução")
   ];
 }
 
-// Máscara leve da hora digitada à mão, no formato HH:MM
-function formatarHoraDigitada(campo) {
-  var digitos = campo.value.replace(/\D/g, "").slice(0, 4);
-  campo.value = digitos.length > 2
-    ? digitos.slice(0, 2) + ":" + digitos.slice(2) : digitos;
+// Faixa de título de seção do formulário da APR
+function faixaDoFormularioDaApr(titulo) {
+  return '<div class="campo-inteiro faixa-do-formulario-da-apr">' +
+    titulo + "</div>";
 }
 
-// Campo de data com hora manual simples, para digitar HH:MM
-function campoDeDataEHora(idDaData, rotulo) {
-  return '<div class="campo-de-dois campo-de-data-e-hora"><span>' + rotulo + "</span>" +
-    '<div class="linha-de-data-e-hora">' +
-    '<input id="' + idDaData + '" type="date" value="' + dataDeHoje() + '">' +
-    '<input id="' + idDaData + '-hora" class="campo-da-hora" type="text" ' +
-    'inputmode="numeric" maxlength="5" placeholder="00:00" aria-label="Hora" ' +
-    'oninput="formatarHoraDigitada(this)"></div></div>';
-}
-
-// Junta data e hora digitada no formato gravado de antes
-function montarDataEHora(idDaData) {
-  var data = document.getElementById(idDaData).value;
-  if (!data) return "";
-  var partes = document.getElementById(idDaData + "-hora").value.split(":");
-  var hora = Math.min(23, parseInt(partes[0]) || 0);
-  var minuto = Math.min(59, parseInt(partes[1]) || 0);
-  return data + "T" + String(hora).padStart(2, "0") + ":" +
-    String(minuto).padStart(2, "0");
-}
-
+// Tela da APR: formulário igual ao papel, depois a tabela de registradas
 function desenharTelaDeAnaliseDeRisco() {
   var analises = garantirNumerosDasAprs(carregarRegistrosDaSeguranca("analisesDeRisco"));
+  var linhasDosEnvolvidos = "";
+  for (var posicao = 0; posicao < 10; posicao++) {
+    linhasDosEnvolvidos += linhaDoEnvolvidoDaApr(posicao);
+  }
   return "<h1>Análise Preliminar de Risco (APR)</h1>" + desenharResumoDaSeguranca([
     { rotulo: "APRs no mês", valor: registrosDoMesDaSeguranca(analises, "data").length },
     { rotulo: "Total de APRs", valor: analises.length },
     { rotulo: "Próxima APR", valor: proximoNumeroDaApr(analises) }
   ]) +
-  '<div class="formulario-de-entrada formulario-da-seguranca">' +
-    '<label class="campo-descricao">Atividade/descrição resumida da tarefa' +
-    '<input id="campo-atividade-da-apr" placeholder="Ex.: Troca de isoladores"></label>' +
-    '<label class="campo-de-dois">Empresa executante<input id="campo-empresa-da-apr" placeholder="Empresa que executa o serviço"></label>' +
-    '<label class="campo-de-dois">Setor/local<input id="campo-local-da-apr" placeholder="Ex.: SE Morangueira, vão 3"></label>' +
-    '<label class="campo-de-dois">PT nº<input id="campo-pt-da-apr" placeholder="Permissão de trabalho"></label>' +
-    campoDeDataEHora("campo-data-de-inicio-da-apr", "Data de início") +
-    campoDeDataEHora("campo-data-de-fim-da-apr", "Data de fim") +
-    campoDoResponsavelDaSeguranca("campo-de-dois", "campo-responsavel-da-apr", "Responsável/elaborador", "Quem elaborou a APR") +
-    '<label class="campo-de-dois">Nº de emergência/ramal<input id="campo-emergencia-da-apr" placeholder="Telefone ou ramal"></label>' +
-    '<div class="campo-inteiro secao-do-formulario-da-apr"><h3>Análise pessoal (individual e/ou equipe)</h3>' +
-    perguntasSimNaoDaApr() + "</div>" +
-    '<div class="campo-inteiro secao-do-formulario-da-apr"><h3>Acessos a áreas restritas</h3>' +
-    '<label>Acesso a área restrita? <select id="campo-area-restrita-da-apr">' +
-    '<option value="">—</option><option>SIM</option><option>NÃO</option></select></label>' +
-    gradeDeCheckboxDoFormularioDaApr("acesso-da-apr", acessosRestritosDaApr, "campo-outros-acessos-da-apr") + "</div>" +
-    '<div class="campo-inteiro secao-do-formulario-da-apr"><h3>Atividades que requerem PT (permissão de trabalho)</h3>' +
-    gradeDeCheckboxDoFormularioDaApr("atividade-com-pt-da-apr", atividadesComPtDaApr, "campo-outras-atividades-com-pt-da-apr") + "</div>" +
-    '<div class="campo-inteiro secao-do-formulario-da-apr"><h3>Riscos potenciais</h3>' +
-    gradeDeCheckboxDoFormularioDaApr("risco-da-apr", riscosPotenciaisDaApr, "campo-outros-riscos-da-apr") + "</div>" +
-    '<div class="campo-inteiro secao-do-formulario-da-apr"><h3>EPIs/EPCs necessários</h3>' +
-    gradeDeCheckboxDoFormularioDaApr("epi-da-apr", episNecessariosDaApr, "campo-outros-epis-da-apr") + "</div>" +
-    '<div class="campo-inteiro secao-do-formulario-da-apr"><h3>Medidas preventivas estabelecidas na APR</h3>' +
-    gradeDeCheckboxDoFormularioDaApr("medida-da-apr", medidasPreventivasDaApr, "campo-outras-medidas-da-apr") + "</div>" +
-    '<label class="campo-de-dois">Dever de recusa<select id="campo-dever-de-recusa-da-apr">' +
-    '<option value="">—</option><option>SIM</option><option>NÃO</option></select></label>' +
-    '<label class="campo-descricao">Pessoas liberadas para trabalhar' +
-    '<textarea id="campo-equipe-da-apr" rows="3" placeholder="Um nome por linha"></textarea></label>' +
-    '<label class="campo-de-dois">Líder da tarefa<input id="campo-lider-da-apr" placeholder="Nome do líder"></label>' +
-    '<label class="campo-de-dois">Técnico de Segurança<input id="campo-supervisor-da-apr" placeholder="Nome do técnico de segurança"></label>' +
-    '<label class="campo-de-dois">Engenheiro Responsável<input id="campo-responsavel-do-setor-da-apr" placeholder="Nome do engenheiro responsável"></label>' +
-    '<button class="botao-registrar botao-registrar-no-fim" onclick="registrarAnaliseDeRisco()">Registrar APR</button>' +
+  '<div class="formulario-de-entrada formulario-da-seguranca formulario-da-apr">' +
+    '<div class="campo-inteiro cabecalho-do-formulario-da-apr">' +
+    "<b>APR - ANÁLISE PRELIMINAR DE RISCO</b>" +
+    "<span>SUBESTAÇÕES E LINHAS DE TRANSMISSÃO</span>" +
+    "<span>APR nº " + proximoNumeroDaApr(analises) + "</span></div>" +
+    campoDeTextoDaApr("campo-empresa-da-apr", "Empresa") +
+    '<div class="campo-de-dois"><span>Equipe de Trabalho</span>' +
+    '<span class="respostas-da-apr">' +
+    '<label><input type="radio" name="campo-equipe-de-trabalho-da-apr" value="SE"> SE</label>' +
+    '<label><input type="radio" name="campo-equipe-de-trabalho-da-apr" value="LT"> LT</label>' +
+    "</span></div>" +
+    campoDeTextoDaApr("campo-nome-da-obra-da-apr", "Nome da Obra") +
+    campoDeTextoDaApr("campo-local-da-apr", "LOCAL - CIDADE-ESTADO") +
+    '<label class="campo-de-dois">Data' +
+    '<input id="campo-data-da-apr" type="date" value="' + dataDeHoje() + '"></label>' +
+    '<label class="campo-de-dois">Horário Início da Atividade' +
+    '<input id="campo-horario-de-inicio-da-apr" type="text" inputmode="numeric"' +
+    ' maxlength="5" placeholder="00:00" oninput="formatarHoraDigitada(this)"></label>' +
+    '<label class="campo-descricao">Descrição do Serviço' +
+    '<input id="campo-descricao-do-servico-da-apr" autocomplete="off"></label>' +
+    faixaDoFormularioDaApr("PREPARAÇÃO PARA EXECUÇÃO DAS ATIVIDADES") +
+    '<div class="campo-inteiro">' +
+    perguntaSimNaoDaApr("reanalise", "A APR é de Reanálise?") +
+    perguntaSimNaoDaApr("conferencia-do-servico",
+      "1. Equipe conferiu o serviço a ser executado com o Responsável pelo Serviço?") +
+    perguntaSimNaoDaApr("condicao-de-execucao",
+      "1.1 A condição de execução garante segurança aos envolvidos?") +
+    perguntaSimNaoDaApr("condicoes-das-estruturas",
+      "2. Condições das estruturas (condutores, postes, equipamentos, cruzetas, " +
+      "Pórticos, torres e ambiente de trabalho) foram avaliadas?") +
+    perguntaSimNaoDaApr("sistema-eletrico-de-potencia",
+      "3. A atividade e serviços serão realizados no SEP (Sistema Elétrico de Potência)") +
+    perguntaSimNaoDaApr("riscos-evidenciados",
+      "4. Os riscos foram evidenciados? Se sim, quais?") +
+    gradeDeCaixasDaApr("risco-da-apr", riscosDaApr) +
+    perguntaSimNaoDaApr("uso-dos-equipamentos",
+      "5. Uso dos Equipamentos de proteção? Se sim, quais?") +
+    gradeDeCaixasDaApr("equipamento-da-apr", equipamentosDeProtecaoDaApr) +
+    "</div>" +
+    '<div class="campo-inteiro"><p class="titulo-da-pergunta-da-apr">6. O veículo deve ser:</p>' +
+    perguntaSimNaoDaApr("veiculo-aterrado", "Aterrado") +
+    perguntaSimNaoDaApr("veiculo-calcado", "Calçado") +
+    perguntaSimNaoDaApr("veiculo-sinalizado-com-cones",
+      "Sinalizado com cones/cordas/fitas") +
+    perguntaSimNaoDaApr("veiculo-sinalizado-com-luz",
+      "Sinalizado com Luz de Emergência") +
+    perguntaSimNaoDaApr("manobras-ou-bloqueios",
+      "7. Os serviços requerem manobras ou bloqueios? Se sim, responda os itens 7.1 e 7.2") +
+    perguntaSimNaoDaApr("manobras-em-campo",
+      "7.1. Manobras e/ou bloqueio de equipamentos, chaves, etc. em campo?") +
+    "</div>" +
+    campoDeNomeDaApr("campo-responsavel-pelo-impedimento-da-apr",
+      "7.1.1. Nome do responsável pelo impedimento em campo") +
+    campoDeTextoDaApr("campo-documento-de-liberacao-da-apr",
+      "7.1.2. Número do Documento de Liberação de Serviço") +
+    '<div class="campo-inteiro">' +
+    perguntaSimNaoDaApr("manobras-via-telecomando",
+      "7.2. Manobras e/ou bloqueios via telecomando pelo operador do Centro de Operações?") +
+    "</div>" +
+    campoDeNomeDaApr("campo-responsavel-do-centro-de-operacoes-da-apr",
+      "7.2.1 Nome do Responsável do Centro de Operações pela Manobras",
+      "campo-descricao") +
+    '<div class="campo-inteiro">' +
+    perguntaSimNaoDaApr("area-requer-sinalizacao",
+      "7.3. A área de trabalho requer sinalização? Se sim, quais?") +
+    gradeDeCaixasDaApr("sinalizacao-da-apr", sinalizacoesDaApr) +
+    campoDeTextoDaApr("campo-outras-sinalizacoes-da-apr", "Outros:", "campo-inteiro") +
+    "</div>" +
+    faixaDoFormularioDaApr("DESENVOLVIMENTO DA ANÁLISE DE EXECUÇÃO") +
+    '<div class="campo-inteiro">' +
+    perguntaSimNaoDaApr("todos-bem-fisico-e-mentalmente",
+      "8. Todos estão se sentindo bem físico e mentalmente? " +
+      "Se não, providenciar substituição do colaborador") +
+    perguntaSimNaoDaApr("local-de-atendimento",
+      "8.1. A equipe sabe qual o local de atendimento mais próximo em caso de emergência?") +
+    perguntaSimNaoDaApr("uso-de-bastoes-isolantes",
+      "9. Este serviço requer uso de bastões isolante? Se sim, quais?") +
+    gradeDeCaixasDaApr("bastao-da-apr", bastoesIsolantesDaApr) +
+    campoDeTextoDaApr("campo-outro-bastao-da-apr", "Outro:", "campo-inteiro") +
+    perguntaSimNaoDaApr("sistema-de-isolacao",
+      "10. Necessário utilizar sistema de isolação (Coberturas, mantas, lençóis, tapumes, etc)") +
+    perguntaSimNaoDaApr("distancia-de-seguranca",
+      "11. Está sendo assegurada a distância de segurança, conforme NR-10?") +
+    '<p class="observacao-da-apr">Observação: Em caso de dúvidas, conferir ' +
+    "distâncias mínimas de segurança na tabela do verso.</p>" +
+    perguntaSimNaoDaApr("teste-de-ausencia-de-tensao",
+      "13. Necessário realizar teste de ausência de tensão?") +
+    perguntaSimNaoDaApr("aterramento-temporario",
+      "14. Necessário o uso de aterramento temporário?") +
+    perguntaSimNaoDaApr("pontos-de-aterramento",
+      "14.1 Quantos pontos serão necessários? " +
+      "(Anexar Croqui de Aterramento dos Pontos indicados no Unifilar)") +
+    "</div>" +
+    campoDeTextoDaApr("campo-quantidade-de-pontos-da-apr",
+      "Quantidade de pontos", "campo-de-dois") +
+    '<div class="campo-inteiro">' +
+    perguntaSimNaoDaApr("todos-entenderam",
+      "15. Todos entenderam os requisitos de segurança mencionados acima?") +
+    perguntaSimNaoDaApr("reavaliacao-das-atividades",
+      "16. Houve necessidade de reavaliação das atividades?") +
+    '<p class="observacao-da-apr">Se sim, preencher nova APR – Análise Preliminar ' +
+    "de Risco – Reanalise e anexar esta APR ao processo.</p>" +
+    perguntaSimNaoDaApr("todos-de-acordo",
+      "17. Todos estão de acordo para execução dos serviços?") +
+    perguntaSimNaoDaApr("guardiao-da-vida",
+      "18. Atividade necessita de Guardião da Vida? Se sim informar o colaborador abaixo") +
+    "</div>" +
+    campoDeNomeDaApr("campo-nome-do-guardiao-da-vida-da-apr", "Nome",
+      "campo-descricao") +
+    '<div class="campo-inteiro pergunta-da-apr">' +
+    "<span>19. Existe procedimento específico para realização da Atividade? Se sim, quais?</span>" +
+    '<span class="respostas-da-apr">' +
+    '<label><input type="radio" name="campo-procedimento-especifico-da-apr" value="NA"> NA</label>' +
+    '<label><input type="radio" name="campo-procedimento-especifico-da-apr" value="SIM"> SIM</label>' +
+    '<label><input type="radio" name="campo-procedimento-especifico-da-apr" value="NÃO"> NÃO</label>' +
+    "</span></div>" +
+    campoDeTextoDaApr("campo-procedimento-um-da-apr", "19.1", "campo-descricao") +
+    campoDeTextoDaApr("campo-procedimento-dois-da-apr", "19.2", "campo-descricao") +
+    '<div class="campo-inteiro observacoes-do-formulario-da-apr">' +
+    "<b>Observações:</b>" +
+    "<p>1. Caso seja constatado evidência de riscos graves e eminentes para a " +
+    "segurança e saúde dos trabalhadores ou de pessoas, os colaboradores podem " +
+    "exercer o direito de recusa, sendo o fato comunicado com urgência à chefia " +
+    "imediata que providenciará as medidas cabíveis.</p>" +
+    "<p>2. Todas as medidas e distâncias mencionadas nesta APR se encontram na " +
+    "tabela abaixo, para esclarecimento de dúvidas.</p></div>" +
+    faixaDoFormularioDaApr("NOME DOS ENVOLVIDOS NO SERVIÇO") +
+    '<div class="campo-inteiro">' + linhasDosEnvolvidos + "</div>" +
+    faixaDoFormularioDaApr("RESPONSÁVEL PELA EXECUÇÃO DO SERVIÇO") +
+    '<div class="campo-inteiro">' +
+    '<div class="linha-do-envolvido-da-apr">' +
+    '<span class="numero-do-envolvido-da-apr"></span>' +
+    '<label class="campo-do-colaborador">Nome' +
+    '<input id="campo-responsavel-da-apr" autocomplete="off"' +
+    ' oninput="mostrarSugestoesDoColaborador(\'campo-responsavel-da-apr\', ' +
+    "'campo-registro-do-responsavel-da-apr')\"" +
+    ' onblur="fecharSugestoesDoColaborador(\'campo-responsavel-da-apr\')">' +
+    '<div id="campo-responsavel-da-apr-sugestoes" class="lista-de-sugestoes escondido"></div></label>' +
+    '<label class="campo-do-colaborador">Nº registro' +
+    '<input id="campo-registro-do-responsavel-da-apr" autocomplete="off"' +
+    ' oninput="mostrarSugestoesDaMatricula(\'campo-responsavel-da-apr\', ' +
+    "'campo-registro-do-responsavel-da-apr')\"" +
+    ' onblur="fecharSugestoesDoColaborador(\'campo-registro-do-responsavel-da-apr\')">' +
+    '<div id="campo-registro-do-responsavel-da-apr-sugestoes" class="lista-de-sugestoes escondido"></div></label>' +
+    "</div></div>" +
+    '<button class="botao-registrar botao-registrar-no-fim" ' +
+    'onclick="registrarAnaliseDeRisco()">Registrar APR</button>' +
   "</div>" +
   "<p>Selecione as APRs e gere o documento para a equipe assinar.</p>" +
   desenharTabelaDeAnalisesDeRisco();
 }
 
-function registrarAnaliseDeRisco() {
-  var atividade = textoDoCampoDaSeguranca("campo-atividade-da-apr");
-  var local = textoDoCampoDaSeguranca("campo-local-da-apr");
-  if (!atividade) { alert("Informe a atividade da APR."); return; }
-  if (!local) { alert("Informe o setor/local da atividade."); return; }
-  var dataEHoraDeInicio = montarDataEHora("campo-data-de-inicio-da-apr");
-  var dataEHoraDeFim = montarDataEHora("campo-data-de-fim-da-apr");
-  if (dataEHoraDeInicio && dataEHoraDeFim && dataEHoraDeFim < dataEHoraDeInicio) {
-    alert("A data de fim da APR não pode ser antes da data de início.");
-    return;
+// Envolvidos preenchidos no formulário, nome e nº de registro
+function envolvidosDoFormularioDaApr() {
+  var envolvidos = [];
+  for (var posicao = 0; posicao < 10; posicao++) {
+    var nome = textoDoCampoDaSeguranca("campo-envolvido-" + posicao + "-da-apr");
+    var registro = textoDoCampoDaSeguranca(
+      "campo-registro-do-envolvido-" + posicao + "-da-apr");
+    if (nome || registro) envolvidos.push({ nome: nome, registro: registro });
   }
+  return envolvidos;
+}
+
+// Registra a APR preenchida, guardando também os campos antigos
+function registrarAnaliseDeRisco() {
+  var descricaoDoServico = textoDoCampoDaSeguranca("campo-descricao-do-servico-da-apr");
+  var local = textoDoCampoDaSeguranca("campo-local-da-apr");
+  if (!descricaoDoServico) { alert("Informe a descrição do serviço da APR."); return; }
+  if (!local) { alert("Informe o local - cidade-estado da APR."); return; }
   var analises = garantirNumerosDasAprs(carregarRegistrosDaSeguranca("analisesDeRisco"));
-  var empresa = textoDoCampoDaSeguranca("campo-empresa-da-apr");
-  salvarNomeDaEmpresa(empresa);
+  var envolvidos = envolvidosDoFormularioDaApr();
+  var equipeMarcada = document.querySelector(
+    'input[name="campo-equipe-de-trabalho-da-apr"]:checked');
+  var procedimentoMarcado = document.querySelector(
+    'input[name="campo-procedimento-especifico-da-apr"]:checked');
+  var riscos = itensMarcadosDaApr("risco-da-apr");
+  var equipamentos = itensMarcadosDaApr("equipamento-da-apr");
   analises.push({
     numeroDaApr: proximoNumeroDaApr(analises),
-    atividade: atividade,
-    empresa: empresa,
+    empresa: textoDoCampoDaSeguranca("campo-empresa-da-apr"),
+    equipeDeTrabalho: equipeMarcada ? equipeMarcada.value : "",
+    nomeDaObra: textoDoCampoDaSeguranca("campo-nome-da-obra-da-apr"),
     local: local,
-    numeroDaPt: textoDoCampoDaSeguranca("campo-pt-da-apr"),
-    data: (document.getElementById("campo-data-de-inicio-da-apr").value || dataDeHoje()).slice(0, 10),
-    dataDeInicio: dataEHoraDeInicio,
-    dataDeFim: dataEHoraDeFim,
+    data: document.getElementById("campo-data-da-apr").value || dataDeHoje(),
+    horarioDeInicio: textoDoCampoDaSeguranca("campo-horario-de-inicio-da-apr"),
+    descricaoDoServico: descricaoDoServico,
+    atividade: descricaoDoServico,
+    reanalise: respostaSimNaoDaApr("reanalise"),
+    conferenciaDoServico: respostaSimNaoDaApr("conferencia-do-servico"),
+    condicaoDeExecucao: respostaSimNaoDaApr("condicao-de-execucao"),
+    condicoesDasEstruturas: respostaSimNaoDaApr("condicoes-das-estruturas"),
+    sistemaEletricoDePotencia: respostaSimNaoDaApr("sistema-eletrico-de-potencia"),
+    riscosEvidenciados: respostaSimNaoDaApr("riscos-evidenciados"),
+    riscos: riscos,
+    usoDosEquipamentos: respostaSimNaoDaApr("uso-dos-equipamentos"),
+    equipamentosDeProtecao: equipamentos,
+    epis: equipamentos,
+    veiculoAterrado: respostaSimNaoDaApr("veiculo-aterrado"),
+    veiculoCalcado: respostaSimNaoDaApr("veiculo-calcado"),
+    veiculoSinalizadoComCones: respostaSimNaoDaApr("veiculo-sinalizado-com-cones"),
+    veiculoSinalizadoComLuz: respostaSimNaoDaApr("veiculo-sinalizado-com-luz"),
+    manobrasOuBloqueios: respostaSimNaoDaApr("manobras-ou-bloqueios"),
+    manobrasEmCampo: respostaSimNaoDaApr("manobras-em-campo"),
+    responsavelPeloImpedimento: textoDoCampoDaSeguranca(
+      "campo-responsavel-pelo-impedimento-da-apr"),
+    documentoDeLiberacao: textoDoCampoDaSeguranca(
+      "campo-documento-de-liberacao-da-apr"),
+    manobrasViaTelecomando: respostaSimNaoDaApr("manobras-via-telecomando"),
+    responsavelDoCentroDeOperacoes: textoDoCampoDaSeguranca(
+      "campo-responsavel-do-centro-de-operacoes-da-apr"),
+    areaRequerSinalizacao: respostaSimNaoDaApr("area-requer-sinalizacao"),
+    sinalizacoes: itensMarcadosDaApr("sinalizacao-da-apr"),
+    outrasSinalizacoes: textoDoCampoDaSeguranca("campo-outras-sinalizacoes-da-apr"),
+    todosBemFisicoEMentalmente: respostaSimNaoDaApr("todos-bem-fisico-e-mentalmente"),
+    localDeAtendimento: respostaSimNaoDaApr("local-de-atendimento"),
+    usoDeBastoesIsolantes: respostaSimNaoDaApr("uso-de-bastoes-isolantes"),
+    bastoesIsolantes: itensMarcadosDaApr("bastao-da-apr"),
+    outroBastao: textoDoCampoDaSeguranca("campo-outro-bastao-da-apr"),
+    sistemaDeIsolacao: respostaSimNaoDaApr("sistema-de-isolacao"),
+    distanciaDeSeguranca: respostaSimNaoDaApr("distancia-de-seguranca"),
+    testeDeAusenciaDeTensao: respostaSimNaoDaApr("teste-de-ausencia-de-tensao"),
+    aterramentoTemporario: respostaSimNaoDaApr("aterramento-temporario"),
+    pontosDeAterramento: respostaSimNaoDaApr("pontos-de-aterramento"),
+    quantidadeDePontos: textoDoCampoDaSeguranca("campo-quantidade-de-pontos-da-apr"),
+    todosEntenderam: respostaSimNaoDaApr("todos-entenderam"),
+    reavaliacaoDasAtividades: respostaSimNaoDaApr("reavaliacao-das-atividades"),
+    todosDeAcordo: respostaSimNaoDaApr("todos-de-acordo"),
+    guardiaoDaVida: respostaSimNaoDaApr("guardiao-da-vida"),
+    nomeDoGuardiaoDaVida: textoDoCampoDaSeguranca(
+      "campo-nome-do-guardiao-da-vida-da-apr"),
+    procedimentoEspecifico: procedimentoMarcado ? procedimentoMarcado.value : "",
+    procedimentoUm: textoDoCampoDaSeguranca("campo-procedimento-um-da-apr"),
+    procedimentoDois: textoDoCampoDaSeguranca("campo-procedimento-dois-da-apr"),
+    envolvidos: envolvidos,
+    equipe: envolvidos.map(function (envolvido) { return envolvido.nome; })
+      .filter(function (nome) { return nome; }).join("\n"),
     responsavel: textoDoCampoDaSeguranca("campo-responsavel-da-apr"),
-    emergencia: textoDoCampoDaSeguranca("campo-emergencia-da-apr"),
-    analisePessoal: perguntasDaAnalisePessoalDaApr.map(function (pergunta, posicao) {
-      var resposta = document.getElementById("campo-analise-pessoal-" + posicao).value;
-      return resposta ? pergunta + ": " + resposta : "";
-    }).filter(function (linha) { return linha; }).join("\n"),
-    outrosAnalisePessoal: textoDoCampoDaSeguranca("campo-outros-analise-pessoal-da-apr"),
-    areaRestrita: document.getElementById("campo-area-restrita-da-apr").value,
-    acessosRestritos: itensMarcadosDaApr("acesso-da-apr", "campo-outros-acessos-da-apr"),
-    atividadesComPt: itensMarcadosDaApr("atividade-com-pt-da-apr", "campo-outras-atividades-com-pt-da-apr"),
-    riscos: itensMarcadosDaApr("risco-da-apr", "campo-outros-riscos-da-apr"),
-    epis: itensMarcadosDaApr("epi-da-apr", "campo-outros-epis-da-apr"),
-    medidas: itensMarcadosDaApr("medida-da-apr", "campo-outras-medidas-da-apr"),
-    deverDeRecusa: document.getElementById("campo-dever-de-recusa-da-apr").value,
-    equipe: textoDoCampoDaSeguranca("campo-equipe-da-apr"),
-    lider: textoDoCampoDaSeguranca("campo-lider-da-apr"),
-    supervisor: textoDoCampoDaSeguranca("campo-supervisor-da-apr"),
-    responsavelDoSetor: textoDoCampoDaSeguranca("campo-responsavel-do-setor-da-apr")
+    registroDoResponsavel: textoDoCampoDaSeguranca(
+      "campo-registro-do-responsavel-da-apr")
   });
   salvarRegistrosDaSeguranca("analisesDeRisco", analises);
   desenharTela();
 }
 
+// Tabela editável das APRs registradas
 function desenharTabelaDeAnalisesDeRisco() {
   var editar = "editarRegistroDaSeguranca(this, 'analisesDeRisco')";
   return desenharTabelaDaSeguranca({
@@ -6747,32 +7318,45 @@ function desenharTabelaDeAnalisesDeRisco() {
     mensagemVazia: "Nenhuma APR registrada ainda.",
     celulas: function (analise, posicao) {
       return celulaDeNumeroDaSeguranca(analise, posicao, "numeroDaApr", editar, true) +
-        celulaDeTextoDaSeguranca(analise, posicao, "atividade", editar) +
-        celulaDeTextoDaSeguranca(analise, posicao, "local", editar) +
-        celulaDeTextoDaSeguranca(analise, posicao, "numeroDaPt", editar) +
         celulaDeDataDaSeguranca(analise, posicao, "data", editar) +
-        celulaDeTextoDaSeguranca(analise, posicao, "riscos", editar) +
-        celulaDeTextoDaSeguranca(analise, posicao, "epis", editar) +
-        celulaDeTextoDaSeguranca(analise, posicao, "medidas", editar) +
-        celulaDeTextoDaSeguranca(analise, posicao, "equipe", editar) +
+        celulaDeTextoDaSeguranca(analise, posicao, "nomeDaObra", editar) +
+        celulaDeTextoDaSeguranca(analise, posicao, "local", editar) +
+        celulaDeTextoDaSeguranca(analise, posicao, "atividade", editar) +
+        celulaDeTextoDaSeguranca(analise, posicao, "equipeDeTrabalho", editar) +
         celulaDeTextoDaSeguranca(analise, posicao, "responsavel", editar);
     }
   });
 }
 
-// Grade impressa de checkbox, marcados com ☑ e livres com ☐
+// SIM/NÃO impresso, com a resposta marcada
+function simNaoImpressoDaApr(resposta) {
+  return '<span class="respostas-impressas-da-apr">' +
+    (resposta == "SIM" ? "( X ) SIM ( &nbsp; ) NÃO"
+      : resposta == "NÃO" ? "( &nbsp; ) SIM ( X ) NÃO"
+      : "( &nbsp; ) SIM ( &nbsp; ) NÃO") + "</span>";
+}
+
+// Pergunta impressa, texto à esquerda e SIM/NÃO à direita
+function perguntaImpressaDaApr(texto, resposta) {
+  return '<div class="pergunta-impressa-da-apr"><span>' + texto + "</span>" +
+    simNaoImpressoDaApr(resposta) + "</div>";
+}
+
+// Grade impressa de caixas em duas colunas, como no modelo
 function gradeImpressaDaApr(itens, marcadosEmTexto) {
   var marcados = String(marcadosEmTexto || "").split("\n")
-    .map(function (item) { return item.trim(); }).filter(function (item) { return item; });
-  var outros = marcados.filter(function (item) { return itens.indexOf(item) == -1; });
-  return '<div class="grade-impressa-da-apr">' + ordenarItensDaApr(itens).map(function (item) {
-    return '<div class="item-impresso-da-apr">' +
-      (marcados.indexOf(item) != -1 ? "☑ " : "☐ ") + escaparTexto(item) + "</div>";
-  }).join("") +
-    '<div class="item-impresso-da-apr outros-impressos-da-apr">' +
-    (outros.length ? "☑ Outros: " + escaparTexto(outros.join("; ").replace(/^Outros: /, ""))
-      : "☐ Outros: <span class=\"linha-de-outros-da-ordem\"></span>") +
-    "</div></div>";
+    .map(function (item) { return item.trim(); })
+    .filter(function (item) { return item; });
+  var metade = Math.ceil(itens.length / 2);
+  function coluna(parte) {
+    return '<div class="coluna-impressa-da-apr">' + parte.map(function (item) {
+      return '<div class="item-impresso-da-apr">' +
+        (marcados.indexOf(item) != -1 ? "☑ " : "☐ ") +
+        escaparTexto(item) + "</div>";
+    }).join("") + "</div>";
+  }
+  return '<div class="grade-impressa-da-apr">' +
+    coluna(itens.slice(0, metade)) + coluna(itens.slice(metade)) + "</div>";
 }
 
 // Faixa de título de seção da APR impressa
@@ -6780,107 +7364,240 @@ function faixaDaApr(titulo) {
   return '<div class="faixa-da-apr">' + titulo + "</div>";
 }
 
-// Análise pessoal impressa, com SIM/NÃO de cada pergunta
-function analisePessoalImpressaDaApr(analise, emBranco) {
-  var respostas = {};
-  String(analise.analisePessoal || "").split("\n").forEach(function (linha) {
-    var posicao = linha.lastIndexOf(": ");
-    if (posicao != -1) respostas[linha.slice(0, posicao)] = linha.slice(posicao + 2);
-  });
-  return '<div class="grade-impressa-da-apr grade-de-perguntas-da-apr">' +
-    ordenarItensDaApr(perguntasDaAnalisePessoalDaApr).map(function (pergunta) {
-      var resposta = emBranco ? "" : respostas[pergunta] || "";
-      return '<div class="item-impresso-da-apr">' + escaparTexto(pergunta) + "? " +
-        (resposta == "SIM" ? "☑ SIM ☐ NÃO" : resposta == "NÃO" ? "☐ SIM ☑ NÃO" : "☐ SIM ☐ NÃO") +
-        "</div>";
-    }).join("") +
-    '<div class="item-impresso-da-apr outros-impressos-da-apr">Outros: ' +
-    (emBranco || !analise.outrosAnalisePessoal
-      ? '<span class="linha-de-outros-da-ordem"></span>'
-      : escaparTexto(analise.outrosAnalisePessoal)) +
-    "</div></div>";
+// Valor impresso ou linha em branco para preencher à mão
+function valorImpressoDaApr(valor) {
+  return valor ? escaparTexto(valor)
+    : '<span class="linha-em-branco-da-apr"></span>';
 }
 
-// Data e hora da APR, aceitando registros antigos com data e hora separadas
-function dataEHoraDaApr(analise, campoNovo, campoAntigoDaHora) {
-  if (analise[campoNovo]) {
-    var partes = String(analise[campoNovo]).split("T");
-    return formatarData(partes[0]) + (partes[1] ? " às " + partes[1].slice(0, 5) : "");
-  }
-  if (analise.data) {
-    return formatarData(analise.data) +
-      (analise[campoAntigoDaHora] ? " às " + analise[campoAntigoDaHora] : "");
-  }
-  return "";
+// Desenhos simples das zonas de segurança, refeitos em SVG
+function desenhosDasZonasDaApr() {
+  return '<svg class="desenhos-das-zonas-da-apr" viewBox="0 0 340 150" ' +
+    'role="img" aria-label="Zonas de segurança">' +
+    '<circle cx="80" cy="75" r="68" fill="none" stroke="#111"></circle>' +
+    '<circle cx="80" cy="75" r="46" fill="none" stroke="#111"></circle>' +
+    '<circle cx="80" cy="75" r="24" fill="none" stroke="#111"></circle>' +
+    '<circle cx="80" cy="75" r="4" fill="#111"></circle>' +
+    '<text x="80" y="20" text-anchor="middle">ZL</text>' +
+    '<text x="80" y="42" text-anchor="middle">ZC</text>' +
+    '<text x="80" y="64" text-anchor="middle">ZR</text>' +
+    '<text x="92" y="79">PE</text>' +
+    '<circle cx="250" cy="75" r="68" fill="none" stroke="#111"></circle>' +
+    '<circle cx="250" cy="75" r="46" fill="none" stroke="#111"></circle>' +
+    '<path d="M 250 29 L 250 121" stroke="#111" stroke-width="3"></path>' +
+    '<circle cx="250" cy="75" r="4" fill="#111"></circle>' +
+    '<text x="250" y="20" text-anchor="middle">ZL</text>' +
+    '<text x="228" y="52">ZC</text>' +
+    '<text x="262" y="52">SI</text>' +
+    '<text x="262" y="79">PE</text></svg>';
+}
+
+// Tabela de distâncias mínimas de segurança conforme NR-10
+function tabelaDeDistanciasDaApr() {
+  var linhas = [
+    ["<1", "0,20", "0,70"], ["≥15 e <20", "0,40", "1,40"],
+    ["≥60 e <70", "0,90", "1,90"], ["≥132 e <150", "1,20", "3,20"],
+    ["≥150 e <220", "1,60", "3,60"], ["≥220 e <275", "1,80", "3,80"],
+    ["≥275 e <380", "2,50", "4,50"], ["≥380 e <480", "3,20", "6,20"],
+    ["≥480 e <700", "5,20", "7,20"]
+  ];
+  return '<div class="distancias-da-apr"><table class="tabela-de-distancias-da-apr">' +
+    "<thead><tr><th colspan=\"3\">DISTÂNCIAS MÍNIMAS DE SEGURANÇA</th></tr>" +
+    "<tr><th>CLASSE DE TENSÃO (kV)</th>" +
+    "<th>DISTÂNCIA MÍNIMA ZONA DE RISCO (m)</th><th>ZONA CONTROLADA (m)</th></tr></thead>" +
+    "<tbody>" + linhas.map(function (linha) {
+      return "<tr><td>" + escaparTexto(linha[0]) + "</td><td>" + linha[1] +
+        "</td><td>" + linha[2] + "</td></tr>";
+    }).join("") + "</tbody></table>" + desenhosDasZonasDaApr() + "</div>" +
+    '<div class="legenda-das-zonas-da-apr">' +
+    "<p>ZL = Zona livre</p>" +
+    "<p>ZC = Zona controlada, restrita a trabalhadores autorizados</p>" +
+    "<p>ZR = Zona de risco, restrita a trabalhadores autorizados e com a adoção " +
+    "de técnicas, instrumentos e equipamentos apropriados ao trabalho</p>" +
+    "<p>PE = Ponto da instalação energizado</p>" +
+    "<p>SI = Superfície isolante construída com material resistente e dotada de " +
+    "todos dispositivos de segurança</p></div>";
 }
 
 // Páginas da APR no modelo, frente e verso
 function paginasDaApr(analise, emBranco) {
-  var empresa = analise.empresa || "";
-  var nomesDaEquipe = String(analise.equipe || "").split("\n")
-    .map(function (nome) { return nome.trim(); }).filter(function (nome) { return nome; });
-  while (nomesDaEquipe.length < 6) nomesDaEquipe.push("");
-  var cabecalho = '<div class="documento-da-apr">' +
-    '<div class="titulo-da-apr"><h1>ANÁLISE PRELIMINAR DE RISCO (APR)</h1>' +
-    '<div class="numeros-da-apr"><b>APR nº:</b> ' +
-    (emBranco ? "________" : analise.numeroDaApr || "") +
-    "</div></div>" +
-    '<table class="dados-da-apr"><colgroup><col class="coluna-da-apr">' +
-    '<col class="coluna-da-apr"></colgroup><tbody>' +
-    '<tr><td colspan="2"><b>Empresa executante:</b> ' + escaparTexto(empresa) + "</td></tr>" +
-    "<tr><td><b>Data de início:</b> " +
-    (emBranco ? "____/____/________ às ____:____"
-      : escaparTexto(dataEHoraDaApr(analise, "dataDeInicio", "horaInicial"))) +
-    "</td><td><b>Data de fim:</b> " +
-    (emBranco ? "____/____/________ às ____:____"
-      : escaparTexto(dataEHoraDaApr(analise, "dataDeFim", "horaFinal"))) + "</td></tr>" +
-    '<tr><td colspan="2" class="atividade-da-apr">' +
-    "<b>Atividade/descrição resumida da tarefa:</b> " + escaparTexto(analise.atividade || "") +
+  function resposta(campo) { return emBranco ? "" : analise[campo] || ""; }
+  function valor(campo) { return emBranco ? "" : analise[campo] || ""; }
+  var envolvidos = emBranco ? [] : (Array.isArray(analise.envolvidos)
+    ? analise.envolvidos
+    : String(analise.equipe || "").split("\n")
+      .map(function (nome) { return { nome: nome.trim(), registro: "" }; })
+      .filter(function (envolvido) { return envolvido.nome; }));
+  while (envolvidos.length < 10) envolvidos.push({ nome: "", registro: "" });
+  var descricao = valor("descricaoDoServico") || valor("atividade");
+  var riscos = emBranco ? "" : analise.riscos || "";
+  var equipamentos = emBranco ? ""
+    : analise.equipamentosDeProtecao || analise.epis || "";
+  var paginaDaFrente = '<div class="documento-da-apr">' +
+    '<div class="empresa-da-apr">' + valorImpressoDaApr(valor("empresa")) + "</div>" +
+    '<div class="titulo-da-apr"><h1>APR - ANÁLISE PRELIMINAR DE RISCO' +
+    "<span>SUBESTAÇÕES E LINHAS DE TRANSMISSÃO</span></h1>" +
+    '<div class="numero-da-apr">' +
+    (emBranco ? "" : escaparTexto(analise.numeroDaApr || "")) + "</div></div>" +
+    '<table class="dados-da-apr"><tbody>' +
+    "<tr><td><b>Equipe de Trabalho:</b> " +
+    (resposta("equipeDeTrabalho") == "SE" ? "( X ) SE ( &nbsp; ) LT"
+      : resposta("equipeDeTrabalho") == "LT" ? "( &nbsp; ) SE ( X ) LT"
+      : "( &nbsp; ) SE ( &nbsp; ) LT") +
+    "</td><td><b>Nome da Obra:</b> " + valorImpressoDaApr(valor("nomeDaObra")) +
     "</td></tr>" +
-    "<tr><td><b>Setor/local:</b> " + escaparTexto(analise.local || "") +
-    "</td><td><b>Elaborador/responsável:</b> " + escaparTexto(analise.responsavel || "") +
-    "</td></tr></tbody></table>";
-  var paginaDaFrente = cabecalho +
-    faixaDaApr("Análise pessoal (individual e/ou equipe)") +
-    analisePessoalImpressaDaApr(analise, emBranco) +
-    '<p class="linha-da-apr"><b>Nº de emergência/ramal:</b> ' +
-    escaparTexto(analise.emergencia || "") + "</p>" +
-    faixaDaApr("Acessos a áreas restritas") +
-    '<p class="linha-da-apr">Acesso a área restrita? ' +
-    (analise.areaRestrita == "SIM" ? "☑ SIM ☐ NÃO" :
-      analise.areaRestrita == "NÃO" ? "☐ SIM ☑ NÃO" : "☐ SIM ☐ NÃO") + "</p>" +
-    gradeImpressaDaApr(acessosRestritosDaApr, emBranco ? "" : analise.acessosRestritos) +
-    faixaDaApr("Atividades que requerem PT (permissão de trabalho)") +
-    gradeImpressaDaApr(atividadesComPtDaApr, emBranco ? "" : analise.atividadesComPt) +
-    faixaDaApr("Riscos potenciais") +
-    gradeImpressaDaApr(riscosPotenciaisDaApr, emBranco ? "" : analise.riscos) +
+    '<tr><td colspan="2"><b>LOCAL - CIDADE-ESTADO:</b> ' +
+    valorImpressoDaApr(valor("local")) + "</td></tr>" +
+    "<tr><td><b>Data:</b> " +
+    (emBranco || !analise.data ? '<span class="linha-em-branco-da-apr"></span>'
+      : escaparTexto(formatarData(analise.data))) +
+    "</td><td><b>Horário Início da Atividade:</b> " +
+    valorImpressoDaApr(valor("horarioDeInicio")) + "</td></tr>" +
+    '<tr><td colspan="2"><b>Descrição do Serviço:</b> ' +
+    valorImpressoDaApr(descricao) + "</td></tr>" +
+    "</tbody></table>" +
+    faixaDaApr("PREPARAÇÃO PARA EXECUÇÃO DAS ATIVIDADES") +
+    perguntaImpressaDaApr("A APR é de Reanálise?", resposta("reanalise")) +
+    perguntaImpressaDaApr(
+      "1. Equipe conferiu o serviço a ser executado com o Responsável pelo Serviço?",
+      resposta("conferenciaDoServico")) +
+    perguntaImpressaDaApr(
+      "1.1 A condição de execução garante segurança aos envolvidos?",
+      resposta("condicaoDeExecucao")) +
+    perguntaImpressaDaApr(
+      "2. Condições das estruturas (condutores, postes, equipamentos, cruzetas, " +
+      "Pórticos, torres e ambiente de trabalho) foram avaliadas?",
+      resposta("condicoesDasEstruturas")) +
+    perguntaImpressaDaApr(
+      "3. A atividade e serviços serão realizados no SEP (Sistema Elétrico de Potência)",
+      resposta("sistemaEletricoDePotencia")) +
+    perguntaImpressaDaApr("4. Os riscos foram evidenciados? Se sim, quais?",
+      resposta("riscosEvidenciados")) +
+    gradeImpressaDaApr(riscosDaApr, riscos) +
+    perguntaImpressaDaApr("5. Uso dos Equipamentos de proteção? Se sim, quais?",
+      resposta("usoDosEquipamentos")) +
+    gradeImpressaDaApr(equipamentosDeProtecaoDaApr, equipamentos) +
+    '<p class="titulo-da-pergunta-impressa-da-apr">6. O veículo deve ser:</p>' +
+    perguntaImpressaDaApr("Aterrado", resposta("veiculoAterrado")) +
+    perguntaImpressaDaApr("Calçado", resposta("veiculoCalcado")) +
+    perguntaImpressaDaApr("Sinalizado com cones/cordas/fitas",
+      resposta("veiculoSinalizadoComCones")) +
+    perguntaImpressaDaApr("Sinalizado com Luz de Emergência",
+      resposta("veiculoSinalizadoComLuz")) +
+    perguntaImpressaDaApr(
+      "7. Os serviços requerem manobras ou bloqueios? Se sim, responda os itens 7.1 e 7.2",
+      resposta("manobrasOuBloqueios")) +
+    perguntaImpressaDaApr(
+      "7.1. Manobras e/ou bloqueio de equipamentos, chaves, etc. em campo?",
+      resposta("manobrasEmCampo")) +
+    '<p class="linha-impressa-da-apr">7.1.1. Nome do responsável pelo ' +
+    "impedimento em campo: " + valorImpressoDaApr(valor("responsavelPeloImpedimento")) +
+    "</p>" +
+    '<p class="linha-impressa-da-apr">7.1.2. Número do Documento de Liberação ' +
+    "de Serviço " + valorImpressoDaApr(valor("documentoDeLiberacao")) + "</p>" +
+    perguntaImpressaDaApr(
+      "7.2. Manobras e/ou bloqueios via telecomando pelo operador do Centro de Operações?",
+      resposta("manobrasViaTelecomando")) +
+    '<p class="linha-impressa-da-apr">7.2.1 Nome do Responsável do Centro de ' +
+    "Operações pela Manobras: " +
+    valorImpressoDaApr(valor("responsavelDoCentroDeOperacoes")) + "</p>" +
+    perguntaImpressaDaApr("7.3. A área de trabalho requer sinalização? Se sim, quais?",
+      resposta("areaRequerSinalizacao")) +
+    gradeImpressaDaApr(sinalizacoesDaApr, emBranco ? "" : analise.sinalizacoes) +
+    (valor("outrasSinalizacoes")
+      ? '<p class="linha-impressa-da-apr">Outros: ' +
+        escaparTexto(valor("outrasSinalizacoes")) + "</p>" : "") +
+    faixaDaApr("DESENVOLVIMENTO DA ANÁLISE DE EXECUÇÃO") +
+    perguntaImpressaDaApr(
+      "8. Todos estão se sentindo bem físico e mentalmente? " +
+      "Se não, providenciar substituição do colaborador",
+      resposta("todosBemFisicoEMentalmente")) +
+    perguntaImpressaDaApr(
+      "8.1. A equipe sabe qual o local de atendimento mais próximo em caso de emergência?",
+      resposta("localDeAtendimento")) +
+    perguntaImpressaDaApr("9. Este serviço requer uso de bastões isolante? Se sim, quais?",
+      resposta("usoDeBastoesIsolantes")) +
+    gradeImpressaDaApr(bastoesIsolantesDaApr,
+      emBranco ? "" : analise.bastoesIsolantes) +
+    (valor("outroBastao")
+      ? '<p class="linha-impressa-da-apr">Outro: ' +
+        escaparTexto(valor("outroBastao")) + "</p>" : "") +
+    perguntaImpressaDaApr(
+      "10. Necessário utilizar sistema de isolação (Coberturas, mantas, lençóis, tapumes, etc)",
+      resposta("sistemaDeIsolacao")) +
+    perguntaImpressaDaApr(
+      "11. Está sendo assegurada a distância de segurança, conforme NR-10?",
+      resposta("distanciaDeSeguranca")) +
+    '<p class="observacao-impressa-da-apr">Observação: Em caso de dúvidas, ' +
+    "conferir distâncias mínimas de segurança na tabela do verso.</p>" +
+    perguntaImpressaDaApr("13. Necessário realizar teste de ausência de tensão?",
+      resposta("testeDeAusenciaDeTensao")) +
+    perguntaImpressaDaApr("14. Necessário o uso de aterramento temporário?",
+      resposta("aterramentoTemporario")) +
+    perguntaImpressaDaApr(
+      "14.1 Quantos pontos serão necessários? " +
+      "(Anexar Croqui de Aterramento dos Pontos indicados no Unifilar)" +
+      (valor("quantidadeDePontos")
+        ? " Quantidade: " + escaparTexto(valor("quantidadeDePontos")) : ""),
+      resposta("pontosDeAterramento")) +
+    perguntaImpressaDaApr(
+      "15. Todos entenderam os requisitos de segurança mencionados acima?",
+      resposta("todosEntenderam")) +
     "</div>";
+  var procedimento = resposta("procedimentoEspecifico");
   var paginaDoVerso = '<div class="documento-da-apr">' +
-    faixaDaApr("EPIs/EPCs necessários") +
-    gradeImpressaDaApr(episNecessariosDaApr, emBranco ? "" : analise.epis) +
-    faixaDaApr("Medidas preventivas estabelecidas na APR") +
-    gradeImpressaDaApr(medidasPreventivasDaApr, emBranco ? "" : analise.medidas) +
-    '<p class="linha-da-apr"><b>Dever de recusa:</b> ' +
-    (analise.deverDeRecusa == "SIM" ? "☑ SIM ☐ NÃO" :
-      analise.deverDeRecusa == "NÃO" ? "☐ SIM ☑ NÃO" : "☐ SIM ☐ NÃO") +
-    " (se sim, preencher formulário)</p>" +
-    faixaDaApr("Pessoas liberadas para trabalhar") +
-    '<table class="tabela-da-apr"><thead><tr><th>Nome</th><th>Assinatura</th>' +
-    "<th>Observações</th></tr></thead><tbody>" +
-    nomesDaEquipe.map(function (nome) {
-      return "<tr><td>" + escaparTexto(nome) + "</td><td></td><td></td></tr>";
+    '<div class="empresa-da-apr">' + valorImpressoDaApr(valor("empresa")) + "</div>" +
+    perguntaImpressaDaApr("16. Houve necessidade de reavaliação das atividades?",
+      resposta("reavaliacaoDasAtividades")) +
+    '<p class="observacao-impressa-da-apr">Se sim, preencher nova APR – Análise ' +
+    "Preliminar de Risco – Reanalise e anexar esta APR ao processo.</p>" +
+    perguntaImpressaDaApr("17. Todos estão de acordo para execução dos serviços?",
+      resposta("todosDeAcordo")) +
+    perguntaImpressaDaApr(
+      "18. Atividade necessita de Guardião da Vida? Se sim informar o colaborador abaixo",
+      resposta("guardiaoDaVida")) +
+    '<p class="linha-impressa-da-apr">Nome: ' +
+    valorImpressoDaApr(valor("nomeDoGuardiaoDaVida")) + "</p>" +
+    '<div class="pergunta-impressa-da-apr"><span>19. Existe procedimento ' +
+    "específico para realização da Atividade? Se sim, quais?</span>" +
+    '<span class="respostas-impressas-da-apr">' +
+    (procedimento == "NA" ? "( X ) NA ( &nbsp; ) SIM ( &nbsp; ) NÃO"
+      : procedimento == "SIM" ? "( &nbsp; ) NA ( X ) SIM ( &nbsp; ) NÃO"
+      : procedimento == "NÃO" ? "( &nbsp; ) NA ( &nbsp; ) SIM ( X ) NÃO"
+      : "( &nbsp; ) NA ( &nbsp; ) SIM ( &nbsp; ) NÃO") + "</span></div>" +
+    '<p class="linha-impressa-da-apr">19.1 ' +
+    valorImpressoDaApr(valor("procedimentoUm")) + "</p>" +
+    '<p class="linha-impressa-da-apr">19.2 ' +
+    valorImpressoDaApr(valor("procedimentoDois")) + "</p>" +
+    '<div class="observacoes-impressas-da-apr"><b>Observações:</b>' +
+    "<p>1. Caso seja constatado evidência de riscos graves e eminentes para a " +
+    "segurança e saúde dos trabalhadores ou de pessoas, os colaboradores podem " +
+    "exercer o direito de recusa, sendo o fato comunicado com urgência à chefia " +
+    "imediata que providenciará as medidas cabíveis.</p>" +
+    "<p>2. Todas as medidas e distâncias mencionadas nesta APR se encontram na " +
+    "tabela abaixo, para esclarecimento de dúvidas.</p></div>" +
+    faixaDaApr("NOME DOS ENVOLVIDOS NO SERVIÇO") +
+    '<table class="tabela-da-apr tabela-dos-envolvidos-da-apr"><thead><tr>' +
+    "<th></th><th>NOME</th><th>Nº REGISTRO</th><th>VISTO</th></tr></thead><tbody>" +
+    envolvidos.slice(0, 10).map(function (envolvido, posicao) {
+      return "<tr><td>" + (posicao + 1) + "</td><td>" +
+        escaparTexto(envolvido.nome || "") + "</td><td>" +
+        escaparTexto(envolvido.registro || "") + "</td><td></td></tr>";
     }).join("") + "</tbody></table>" +
-    '<div class="assinaturas-da-apr">' +
-    '<div class="assinatura-da-apr"><div class="linha-da-assinatura-da-ordem">' +
-    escaparTexto(analise.lider || "") + "</div><small>Líder da tarefa</small></div>" +
-    '<div class="assinatura-da-apr"><div class="linha-da-assinatura-da-ordem">' +
-    escaparTexto(analise.supervisor || "") + "</div><small>Técnico de Segurança</small></div>" +
-    '<div class="assinatura-da-apr"><div class="linha-da-assinatura-da-ordem">' +
-    escaparTexto(analise.responsavelDoSetor || "") +
-    "</div><small>Engenheiro Responsável</small></div></div></div>";
+    faixaDaApr("RESPONSÁVEL PELA EXECUÇÃO DO SERVIÇO") +
+    '<table class="tabela-da-apr tabela-do-responsavel-da-apr"><thead><tr>' +
+    "<th>NOME</th><th>Nº REGISTRO</th><th>ASSINATURA</th></tr></thead><tbody>" +
+    "<tr><td>" + escaparTexto(valor("responsavel")) + "</td><td>" +
+    escaparTexto(valor("registroDoResponsavel")) +
+    "</td><td></td></tr></tbody></table>" +
+    '<p class="titulo-das-distancias-da-apr">Tabela de Distâncias Mínimas de ' +
+    "Segurança conforme NR-10</p>" +
+    tabelaDeDistanciasDaApr() +
+    "</div>";
   return [paginaDaFrente, paginaDoVerso];
 }
 
+// Gera frente e verso das APRs selecionadas, folha em pé
 function gerarAnalisesSelecionadas() {
   var selecionadas = selecionadosDaSeguranca("apr-selecionada", "analisesDeRisco");
   if (selecionadas.length == 0) return;
@@ -6889,13 +7606,14 @@ function gerarAnalisesSelecionadas() {
   selecionadas.forEach(function (analise) {
     paginasDaApr(analise, false).forEach(function (pagina) { paginas.push(pagina); });
   });
-  imprimirFolhasDaSeguranca("Análise Preliminar de Risco", paginas);
+  imprimirFolhasDaSeguranca("Análise Preliminar de Risco", paginas,
+    "impressao-da-apr");
 }
 
 // APR em branco no mesmo modelo, para preencher à mão
 function gerarPlanilhaEmBrancoDaApr() {
   imprimirFolhasDaSeguranca("Análise Preliminar de Risco",
-    paginasDaApr({}, true));
+    paginasDaApr({}, true), "impressao-da-apr");
 }
 
 // ===== Permissão de trabalho (PT) =====
@@ -7769,10 +8487,7 @@ function gerarDashboardDaCatEmPdf() {
     "<th>Descrição</th><th>Dias de afastamento</th><th>Situação</th>" +
     "<th>Responsável</th></tr></thead><tbody>" + linhasDasCats +
     "</tbody></table></body></html>";
-  var janela = window.open("", "_blank");
-  janela.document.write(html);
-  janela.document.close();
-  janela.print();
+  abrirJanelaDeImpressao(html);
 }
 
 function desenharTelaDeCat() {
@@ -7918,6 +8633,846 @@ function desenharTabelaDeDocumentosDaEmpresa() {
         '<td class="' + situacao.classe + '">' + situacao.rotulo + "</td>";
     }
   });
+}
+
+// ===== Check-list: checagem diária das ferramentas =====
+
+// Itens do cinto de segurança, como no modelo fotografado
+var itensDoCintoDeSeguranca = [
+  "O cinto encontra-se limpo, isento de óleo e graxa.",
+  "O cinto encontra-se completo, (não existe ausência de partes ou componentes).",
+  "O cinto está em perfeito estado de conservação sem partes deformadas, " +
+    "partidas, fendidas, frouxas e sem rompimento na costura.",
+  "As argolas estão em boas condições e sem trincas.",
+  "Os talabartes encontram-se em perfeito estado de conservação, sem " +
+    "cortes, fios rompidos, ilhós oxidados, ressecados ou corroídos por " +
+    "produto químico.",
+  "O mosquetão está travando corretamente.",
+  "Os ilhós e fivelas do cinto apresentam sem sinais de oxidação.",
+  "A trava do gancho encontra-se em perfeito estado. (Duplo travamento, " +
+    "molas oxidadas, trava quebradas, parte metálica oxidada).",
+  "O absorvedor de energia está em perfeito estado. (Sem rompimento na costura).",
+  "O número do CA está visível."
+];
+
+// Níveis da Pirâmide de Bird, do topo para a base
+var niveisDaPiramideDeBird = [
+  { chave: "graveOuFatal", nome: "Acidente Grave ou Fatal",
+    classe: "faixa-grave-da-piramide-de-bird" },
+  { chave: "comLesao", nome: "Acidentes com Lesão",
+    classe: "faixa-com-lesao-da-piramide-de-bird" },
+  { chave: "semLesao", nome: "Acidentes sem Lesão",
+    classe: "faixa-sem-lesao-da-piramide-de-bird" },
+  { chave: "quaseAcidente", nome: "Quase Acidentes/Incidentes",
+    classe: "faixa-quase-acidente-da-piramide-de-bird" }
+];
+
+// Números guardados de cada nível da pirâmide
+function valoresDaPiramideDeBird() {
+  var valores = lerJSONSeguro(
+    localStorage.getItem("piramideDeBird"), {}, "piramideDeBird");
+  return valores && typeof valores == "object" && !Array.isArray(valores)
+    ? valores : {};
+}
+
+// Tela da Pirâmide de Bird, com a pirâmide e os números editáveis
+function desenharTelaDaPiramideDeBird() {
+  var valores = valoresDaPiramideDeBird();
+  var maiorValor = Math.max.apply(null, niveisDaPiramideDeBird.map(
+    function (nivel) { return Number(valores[nivel.chave]) || 0; })
+    .concat([1]));
+  var faixas = niveisDaPiramideDeBird.map(function (nivel, posicao) {
+    var valor = Number(valores[nivel.chave]) || 0;
+    var larguraMinima = 22 + posicao * 13;
+    var largura = Math.max(larguraMinima, valor / maiorValor * 100);
+    return '<div class="faixa-da-piramide-de-bird ' + nivel.classe +
+      '" style="width:' + largura +
+      '%"><span class="numero-da-piramide-de-bird">' + valor +
+      "</span><span>" + nivel.nome + "</span></div>";
+  }).join("");
+  var campos = niveisDaPiramideDeBird.map(function (nivel) {
+    return '<label class="campo-de-dois">' + nivel.nome +
+      '<input type="number" min="0" value="' +
+      (Number(valores[nivel.chave]) || 0) +
+      '" onchange="salvarNivelDaPiramideDeBird(\'' + nivel.chave +
+      '\', this.value)"></label>';
+  }).join("");
+  return "<h1>Pirâmide de Bird</h1>" +
+    '<div class="piramide-de-bird">' + faixas + "</div>" +
+    '<div class="formulario-de-entrada formulario-da-seguranca">' + campos +
+    "</div><p>Altere os números e a pirâmide se desenha na hora.</p>";
+}
+
+// Guarda o número de um nível e redesenha a pirâmide
+function salvarNivelDaPiramideDeBird(chave, valorNovo) {
+  var valores = valoresDaPiramideDeBird();
+  valores[chave] = Math.max(Number(valorNovo) || 0, 0);
+  localStorage.setItem("piramideDeBird", JSON.stringify(valores));
+  desenharTela();
+}
+
+// Ferramentas do check-list, cada uma com seus itens de checagem
+function ferramentasDoCheckList() {
+  var ferramentas = lerJSONSeguro(
+    localStorage.getItem("ferramentasDoCheckList"), null,
+    "ferramentasDoCheckList");
+  if (!Array.isArray(ferramentas)) {
+    ferramentas = [{ nome: "Cinto de segurança",
+      itens: itensDoCintoDeSeguranca.slice() }];
+    salvarFerramentasDoCheckList(ferramentas);
+  }
+  return ferramentas;
+}
+
+function salvarFerramentasDoCheckList(ferramentas) {
+  localStorage.setItem("ferramentasDoCheckList", JSON.stringify(ferramentas));
+}
+
+// Folhas mensais do check-list, uma por ferramenta e mês
+function folhasDoCheckList() {
+  return carregarRegistrosDaSeguranca("checkListsDaSeguranca");
+}
+
+function salvarFolhasDoCheckList(folhas) {
+  salvarRegistrosDaSeguranca("checkListsDaSeguranca", folhas);
+}
+
+// Mês aberto na folha do check-list, no formato ano-mês
+function mesDoCheckList() {
+  if (!estado.mesDoCheckList) estado.mesDoCheckList = dataDeHoje().slice(0, 7);
+  return estado.mesDoCheckList;
+}
+
+// Ferramenta aberta no check-list, a primeira cadastrada por padrão
+function ferramentaAbertaDoCheckList() {
+  var ferramentas = ferramentasDoCheckList();
+  var aberta = ferramentas.filter(function (ferramenta) {
+    return normalizarTextoDoColaborador(ferramenta.nome) ==
+      normalizarTextoDoColaborador(estado.ferramentaDoCheckList);
+  })[0];
+  if (!aberta) aberta = ferramentas[0] || null;
+  if (aberta) estado.ferramentaDoCheckList = aberta.nome;
+  return aberta;
+}
+
+// Folha salva dessa ferramenta nesse mês, se já existir
+function folhaSalvaDoCheckList(nomeDaFerramenta, mes) {
+  return folhasDoCheckList().filter(function (folha) {
+    return normalizarTextoDoColaborador(folha.ferramenta) ==
+      normalizarTextoDoColaborador(nomeDaFerramenta) && folha.mes == mes;
+  })[0] || null;
+}
+
+// Folha do mês aberta, criando com os itens atuais da ferramenta
+function folhaAbertaDoCheckList(criarSeNaoExistir) {
+  var ferramenta = ferramentaAbertaDoCheckList();
+  if (!ferramenta) return null;
+  var mes = mesDoCheckList();
+  var folhas = folhasDoCheckList();
+  var folha = folhas.filter(function (atual) {
+    return normalizarTextoDoColaborador(atual.ferramenta) ==
+      normalizarTextoDoColaborador(ferramenta.nome) && atual.mes == mes;
+  })[0];
+  if (!folha && criarSeNaoExistir) {
+    folha = { ferramenta: ferramenta.nome, mes: mes,
+      itens: (ferramenta.itens || []).slice(),
+      lacres: {}, operadores: {}, marcacoes: {},
+      vistoDoLider: "", vistoDaSeguranca: "",
+      dataEHora: new Date().toISOString() };
+    folhas.push(folha);
+    salvarFolhasDoCheckList(folhas);
+  }
+  return folha || null;
+}
+
+// Grava a folha aberta de volta na lista de folhas salvas
+function gravarFolhaDoCheckList(folha) {
+  var folhas = folhasDoCheckList();
+  var posicao = folhas.findIndex(function (atual) {
+    return normalizarTextoDoColaborador(atual.ferramenta) ==
+      normalizarTextoDoColaborador(folha.ferramenta) &&
+      atual.mes == folha.mes;
+  });
+  if (posicao == -1) folhas.push(folha);
+  else folhas[posicao] = folha;
+  salvarFolhasDoCheckList(folhas);
+}
+
+// Dias reais do mês aberto, para a grade não inventar dia
+function diasDoMesDoCheckList(mes) {
+  return new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)
+    .getDate();
+}
+
+// Nome do mês por extenso, como dezembro de 2026
+function nomeDoMesDoCheckList(mes) {
+  var nomes = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  return nomes[Number(mes.slice(5, 7)) - 1] + " de " + mes.slice(0, 4);
+}
+
+// Quantas marcações NC uma folha tem
+function naoConformesDaFolhaDoCheckList(folha) {
+  return Object.values(folha.marcacoes || {}).filter(function (marcacao) {
+    return marcacao == "NC";
+  }).length;
+}
+
+// Dias com alguma marcação, lacre ou operador nessa folha
+function diasMarcadosDaFolhaDoCheckList(folha) {
+  var dias = {};
+  Object.keys(folha.marcacoes || {}).forEach(function (chave) {
+    dias[chave.split("|")[1]] = true;
+  });
+  Object.keys(folha.lacres || {}).forEach(function (dia) {
+    if (folha.lacres[dia]) dias[dia] = true;
+  });
+  Object.keys(folha.operadores || {}).forEach(function (dia) {
+    if (folha.operadores[dia]) dias[dia] = true;
+  });
+  return Object.keys(dias).length;
+}
+
+// Operadores que assinaram a folha, sem repetir nome
+function operadoresDaFolhaDoCheckList(folha) {
+  var nomes = [];
+  Object.values(folha.operadores || {}).forEach(function (nome) {
+    var texto = String(nome || "").trim();
+    if (texto && !nomes.some(function (existente) {
+      return normalizarTextoDoColaborador(existente) ==
+        normalizarTextoDoColaborador(texto);
+    })) nomes.push(texto);
+  });
+  return nomes;
+}
+
+// Colunas da tabela de check-lists salvos
+function colunasDosCheckLists() {
+  return [
+    colunaDeTextoDaSeguranca("ferramenta", "Ferramenta"),
+    { campo: "mes", nome: "Mês/Ano",
+      valorDoFiltro: function (linha) {
+        return nomeDoMesDoCheckList(linha.registro.mes);
+      },
+      valorDaOrdenacao: function (linha) { return linha.registro.mes; } },
+    { campo: "diasMarcados", nome: "Dias marcados",
+      valorDoFiltro: function (linha) {
+        return String(diasMarcadosDaFolhaDoCheckList(linha.registro));
+      },
+      valorDaOrdenacao: function (linha) {
+        return diasMarcadosDaFolhaDoCheckList(linha.registro);
+      } },
+    { campo: "naoConformes", nome: "NCs",
+      valorDoFiltro: function (linha) {
+        return String(naoConformesDaFolhaDoCheckList(linha.registro));
+      },
+      valorDaOrdenacao: function (linha) {
+        return naoConformesDaFolhaDoCheckList(linha.registro);
+      } },
+    { campo: "operadores", nome: "Operadores",
+      valorDoFiltro: function (linha) {
+        return operadoresDaFolhaDoCheckList(linha.registro).join(", ");
+      },
+      valorDaOrdenacao: function (linha) {
+        return operadoresDaFolhaDoCheckList(linha.registro).join(", ");
+      } }
+  ];
+}
+
+// Seletores próprios de mês e ano da folha, com anos futuros também
+function seletoresDoMesDoCheckList(mes) {
+  var nomesDosMeses = ["janeiro", "fevereiro", "março", "abril", "maio",
+    "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var anoEscolhido = Number(mes.slice(0, 4));
+  var mesEscolhido = Number(mes.slice(5, 7));
+  var opcoesDosMeses = nomesDosMeses.map(function (nomeDoMes, posicao) {
+    var numeroDoMes = posicao + 1;
+    return '<option value="' + numeroDoMes + '"' +
+      (numeroDoMes == mesEscolhido ? " selected" : "") + ">" +
+      nomeDoMes + "</option>";
+  }).join("");
+  var anoAtual = new Date().getFullYear();
+  var opcoesDosAnos = "";
+  for (var ano = anoAtual - 5; ano <= anoAtual + 5; ano++) {
+    opcoesDosAnos += '<option value="' + ano + '"' +
+      (ano == anoEscolhido ? " selected" : "") + ">" + ano + "</option>";
+  }
+  return '<label class="campo-de-dois">Mês da folha' +
+    '<span class="seletores-do-mes-da-grade">' +
+    '<select id="campo-mes-do-check-list" ' +
+    'onchange="trocarMesEAnoDoCheckList()">' + opcoesDosMeses + "</select>" +
+    '<select id="campo-ano-do-check-list" ' +
+    'onchange="trocarMesEAnoDoCheckList()">' + opcoesDosAnos +
+    "</select></span></label>";
+}
+
+// Troca o mês da folha juntando mês e ano escolhidos
+function trocarMesEAnoDoCheckList() {
+  var mes = document.getElementById("campo-mes-do-check-list").value;
+  var ano = document.getElementById("campo-ano-do-check-list").value;
+  estado.mesDoCheckList = ano + "-" + String(mes).padStart(2, "0");
+  desenharTela();
+}
+
+// Abre a folha de outra ferramenta cadastrada
+function trocarFerramentaDoCheckList() {
+  estado.ferramentaDoCheckList =
+    document.getElementById("campo-ferramenta-aberta-do-check-list").value;
+  desenharTela();
+}
+
+// Sugestões de ferramentas que começam com o texto digitado
+function mostrarSugestoesDaFerramentaDoCheckList() {
+  var campo = document.getElementById("campo-nova-ferramenta-do-check-list");
+  var lista = document.getElementById(
+    "campo-nova-ferramenta-do-check-list-sugestoes");
+  if (!campo || !lista) return;
+  var texto = normalizarTextoDoColaborador(campo.value);
+  var sugestoes = texto ? ferramentasDoCheckList().filter(function (ferramenta) {
+    return normalizarTextoDoColaborador(ferramenta.nome).startsWith(texto);
+  }).slice(0, 10) : [];
+  if (sugestoes.length == 0) {
+    lista.innerHTML = "";
+    lista.classList.add("escondido");
+    return;
+  }
+  lista.innerHTML = sugestoes.map(function (ferramenta) {
+    return '<button type="button" onmousedown="event.preventDefault(); ' +
+      "escolherSugestaoDaFerramentaDoCheckList('" +
+      encodeURIComponent(ferramenta.nome).replace(/'/g, "%27") + '\')">' +
+      escaparTexto(ferramenta.nome) + "</button>";
+  }).join("");
+  lista.classList.remove("escondido");
+}
+
+// Clicar na sugestão abre a ferramenta e fecha a lista
+function escolherSugestaoDaFerramentaDoCheckList(nome) {
+  estado.ferramentaDoCheckList = decodeURIComponent(nome);
+  desenharTela();
+}
+
+// Cadastra ferramenta nova, sem itens, para escrever os dela
+function adicionarFerramentaDoCheckList() {
+  var nome = textoDoCampoDaSeguranca("campo-nova-ferramenta-do-check-list");
+  if (!nome) { alert("Informe o nome da ferramenta."); return; }
+  var ferramentas = ferramentasDoCheckList();
+  var existente = ferramentas.filter(function (ferramenta) {
+    return normalizarTextoDoColaborador(ferramenta.nome) ==
+      normalizarTextoDoColaborador(nome);
+  })[0];
+  if (!existente) {
+    ferramentas.push({ nome: nome, itens: [] });
+    salvarFerramentasDoCheckList(ferramentas);
+  }
+  estado.ferramentaDoCheckList = existente ? existente.nome : nome;
+  desenharTela();
+}
+
+// Remove a ferramenta aberta do cadastro, as folhas salvas ficam
+function removerFerramentaDoCheckList() {
+  var ferramenta = ferramentaAbertaDoCheckList();
+  if (!ferramenta) return;
+  if (!confirm("Remover " + ferramenta.nome +
+      " do cadastro? As folhas já salvas continuam.")) return;
+  salvarFerramentasDoCheckList(ferramentasDoCheckList()
+    .filter(function (atual) { return atual.nome != ferramenta.nome; }));
+  estado.ferramentaDoCheckList = "";
+  desenharTela();
+}
+
+// Adiciona item de checagem à ferramenta aberta
+function adicionarItemDoCheckList() {
+  var ferramenta = ferramentaAbertaDoCheckList();
+  var item = textoDoCampoDaSeguranca("campo-item-do-check-list");
+  if (!ferramenta) { alert("Cadastre uma ferramenta primeiro."); return; }
+  if (!item) { alert("Informe o item de checagem."); return; }
+  var ferramentas = ferramentasDoCheckList();
+  var cadastro = ferramentas.filter(function (atual) {
+    return atual.nome == ferramenta.nome;
+  })[0];
+  cadastro.itens = cadastro.itens || [];
+  if (!cadastro.itens.some(function (existente) {
+    return normalizarTextoDoColaborador(existente) ==
+      normalizarTextoDoColaborador(item);
+  })) cadastro.itens.push(item);
+  salvarFerramentasDoCheckList(ferramentas);
+  desenharTela();
+}
+
+// Remove item de checagem da ferramenta aberta, pelo texto ou posição
+function removerItemDoCheckList(posicao) {
+  var ferramenta = ferramentaAbertaDoCheckList();
+  if (!ferramenta) return;
+  var ferramentas = ferramentasDoCheckList();
+  var cadastro = ferramentas.filter(function (atual) {
+    return atual.nome == ferramenta.nome;
+  })[0];
+  cadastro.itens = cadastro.itens || [];
+  if (typeof posicao == "number") {
+    cadastro.itens.splice(posicao, 1);
+  } else {
+    var item = textoDoCampoDaSeguranca("campo-item-do-check-list");
+    if (!item) { alert("Informe o item de checagem para remover."); return; }
+    cadastro.itens = cadastro.itens.filter(function (existente) {
+      return normalizarTextoDoColaborador(existente) !=
+        normalizarTextoDoColaborador(item);
+    });
+  }
+  salvarFerramentasDoCheckList(ferramentas);
+  desenharTela();
+}
+
+// Classe da célula conforme a marcação do dia
+function classeDaMarcacaoDoCheckList(marcacao) {
+  if (marcacao == "C") return " marcacao-conforme";
+  if (marcacao == "NC") return " marcacao-nao-conforme";
+  if (marcacao == "NA") return " marcacao-nao-se-aplica";
+  return "";
+}
+
+// Grade do mês: itens por dia, lacre e operador, como no papel
+function desenharGradeDoCheckList(ferramenta, folha, mes) {
+  var diasNoMes = diasDoMesDoCheckList(mes);
+  var itens = folha ? (folha.itens || []) : (ferramenta.itens || []);
+  var lacres = folha ? (folha.lacres || {}) : {};
+  var operadores = folha ? (folha.operadores || {}) : {};
+  var marcacoes = folha ? (folha.marcacoes || {}) : {};
+  var ano = Number(mes.slice(0, 4)), numeroDoMes = Number(mes.slice(5, 7));
+  function ehFimDeSemana(dia) {
+    var diaDaSemana = new Date(ano, numeroDoMes - 1, dia).getDay();
+    return diaDaSemana == 0 || diaDaSemana == 6;
+  }
+  var cabecalhoDosDias = "";
+  var celulasDoLacre = "";
+  var celulasDoOperador = "";
+  var celulasDaAssinatura = "";
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    var classeDoDia = ehFimDeSemana(dia) ? ' class="fim-de-semana-do-check-list"' : "";
+    cabecalhoDosDias += "<th" + classeDoDia + ">" + dia + "</th>";
+    celulasDoLacre += "<td" + classeDoDia + ">" +
+      '<input class="campo-do-lacre-do-check-list" value="' +
+      atributoSeguro(lacres[dia] || "") + '" autocomplete="off" ' +
+      'aria-label="Número do lacre do dia ' + dia + '" ' +
+      'onchange="salvarLacreDoCheckList(' + dia + ', this)"></td>';
+    celulasDoOperador += "<td" + classeDoDia + ">" +
+      '<input class="campo-do-operador-do-check-list" value="' +
+      atributoSeguro(operadores[dia] || "") + '" autocomplete="off" ' +
+      'list="operadores-conhecidos-do-check-list" ' +
+      'aria-label="Nome do operador do dia ' + dia + '" ' +
+      'onchange="salvarOperadorDoCheckList(' + dia + ', this)"></td>';
+    celulasDaAssinatura += "<td" + classeDoDia + "></td>";
+  }
+  var linhasDosItens = itens.map(function (item, posicaoDoItem) {
+    var celulas = "";
+    for (var diaAtual = 1; diaAtual <= diasNoMes; diaAtual++) {
+      var marcacao = marcacoes[posicaoDoItem + "|" + diaAtual] || "";
+      celulas += "<td" + (ehFimDeSemana(diaAtual) ?
+        ' class="fim-de-semana-do-check-list"' : "") + ">" +
+        '<button type="button" class="celula-do-dia-do-check-list' +
+        classeDaMarcacaoDoCheckList(marcacao) + '" ' +
+        'aria-label="Item ' + (posicaoDoItem + 1) + ", dia " + diaAtual + '" ' +
+        'onclick="alternarMarcacaoDoCheckList(this, ' + posicaoDoItem +
+        ", " + diaAtual + ')">' + marcacao + "</button></td>";
+    }
+    return "<tr><td class=\"coluna-fixa-do-item-do-check-list\">" +
+      (posicaoDoItem + 1) + "</td>" +
+      '<td class="coluna-fixa-da-descricao-do-check-list">' +
+      escaparTexto(item) + "</td>" +
+      '<td class="coluna-fixa-do-periodo-do-check-list">DIÁRIO</td>' +
+      celulas + "</tr>";
+  }).join("");
+  var opcoesDosOperadores = responsaveisConhecidosDaSeguranca()
+    .map(function (nome) {
+      return '<option value="' + atributoSeguro(nome) + '">';
+    }).join("");
+  return '<datalist id="operadores-conhecidos-do-check-list">' +
+    opcoesDosOperadores + "</datalist>" +
+    '<div class="rolagem-da-tabela rolagem-do-check-list">' +
+    '<table class="grade-do-check-list"><thead>' +
+    '<tr><th class="coluna-fixa-do-item-do-check-list" colspan="3">' +
+    "NÚMERO DO LACRE / IDENTIFICAÇÃO</th>" + cabecalhoDosDias + "</tr>" +
+    '<tr class="linha-do-lacre-do-check-list">' +
+    '<td class="coluna-fixa-do-item-do-check-list" colspan="3"></td>' +
+    celulasDoLacre + "</tr>" +
+    '<tr><th class="coluna-fixa-do-item-do-check-list">ITEM</th>' +
+    '<th class="coluna-fixa-da-descricao-do-check-list">ITENS PARA CHECAR</th>' +
+    '<th class="coluna-fixa-do-periodo-do-check-list">PERÍODO</th>' +
+    cabecalhoDosDias + "</tr></thead><tbody>" + linhasDosItens +
+    '<tr class="linha-do-operador-do-check-list">' +
+    '<td class="coluna-fixa-do-item-do-check-list" colspan="3">' +
+    "ASSINATURA DO OPERADOR</td>" + celulasDaAssinatura + "</tr>" +
+    '<tr class="linha-do-operador-do-check-list">' +
+    '<td class="coluna-fixa-do-item-do-check-list" colspan="3">' +
+    "NOME DO OPERADOR</td>" + celulasDoOperador + "</tr>" +
+    "</tbody></table></div>";
+}
+
+// Atualiza o cartão de NCs do mês sem redesenhar a tela
+function atualizarResumoDoCheckList() {
+  var mesAtual = dataDeHoje().slice(0, 7);
+  var folhasDoMes = folhasDoCheckList().filter(function (folha) {
+    return folha.mes == mesAtual;
+  });
+  var valores = document.querySelectorAll(
+    "#resumo-do-check-list .cartao-de-resumo b");
+  if (valores.length >= 3) {
+    valores[1].textContent = folhasDoMes.length;
+    valores[2].textContent = folhasDoMes.reduce(function (total, folha) {
+      return total + naoConformesDaFolhaDoCheckList(folha);
+    }, 0);
+  }
+}
+
+// Clicar na célula alterna vazio, C, NC, NA, vazio, guardando na hora
+function alternarMarcacaoDoCheckList(botao, posicaoDoItem, dia) {
+  var folha = folhaAbertaDoCheckList(true);
+  if (!folha) return;
+  var chave = posicaoDoItem + "|" + dia;
+  var ordem = ["", "C", "NC", "NA"];
+  var proxima = ordem[(ordem.indexOf(folha.marcacoes[chave] || "") + 1) % 4];
+  if (proxima) folha.marcacoes[chave] = proxima;
+  else delete folha.marcacoes[chave];
+  gravarFolhaDoCheckList(folha);
+  botao.textContent = proxima;
+  botao.className = "celula-do-dia-do-check-list" +
+    classeDaMarcacaoDoCheckList(proxima);
+  atualizarResumoDoCheckList();
+}
+
+// Número do lacre do dia, guardado ao sair do campo
+function salvarLacreDoCheckList(dia, campo) {
+  var folha = folhaAbertaDoCheckList(true);
+  if (!folha) return;
+  if (campo.value.trim()) folha.lacres[dia] = campo.value.trim();
+  else delete folha.lacres[dia];
+  gravarFolhaDoCheckList(folha);
+}
+
+// Nome do operador do dia, guardado ao sair do campo
+function salvarOperadorDoCheckList(dia, campo) {
+  var folha = folhaAbertaDoCheckList(true);
+  if (!folha) return;
+  if (campo.value.trim()) folha.operadores[dia] = campo.value.trim();
+  else delete folha.operadores[dia];
+  gravarFolhaDoCheckList(folha);
+}
+
+// Visto semanal do líder/encarregado ou da segurança contratante
+function salvarVistoDoCheckList(campoDaFolha, campo) {
+  var folha = folhaAbertaDoCheckList(true);
+  if (!folha) return;
+  folha[campoDaFolha] = campo.value.trim();
+  gravarFolhaDoCheckList(folha);
+}
+
+// Abre uma folha salva da tabela, na ferramenta e no mês dela
+function abrirCheckListSalvo(posicao) {
+  var folha = folhasDoCheckList()[posicao];
+  if (!folha) return;
+  estado.ferramentaDoCheckList = folha.ferramenta;
+  estado.mesDoCheckList = folha.mes;
+  desenharTela();
+  window.scrollTo(0, 0);
+}
+
+// Tabela de check-lists salvos, com abrir, gerar, exportar e apagar
+function desenharTabelaDosCheckLists() {
+  return desenharTabelaDaSeguranca({
+    tabela: "checkListsSeguranca",
+    titulo: "Check-lists salvos",
+    registros: folhasDoCheckList(),
+    colunas: colunasDosCheckLists(),
+    classeDeSelecao: "check-list-selecionado",
+    idDoBotaoGerar: "botao-gerar-do-check-list",
+    rotuloDoBotaoGerar: "Gerar check-list",
+    aoGerar: "gerarCheckListsSelecionados()",
+    aoApagar: "apagarRegistrosDaSeguranca('check-list-selecionado', " +
+      "'checkListsDaSeguranca', 'um check-list', 'check-lists')",
+    mensagemVazia: "Nenhum check-list salvo ainda. Marque um dia na grade " +
+      "para a folha do mês nascer.",
+    celulas: function (folha) {
+      return "<td>" + escaparTexto(folha.ferramenta) + "</td>" +
+        "<td>" + escaparTexto(nomeDoMesDoCheckList(folha.mes)) + "</td>" +
+        '<td class="celula-de-quantidade">' +
+        diasMarcadosDaFolhaDoCheckList(folha) + "</td>" +
+        '<td class="celula-de-quantidade">' +
+        naoConformesDaFolhaDoCheckList(folha) + "</td>" +
+        "<td>" + escaparTexto(
+          operadoresDaFolhaDoCheckList(folha).join(", ")) + "</td>";
+    },
+    acoesDaLinha: function (folha, posicao) {
+      return '<button class="botao-exportar" onclick="abrirCheckListSalvo(' +
+        posicao + ')">Abrir</button>';
+    }
+  });
+}
+
+// Título da folha impressa, acompanhando a ferramenta escolhida
+function tituloDoCheckList(nomeDaFerramenta) {
+  return "CHECK - LIST — " + String(nomeDaFerramenta || "").toUpperCase();
+}
+
+// Folha impressa do check-list, deitada e igual ao papel
+function paginaDoCheckList(folha, emBranco) {
+  var ferramenta = ferramentaAbertaDoCheckList();
+  var nomeDaFerramenta = folha && folha.ferramenta
+    ? folha.ferramenta : (ferramenta ? ferramenta.nome : "");
+  var mes = folha && folha.mes ? folha.mes : mesDoCheckList();
+  var diasNoMes = emBranco ? 31 : diasDoMesDoCheckList(mes);
+  var itens = folha && folha.itens ? folha.itens
+    : (ferramenta ? (ferramenta.itens || []) : []);
+  var lacres = !emBranco && folha ? (folha.lacres || {}) : {};
+  var operadores = !emBranco && folha ? (folha.operadores || {}) : {};
+  var marcacoes = !emBranco && folha ? (folha.marcacoes || {}) : {};
+  var larguraDoDia = (63 / diasNoMes).toFixed(2);
+  var colunas = '<col style="width:3%"><col style="width:25%">' +
+    '<col style="width:6%">';
+  for (var coluna = 0; coluna < diasNoMes; coluna++) {
+    colunas += '<col style="width:' + larguraDoDia + '%">';
+  }
+  var cabecalhoDosDias = "";
+  var celulasDoLacre = "";
+  var celulasDoOperador = "";
+  var celulasDaAssinatura = "";
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    cabecalhoDosDias += "<th>" + dia + "</th>";
+    celulasDoLacre += '<td class="lacre-impresso-do-check-list">' +
+      escaparTexto(lacres[dia] || "") + "</td>";
+    celulasDoOperador += '<td class="operador-impresso-do-check-list">' +
+      escaparTexto(operadores[dia] || "") + "</td>";
+    celulasDaAssinatura += "<td></td>";
+  }
+  var linhasDosItens = itens.map(function (item, posicaoDoItem) {
+    var celulas = "";
+    for (var diaAtual = 1; diaAtual <= diasNoMes; diaAtual++) {
+      celulas += "<td>" +
+        escaparTexto(marcacoes[posicaoDoItem + "|" + diaAtual] || "") +
+        "</td>";
+    }
+    return "<tr><td>" + (posicaoDoItem + 1) + "</td>" +
+      '<td class="item-impresso-do-check-list">' + escaparTexto(item) +
+      "</td><td>DIÁRIO</td>" + celulas + "</tr>";
+  }).join("");
+  if (!linhasDosItens) {
+    linhasDosItens = '<tr><td></td><td class="item-impresso-do-check-list">' +
+      "</td><td></td>" + celulasDaAssinatura + "</tr>";
+  }
+  return '<div class="documento-do-check-list">' +
+    '<table class="cabecalho-impresso-do-check-list"><tbody><tr>' +
+    '<td class="empresa-impressa-do-check-list"></td>' +
+    '<td class="titulo-impresso-do-check-list">' +
+    escaparTexto(tituloDoCheckList(nomeDaFerramenta)) +
+    "<small>" + escaparTexto(nomeDoMesDoCheckList(mes)
+      .replace(/^./, function (letra) { return letra.toUpperCase(); })) +
+    "</small></td>" +
+    '<td class="epis-impressos-do-check-list">' +
+    "<b>USO OBRIGATÓRIO DE EPIs</b><br>Capacete de segurança<br>" +
+    "Protetor auricular<br>Óculos de segurança<br>Calçado de segurança<br>" +
+    "Luva de segurança<br>Cinto de segurança contra queda</td>" +
+    "</tr></tbody></table>" +
+    '<table class="grade-impressa-do-check-list"><colgroup>' + colunas +
+    "</colgroup><thead>" +
+    '<tr><th colspan="3">NÚMERO DO LACRE / IDENTIFICAÇÃO</th>' +
+    cabecalhoDosDias + "</tr>" +
+    '<tr class="linha-impressa-do-lacre"><td colspan="3"></td>' +
+    celulasDoLacre + "</tr>" +
+    "<tr><th>ITEM</th><th>ITENS PARA CHECAR</th><th>PERÍODO</th>" +
+    cabecalhoDosDias + "</tr></thead><tbody>" + linhasDosItens +
+    '<tr class="linha-impressa-do-operador"><td colspan="3">' +
+    "ASSINATURA DO OPERADOR</td>" + celulasDaAssinatura + "</tr>" +
+    '<tr class="linha-impressa-do-operador"><td colspan="3">' +
+    "NOME DO OPERADOR</td>" + celulasDoOperador + "</tr>" +
+    "</tbody></table>" +
+    '<table class="vistos-impressos-do-check-list"><tbody>' +
+    "<tr><td>VISTO &gt;&gt;&gt; LÍDER / ENCARREGADO</td><td>SEMANAL</td>" +
+    '<td class="assinatura-impressa-do-visto">' +
+    escaparTexto(!emBranco && folha ? folha.vistoDoLider || "" : "") +
+    "</td></tr>" +
+    "<tr><td>VISTO SEGURANÇA DO TRABALHO CONTRATANTE</td><td>SEMANAL</td>" +
+    '<td class="assinatura-impressa-do-visto">' +
+    escaparTexto(!emBranco && folha ? folha.vistoDaSeguranca || "" : "") +
+    "</td></tr></tbody></table>" +
+    '<p class="observacao-impressa-do-check-list">OBS: ESTE CHECK - LIST ' +
+    "DEVE SER PREENCHIDO PELO OPERADOR ANTES DE INICIAR A PRODUÇÃO E " +
+    "VISTADO PELO ENCARREGADO DA ÁREA.</p>" +
+    '<p class="legenda-impressa-do-check-list">LEGENDA: C = CONFORME - ' +
+    "NC = NÃO CONFORME - NA = NÃO SE APLICA</p></div>";
+}
+
+// Imprime a folha do mês aberta, preenchida como está na grade
+function imprimirFolhaDoCheckList() {
+  var folha = folhaAbertaDoCheckList(false);
+  imprimirFolhasDaSeguranca("Check-list", [paginaDoCheckList(folha, false)],
+    "impressao-do-check-list");
+}
+
+// Check-list em branco da ferramenta aberta, para preencher à mão
+function gerarCheckListEmBranco() {
+  imprimirFolhasDaSeguranca("Check-list", [paginaDoCheckList(null, true)],
+    "impressao-do-check-list");
+}
+
+// Imprime os check-lists selecionados na tabela, um por folha
+function gerarCheckListsSelecionados() {
+  var selecionados = selecionadosDaSeguranca("check-list-selecionado",
+    "checkListsDaSeguranca");
+  if (selecionados.length == 0) return;
+  imprimirFolhasDaSeguranca("Check-list",
+    selecionados.map(function (folha) {
+      return paginaDoCheckList(folha, false);
+    }), "impressao-do-check-list");
+}
+
+// Exporta a grade do mês em Excel, itens por dia
+function exportarGradeDoCheckListParaExcel() {
+  var ferramenta = ferramentaAbertaDoCheckList();
+  if (!ferramenta) return;
+  var mes = mesDoCheckList();
+  var folha = folhaAbertaDoCheckList(false);
+  var diasNoMes = diasDoMesDoCheckList(mes);
+  var itens = folha ? (folha.itens || []) : (ferramenta.itens || []);
+  var cabecalho = ["ITEM", "ITENS PARA CHECAR", "PERÍODO"];
+  var linhaDoLacre = ["", "NÚMERO DO LACRE / IDENTIFICAÇÃO", ""];
+  var linhaDoOperador = ["", "NOME DO OPERADOR", ""];
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    cabecalho.push(dia);
+    linhaDoLacre.push(folha && folha.lacres && folha.lacres[dia]
+      ? { texto: folha.lacres[dia] } : "");
+    linhaDoOperador.push(folha && folha.operadores
+      ? folha.operadores[dia] || "" : "");
+  }
+  var linhas = [cabecalho, linhaDoLacre];
+  itens.forEach(function (item, posicaoDoItem) {
+    var linha = [posicaoDoItem + 1, item, "DIÁRIO"];
+    for (var diaAtual = 1; diaAtual <= diasNoMes; diaAtual++) {
+      linha.push(folha && folha.marcacoes
+        ? folha.marcacoes[posicaoDoItem + "|" + diaAtual] || "" : "");
+    }
+    linhas.push(linha);
+  });
+  linhas.push(linhaDoOperador);
+  linhas.push(["", "VISTO LÍDER / ENCARREGADO", "SEMANAL",
+    folha ? folha.vistoDoLider || "" : ""]);
+  linhas.push(["", "VISTO SEGURANÇA DO TRABALHO CONTRATANTE", "SEMANAL",
+    folha ? folha.vistoDaSeguranca || "" : ""]);
+  var arquivo = montarArquivoExcel(
+    "Check-list " + ferramenta.nome, linhas);
+  var ligacao = document.createElement("a");
+  ligacao.href = URL.createObjectURL(arquivo);
+  ligacao.download = "check-list-" + mes + ".xlsx";
+  ligacao.click();
+  URL.revokeObjectURL(ligacao.href);
+}
+
+// Tela do check-list: cadastro, folha do mês e folhas salvas
+function desenharTelaDeCheckList() {
+  var ferramentas = ferramentasDoCheckList();
+  var ferramenta = ferramentaAbertaDoCheckList();
+  var mes = mesDoCheckList();
+  var folha = ferramenta ? folhaSalvaDoCheckList(ferramenta.nome, mes) : null;
+  var mesAtual = dataDeHoje().slice(0, 7);
+  var folhasDoMesAtual = folhasDoCheckList().filter(function (atual) {
+    return atual.mes == mesAtual;
+  });
+  var opcoesDasFerramentas = ferramentas.map(function (atual) {
+    return '<option value="' + atributoSeguro(atual.nome) + '"' +
+      (ferramenta && atual.nome == ferramenta.nome ? " selected" : "") +
+      ">" + escaparTexto(atual.nome) + "</option>";
+  }).join("");
+  var listaDosItens = ferramenta && (ferramenta.itens || []).length
+    ? '<ol class="lista-dos-itens-do-check-list">' +
+      ferramenta.itens.map(function (item, posicao) {
+        return "<li><span>" + escaparTexto(item) + "</span>" +
+          '<button type="button" class="botao-remover-item-do-check-list" ' +
+          'aria-label="Remover item ' + (posicao + 1) + '" ' +
+          'onclick="removerItemDoCheckList(' + posicao + ')">×</button></li>';
+      }).join("") + "</ol>"
+    : '<div class="estado-vazio">Essa ferramenta ainda não tem itens de ' +
+      "checagem. Escreva os itens dela acima.</div>";
+  var itensDaFolhaDiferem = folha && ferramenta &&
+    JSON.stringify(folha.itens || []) !=
+      JSON.stringify(ferramenta.itens || []);
+  return "<h1>Check-list</h1>" +
+    '<div id="resumo-do-check-list">' + desenharResumoDaSeguranca([
+      { rotulo: "Ferramentas cadastradas", valor: ferramentas.length },
+      { rotulo: "Check-lists neste mês", valor: folhasDoMesAtual.length },
+      { rotulo: "NCs neste mês",
+        valor: folhasDoMesAtual.reduce(function (total, atual) {
+          return total + naoConformesDaFolhaDoCheckList(atual);
+        }, 0) }
+    ]) + "</div>" +
+  '<div class="formulario-de-entrada formulario-da-seguranca">' +
+    '<label class="campo-descricao">Ferramenta aberta' +
+    '<select id="campo-ferramenta-aberta-do-check-list" ' +
+    'onchange="trocarFerramentaDoCheckList()">' + opcoesDasFerramentas +
+    "</select></label>" +
+    seletoresDoMesDoCheckList(mes) +
+    '<label class="campo-descricao campo-do-colaborador">Nova ferramenta' +
+    '<input id="campo-nova-ferramenta-do-check-list" autocomplete="off" ' +
+    'placeholder="Ex.: Talabarte, escada, esmerilhadeira" ' +
+    'oninput="mostrarSugestoesDaFerramentaDoCheckList()" ' +
+    'onblur="fecharSugestoesDoColaborador(' +
+    "'campo-nova-ferramenta-do-check-list')\">" +
+    '<div id="campo-nova-ferramenta-do-check-list-sugestoes" ' +
+    'class="lista-de-sugestoes escondido"></div></label>' +
+    '<button class="botao-oval" onclick="adicionarFerramentaDoCheckList()">' +
+    "＋ Adicionar ferramenta</button>" +
+    '<button class="botao-oval" onclick="removerFerramentaDoCheckList()">' +
+    "－ Remover ferramenta</button>" +
+    '<label class="campo-descricao">Item de checagem da ferramenta aberta' +
+    '<input id="campo-item-do-check-list" autocomplete="off" ' +
+    'placeholder="Escreva um item de checagem"></label>' +
+    '<button class="botao-oval" onclick="adicionarItemDoCheckList()">' +
+    "＋ Adicionar item</button>" +
+    '<button class="botao-oval" onclick="removerItemDoCheckList()">' +
+    "－ Remover item</button>" +
+    '<div class="campo-inteiro">' + listaDosItens + "</div>" +
+  "</div>" +
+  "<p>Folha de " + escaparTexto(nomeDoMesDoCheckList(mes)) +
+    (ferramenta ? " — " + escaparTexto(ferramenta.nome) : "") +
+    ". Clique na célula do dia para alternar vazio, C, NC e NA. " +
+    "A marcação guarda na hora, sem sair da grade.</p>" +
+  (itensDaFolhaDiferem
+    ? "<p>Esta folha guarda os itens de quando foi criada; " +
+      "itens novos valem para as folhas novas.</p>" : "") +
+  (ferramenta ? desenharGradeDoCheckList(ferramenta, folha, mes) : "") +
+  '<div class="formulario-de-entrada formulario-da-seguranca">' +
+    '<label class="campo-descricao campo-do-colaborador">' +
+    "Visto semanal — Líder / Encarregado" +
+    '<input id="campo-visto-do-lider-do-check-list" autocomplete="off" ' +
+    'placeholder="Nome de quem vistou" value="' +
+    atributoSeguro(folha ? folha.vistoDoLider || "" : "") + '" ' +
+    'oninput="mostrarSugestoesDoResponsavel(' +
+    "'campo-visto-do-lider-do-check-list')\" " +
+    'onchange="salvarVistoDoCheckList(' +
+    "'vistoDoLider', this)\" " +
+    'onblur="fecharSugestoesDoColaborador(' +
+    "'campo-visto-do-lider-do-check-list')\">" +
+    '<div id="campo-visto-do-lider-do-check-list-sugestoes" ' +
+    'class="lista-de-sugestoes escondido"></div></label>' +
+    '<label class="campo-descricao campo-do-colaborador">' +
+    "Visto semanal — Segurança do Trabalho Contratante" +
+    '<input id="campo-visto-da-seguranca-do-check-list" autocomplete="off" ' +
+    'placeholder="Nome de quem vistou" value="' +
+    atributoSeguro(folha ? folha.vistoDaSeguranca || "" : "") + '" ' +
+    'oninput="mostrarSugestoesDoResponsavel(' +
+    "'campo-visto-da-seguranca-do-check-list')\" " +
+    'onchange="salvarVistoDoCheckList(' +
+    "'vistoDaSeguranca', this)\" " +
+    'onblur="fecharSugestoesDoColaborador(' +
+    "'campo-visto-da-seguranca-do-check-list')\">" +
+    '<div id="campo-visto-da-seguranca-do-check-list-sugestoes" ' +
+    'class="lista-de-sugestoes escondido"></div></label>' +
+  "</div>" +
+  '<div class="acoes-da-tabela"><div class="grupo-de-acoes">' +
+    '<button class="botao-exportar" onclick="imprimirFolhaDoCheckList()">' +
+    "Imprimir folha do mês</button>" +
+    '<button class="botao-exportar" onclick="gerarCheckListEmBranco()">' +
+    "Check-list em branco</button>" +
+    '<button class="botao-exportar" ' +
+    'onclick="exportarGradeDoCheckListParaExcel()">Exportar grade em Excel</button>' +
+  "</div></div>" +
+  desenharTabelaDosCheckLists();
 }
 
 // ===== 4. Administração: base comum dos temas =====
@@ -8109,6 +9664,13 @@ function valoresConhecidosDaAdministracao(fonte) {
   } else if (fonte == "locaisDosCorposDeProva") {
     carregarRegistrosDaAdministracao("concretagensRegistradas")
       .forEach(function (c) { juntar(c.ondeEstaoCorposDeProva); });
+  } else if (fonte == "empresasDoHolerite") {
+    carregarRegistrosDaAdministracao("holeritesEmitidos").forEach(function (holerite) {
+      juntar(holerite.empresa);
+    });
+    carregarRegistrosDaAdministracao("folhasDePonto").forEach(function (folha) {
+      juntar(folha.empresa);
+    });
   } else if (fonte == "funcoesDosColaboradores") {
     carregarRegistrosDaAdministracao("colaboradoresDasRefeicoes").forEach(function (colaborador) {
       juntar(colaborador.funcao);
@@ -11401,6 +12963,1836 @@ function desenharTelaDeRefeicoes() {
   "<p>Marque na grade quem almoçou e quem tomou café em cada dia. " +
   "Colaboradores já conhecidos do sistema entram na grade sozinhos.</p>" +
   desenharGradeDeRefeicoes();
+}
+
+
+// ===== Holerite: gerador com editor, prévia e pastas por ano e mês =====
+
+// Seletores de mês e ano de referência, com anos futuros também
+function seletoresDoMesDoHolerite(mes, prefixoDoId, rotulo, funcaoAoMudar) {
+  var nomesDosMeses = ["janeiro", "fevereiro", "março", "abril", "maio",
+    "junho", "julho", "agosto", "setembro", "outubro", "novembro",
+    "dezembro"];
+  var anoEscolhido = Number(mes.slice(0, 4));
+  var mesEscolhido = Number(mes.slice(5, 7));
+  var opcoesDosMeses = nomesDosMeses.map(function (nomeDoMes, posicao) {
+    return '<option value="' + (posicao + 1) + '"' +
+      (posicao + 1 == mesEscolhido ? " selected" : "") + ">" +
+      nomeDoMes + "</option>";
+  }).join("");
+  var anoAtual = new Date().getFullYear();
+  var opcoesDosAnos = "";
+  for (var ano = anoAtual - 5; ano <= anoAtual + 5; ano++) {
+    opcoesDosAnos += '<option value="' + ano + '"' +
+      (ano == anoEscolhido ? " selected" : "") + ">" + ano + "</option>";
+  }
+  var aoMudar = funcaoAoMudar ? ' onchange="' + funcaoAoMudar + '"' : "";
+  return '<label class="campo-de-dois">' +
+    (rotulo || "Mês de referência") +
+    '<span class="seletores-do-mes-da-grade">' +
+    '<select id="campo-mes-' + prefixoDoId + '"' + aoMudar + ">" +
+    opcoesDosMeses +
+    '</select><select id="campo-ano-' + prefixoDoId + '"' + aoMudar + ">" +
+    opcoesDosAnos + "</select></span></label>";
+}
+
+// Mês de referência escolhido nos seletores, no formato ano-mês
+function mesEscolhidoDoHolerite(prefixoDoId) {
+  var mes = document.getElementById("campo-mes-" + prefixoDoId);
+  var ano = document.getElementById("campo-ano-" + prefixoDoId);
+  if (!mes || !ano) return dataDeHoje().slice(0, 7);
+  return ano.value + "-" + String(mes.value).padStart(2, "0");
+}
+
+// Campos congelados do editor, no padrão do RDO
+function carregarCamposCongeladosDoHolerite() {
+  try {
+    var campos = JSON.parse(localStorage.getItem(
+      "camposCongeladosDoHolerite") || "{}");
+    return campos && typeof campos == "object" ? campos : {};
+  } catch (erro) { return {}; }
+}
+function alternarCongelamentoDoHolerite(botao) {
+  var id = botao.dataset.campoDoHolerite;
+  var campo = document.getElementById(id);
+  var campos = carregarCamposCongeladosDoHolerite();
+  if (Object.prototype.hasOwnProperty.call(campos, id)) delete campos[id];
+  else campos[id] = campo ? campo.value : "";
+  localStorage.setItem("camposCongeladosDoHolerite",
+    JSON.stringify(campos));
+  var congelado = Object.prototype.hasOwnProperty.call(campos, id);
+  botao.classList.toggle("congelado", congelado);
+  var rotulo = botao.closest("label");
+  if (rotulo) rotulo.classList.toggle("campo-congelado-do-holerite",
+    congelado);
+}
+function sincronizarCongeladoDoHolerite(campo) {
+  var campos = carregarCamposCongeladosDoHolerite();
+  if (!Object.prototype.hasOwnProperty.call(campos, campo.id)) return;
+  campos[campo.id] = campo.value;
+  localStorage.setItem("camposCongeladosDoHolerite",
+    JSON.stringify(campos));
+}
+
+// Campo do editor com floco de neve, nascendo do valor congelado
+function campoDoEditorDoHolerite(id, rotulo) {
+  var campos = carregarCamposCongeladosDoHolerite();
+  var congelado = Object.prototype.hasOwnProperty.call(campos, id);
+  var aoDigitar = id == "campo-cpf-do-holerite"
+    ? "preencherPeloCpfDoHolerite(); atualizarPreviaDoHolerite()"
+    : "atualizarPreviaDoHolerite()";
+  return '<label class="campo-congelavel-do-holerite' +
+    (congelado ? " campo-congelado-do-holerite" : "") + '">' + rotulo +
+    '<input id="' + id + '" autocomplete="off" value="' +
+    atributoSeguro(congelado ? campos[id] : "") + '"' +
+    (id == "campo-cpf-do-holerite"
+      ? ' list="cpfs-conhecidos-do-holerite"' : "") +
+    ' oninput="' + aoDigitar + '" onchange="sincronizarCongeladoDoHolerite(this)">' +
+    '<button type="button" class="botao-congelar-campo-do-holerite' +
+    (congelado ? " congelado" : "") + '" data-campo-do-holerite="' + id +
+    '" title="Congelar ' + rotulo + '" onmousedown="event.preventDefault()" ' +
+    'onclick="event.preventDefault(); event.stopPropagation(); ' +
+    'alternarCongelamentoDoHolerite(this)">❄</button></label>';
+}
+
+// Mês do período digitado, no formato ano-mês, ou o mês atual
+function mesDoPeriodoDoHolerite(periodo) {
+  var achado = String(periodo || "").match(/(\d{2})\/(\d{4})/);
+  return achado ? achado[2] + "-" + achado[1] : dataDeHoje().slice(0, 7);
+}
+
+// Período do mês do holerite: do dia 1 ao último dia do mês
+function periodoDoHolerite(mes) {
+  if (!mes || mes.length < 7) return "";
+  var ultimo = diasDoMesDoCheckList(mes);
+  return "01/" + mes.slice(5, 7) + "/" + mes.slice(0, 4) + " a " +
+    String(ultimo).padStart(2, "0") + "/" + mes.slice(5, 7) + "/" +
+    mes.slice(0, 4);
+}
+
+function dataImpressaDoHolerite(data) {
+  var texto = String(data || "");
+  return /^\d{4}-\d{2}-\d{2}/.test(texto)
+    ? texto.slice(8, 10) + "/" + texto.slice(5, 7) + "/" + texto.slice(0, 4)
+    : texto;
+}
+
+// Holerite montado com os campos do editor, para prévia e registro
+function lerHoleriteDoFormulario() {
+  function texto(id) { return textoDoCampoDaSeguranca(id); }
+  var vencimentos = numeroDoCampoDaAdministracao(
+    "campo-vencimentos-do-holerite");
+  var descontos = numeroDoCampoDaAdministracao(
+    "campo-descontos-do-holerite");
+  var linha = {
+    codigo: texto("campo-codigo-do-evento-do-holerite"),
+    descricao: texto("campo-descricao-do-evento-do-holerite"),
+    referencia: texto("campo-referencia-do-evento-do-holerite"),
+    valor: vencimentos || descontos
+  };
+  var temLancamento = linha.codigo || linha.descricao || linha.valor;
+  function dataDoCampo(id) {
+    var valor = texto(id);
+    var achado = valor.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    return achado ? achado[3] + "-" + achado[2] + "-" + achado[1] : valor;
+  }
+  return {
+    empresa: texto("campo-empresa-do-holerite"),
+    enderecoDaEmpresa: texto("campo-endereco-da-empresa-do-holerite"),
+    cidadeDaEmpresa: texto("campo-cidade-da-empresa-do-holerite"),
+    cnpjDaEmpresa: texto("campo-cnpj-da-empresa-do-holerite"),
+    numeroDaFolha: texto("campo-numero-da-folha-do-holerite"),
+    periodo: texto("campo-periodo-do-holerite"),
+    mes: mesDoPeriodoDoHolerite(texto("campo-periodo-do-holerite")),
+    codigoDoFuncionario: texto("campo-codigo-do-funcionario-do-holerite"),
+    colaborador: texto("campo-nome-do-holerite"),
+    cpf: texto("campo-cpf-do-holerite"),
+    rg: texto("campo-rg-do-holerite"),
+    horasMes: texto("campo-horas-mes-do-holerite"),
+    horasSemana: texto("campo-horas-semana-do-holerite"),
+    funcao: texto("campo-funcao-do-holerite"),
+    localTomador: texto("campo-local-tomador-do-holerite"),
+    centroDeCusto: texto("campo-centro-de-custo-do-holerite"),
+    tomador: texto("campo-tomador-do-holerite"),
+    obra: texto("campo-obra-do-holerite"),
+    proventos: temLancamento && vencimentos ? [linha] : [],
+    descontos: temLancamento && !vencimentos && descontos ? [linha] : [],
+    totalDeProventos: vencimentos,
+    totalDeDescontos: descontos,
+    liquido: vencimentos - descontos,
+    admissao: dataDoCampo("campo-admissao-do-holerite"),
+    pis: texto("campo-pis-do-holerite"),
+    dependentesSf: texto("campo-dependentes-sf-do-holerite"),
+    dependentesIr: texto("campo-dependentes-ir-do-holerite"),
+    salarioBase: numeroDoCampoDaAdministracao(
+      "campo-salario-base-do-holerite"),
+    salarioContrInss: texto("campo-salario-contr-inss-do-holerite"),
+    baseCalculoFgts: texto("campo-base-calculo-fgts-do-holerite"),
+    fgtsDoMes: texto("campo-fgts-do-mes-do-holerite"),
+    baseCalculoIrrf: texto("campo-base-calculo-irrf-do-holerite"),
+    faixaIrrf: texto("campo-faixa-irrf-do-holerite"),
+    dataDeEmissao: dataDoCampo("campo-data-de-emissao-do-holerite"),
+    observacao: texto("campo-observacao-do-holerite")
+  };
+}
+
+// Holerite só com os campos congelados, para a prévia inicial
+function holeriteDosCamposCongelados() {
+  var campos = carregarCamposCongeladosDoHolerite();
+  var ids = {
+    empresa: "campo-empresa-do-holerite",
+    enderecoDaEmpresa: "campo-endereco-da-empresa-do-holerite",
+    cidadeDaEmpresa: "campo-cidade-da-empresa-do-holerite",
+    cnpjDaEmpresa: "campo-cnpj-da-empresa-do-holerite",
+    numeroDaFolha: "campo-numero-da-folha-do-holerite",
+    periodo: "campo-periodo-do-holerite",
+    codigoDoFuncionario: "campo-codigo-do-funcionario-do-holerite",
+    colaborador: "campo-nome-do-holerite",
+    cpf: "campo-cpf-do-holerite", rg: "campo-rg-do-holerite",
+    horasMes: "campo-horas-mes-do-holerite",
+    horasSemana: "campo-horas-semana-do-holerite",
+    funcao: "campo-funcao-do-holerite",
+    localTomador: "campo-local-tomador-do-holerite",
+    centroDeCusto: "campo-centro-de-custo-do-holerite",
+    tomador: "campo-tomador-do-holerite",
+    obra: "campo-obra-do-holerite",
+    pis: "campo-pis-do-holerite",
+    dependentesSf: "campo-dependentes-sf-do-holerite",
+    dependentesIr: "campo-dependentes-ir-do-holerite",
+    salarioContrInss: "campo-salario-contr-inss-do-holerite",
+    baseCalculoFgts: "campo-base-calculo-fgts-do-holerite",
+    fgtsDoMes: "campo-fgts-do-mes-do-holerite",
+    baseCalculoIrrf: "campo-base-calculo-irrf-do-holerite",
+    faixaIrrf: "campo-faixa-irrf-do-holerite",
+    observacao: "campo-observacao-do-holerite"
+  };
+  var holerite = { proventos: [], descontos: [] };
+  Object.keys(ids).forEach(function (chave) {
+    holerite[chave] = campos[ids[chave]] || "";
+  });
+  holerite.mes = mesDoPeriodoDoHolerite(holerite.periodo);
+  return holerite;
+}
+
+// Prévia atualizada ao digitar, sem redesenhar a tela
+function atualizarPreviaDoHolerite() {
+  var previa = document.getElementById("previa-do-holerite");
+  if (!previa) return;
+  var holerite = lerHoleriteDoFormulario();
+  var campoLiquido = document.getElementById(
+    "campo-valor-liquido-do-holerite");
+  var congelados = carregarCamposCongeladosDoHolerite();
+  if (campoLiquido && !Object.prototype.hasOwnProperty.call(
+      congelados, "campo-valor-liquido-do-holerite")) {
+    campoLiquido.value = formatarNumero(holerite.liquido, 2);
+  }
+  previa.innerHTML = paginaDoHolerite(holerite);
+}
+
+// Limpar campos: apaga os não congelados e restaura os congelados
+function limparCamposDoHolerite() {
+  var congelados = carregarCamposCongeladosDoHolerite();
+  document.querySelectorAll(".editor-do-holerite input").forEach(
+    function (campo) {
+      campo.value = Object.prototype.hasOwnProperty.call(congelados, campo.id)
+        ? congelados[campo.id] : "";
+      delete campo.dataset.valorDoProcxDoHolerite;
+    });
+  atualizarPreviaDoHolerite();
+}
+
+// PROCX por CPF: preenche do lançamento mais recente daquela pessoa
+function preencherPeloCpfDoHolerite() {
+  var campoCpf = document.getElementById("campo-cpf-do-holerite");
+  if (!campoCpf) return;
+  var numeros = campoCpf.value.replace(/\D/g, "");
+  if (!numeros) return;
+  var registros = carregarRegistrosDaAdministracao("holeritesEmitidos")
+    .filter(function (holerite) {
+      return String(holerite.cpf || "").replace(/\D/g, "") == numeros;
+    });
+  if (!registros.length) return;
+  var anterior = registros[registros.length - 1];
+  var congelados = carregarCamposCongeladosDoHolerite();
+  function numero(valor) {
+    return valor === undefined || valor === null || valor === ""
+      ? "" : formatarNumero(Number(valor) || 0, 2);
+  }
+  var mapa = {
+    "campo-empresa-do-holerite": anterior.empresa,
+    "campo-cnpj-da-empresa-do-holerite": anterior.cnpjDaEmpresa,
+    "campo-endereco-da-empresa-do-holerite": anterior.enderecoDaEmpresa,
+    "campo-cidade-da-empresa-do-holerite": anterior.cidadeDaEmpresa,
+    "campo-codigo-do-funcionario-do-holerite":
+      anterior.codigoDoFuncionario || anterior.matricula,
+    "campo-nome-do-holerite": anterior.colaborador,
+    "campo-rg-do-holerite": anterior.rg,
+    "campo-horas-mes-do-holerite": anterior.horasMes,
+    "campo-horas-semana-do-holerite": anterior.horasSemana,
+    "campo-funcao-do-holerite": anterior.funcao,
+    "campo-local-tomador-do-holerite": anterior.localTomador,
+    "campo-centro-de-custo-do-holerite": anterior.centroDeCusto,
+    "campo-tomador-do-holerite": anterior.tomador,
+    "campo-obra-do-holerite": anterior.obra,
+    "campo-admissao-do-holerite": dataImpressaDoHolerite(anterior.admissao),
+    "campo-pis-do-holerite": anterior.pis,
+    "campo-dependentes-sf-do-holerite": anterior.dependentesSf,
+    "campo-dependentes-ir-do-holerite": anterior.dependentesIr,
+    "campo-salario-base-do-holerite": numero(anterior.salarioBase),
+    "campo-salario-contr-inss-do-holerite": anterior.salarioContrInss,
+    "campo-base-calculo-fgts-do-holerite":
+      anterior.baseCalculoFgts || anterior.baseCalculoInss,
+    "campo-fgts-do-mes-do-holerite": anterior.fgtsDoMes,
+    "campo-base-calculo-irrf-do-holerite": anterior.baseCalculoIrrf,
+    "campo-faixa-irrf-do-holerite": anterior.faixaIrrf
+  };
+  Object.keys(mapa).forEach(function (id) {
+    var campo = document.getElementById(id);
+    if (!campo || mapa[id] === undefined || mapa[id] === null) return;
+    if (Object.prototype.hasOwnProperty.call(congelados, id)) return;
+    if (campo.value && campo.dataset.valorDoProcxDoHolerite !== campo.value) {
+      return;
+    }
+    campo.value = mapa[id];
+    campo.dataset.valorDoProcxDoHolerite = campo.value;
+  });
+}
+
+// Sugestões de CPF conhecidos, CPF e nome, sem repetir
+function sugestoesDeCpfDoHolerite() {
+  var vistos = {};
+  var opcoes = "";
+  carregarRegistrosDaAdministracao("holeritesEmitidos")
+    .slice().reverse().forEach(function (holerite) {
+      var numeros = String(holerite.cpf || "").replace(/\D/g, "");
+      if (!numeros || vistos[numeros]) return;
+      vistos[numeros] = true;
+      opcoes += '<option value="' + atributoSeguro(holerite.cpf) + '">' +
+        escaparTexto(holerite.cpf + " — " + (holerite.colaborador || "")) +
+        "</option>";
+    });
+  return '<datalist id="cpfs-conhecidos-do-holerite">' + opcoes + "</datalist>";
+}
+
+// Tela do holerite: editor do Saga, prévia e pastas de registrados
+function desenharTelaDeHolerite() {
+  function campo(id, rotulo) { return campoDoEditorDoHolerite(id, rotulo); }
+  return "<h1>Holerite</h1>" +
+  '<section class="editor-do-holerite">' +
+    '<div class="cabecalho-do-editor-do-holerite"><div>' +
+    "<h2>Gerador de holerite</h2>" +
+    "<p>Edite os dados e confira a prévia antes de imprimir.</p></div>" +
+    '<div class="acoes-do-editor-do-holerite">' +
+    '<button type="button" class="botao-secundario-do-holerite" ' +
+    'onclick="limparCamposDoHolerite()">Limpar campos</button>' +
+    '<button type="button" class="botao-principal-do-holerite" ' +
+    'onclick="imprimirHoleriteAtual()">Imprimir / Salvar PDF</button>' +
+    '<button type="button" class="botao-principal-do-holerite" ' +
+    'onclick="registrarHolerite()">Registrar holerite</button>' +
+    "</div></div>" + sugestoesDeCpfDoHolerite() +
+    "<details open><summary>Empresa e período</summary>" +
+    '<div class="campos-do-editor-do-holerite">' +
+    campo("campo-empresa-do-holerite", "Razão social") +
+    campo("campo-cnpj-da-empresa-do-holerite", "CNPJ") +
+    campo("campo-endereco-da-empresa-do-holerite", "Endereço") +
+    campo("campo-cidade-da-empresa-do-holerite", "CEP / Cidade / UF") +
+    campo("campo-numero-da-folha-do-holerite", "Nº") +
+    campo("campo-periodo-do-holerite", "Período") +
+    "</div></details>" +
+    "<details open><summary>Funcionário</summary>" +
+    '<div class="campos-do-editor-do-holerite">' +
+    campo("campo-codigo-do-funcionario-do-holerite", "Código") +
+    campo("campo-nome-do-holerite", "Nome") +
+    campo("campo-cpf-do-holerite", "CPF") +
+    campo("campo-rg-do-holerite", "RG") +
+    campo("campo-horas-mes-do-holerite", "H. mês") +
+    campo("campo-horas-semana-do-holerite", "H. semana") +
+    campo("campo-funcao-do-holerite", "Função") +
+    campo("campo-local-tomador-do-holerite", "Local / Tomador") +
+    campo("campo-centro-de-custo-do-holerite", "Centro de custo") +
+    campo("campo-tomador-do-holerite", "Tomador") +
+    campo("campo-obra-do-holerite", "Obra / local") +
+    "</div></details>" +
+    "<details open><summary>Lançamento e valores</summary>" +
+    '<div class="campos-do-editor-do-holerite">' +
+    campo("campo-codigo-do-evento-do-holerite", "Código do evento") +
+    campo("campo-descricao-do-evento-do-holerite", "Descrição") +
+    campo("campo-referencia-do-evento-do-holerite", "Referência") +
+    campo("campo-vencimentos-do-holerite", "Vencimentos") +
+    campo("campo-descontos-do-holerite", "Descontos") +
+    campo("campo-valor-liquido-do-holerite", "Valor líquido") +
+    campo("campo-admissao-do-holerite", "Admissão") +
+    campo("campo-pis-do-holerite", "Nro. PIS/CI") +
+    campo("campo-dependentes-sf-do-holerite", "Dependentes SF") +
+    campo("campo-dependentes-ir-do-holerite", "IR") +
+    campo("campo-salario-base-do-holerite", "Salário base") +
+    campo("campo-salario-contr-inss-do-holerite", "Sal. contr. INSS") +
+    campo("campo-base-calculo-fgts-do-holerite", "Base cálc. FGTS") +
+    campo("campo-fgts-do-mes-do-holerite", "FGTS do mês") +
+    campo("campo-base-calculo-irrf-do-holerite", "Base cálc. IRRF") +
+    campo("campo-faixa-irrf-do-holerite", "Faixa IRRF") +
+    campo("campo-data-de-emissao-do-holerite", "Data de emissão") +
+    campo("campo-observacao-do-holerite", "Observação") +
+    "</div></details></section>" +
+  '<div class="previa-do-holerite" id="previa-do-holerite">' +
+    paginaDoHolerite(holeriteDosCamposCongelados()) + "</div>" +
+  desenharTabelaDosHolerites();
+}
+
+// Nome do arquivo: holerite_periodo-do-PER_colaborador
+function nomeDoArquivoDoHolerite(holerite) {
+  var periodo = String(holerite.periodo || "").toLowerCase()
+    .replace(/\//g, "-").replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "").replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (!periodo) {
+    var mes = String(holerite.mes || "").slice(5, 7);
+    var ano = String(holerite.mes || "").slice(0, 4);
+    periodo = mes && ano ? mes + "-" + ano : "";
+  }
+  var nome = String(holerite.colaborador || "").toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return "holerite" + (periodo ? "_" + periodo : "") +
+    (nome ? "_" + nome : "");
+}
+
+function imprimirHoleriteAtual() {
+  var holerite = lerHoleriteDoFormulario();
+  imprimirFolhasDaSeguranca(nomeDoArquivoDoHolerite(holerite),
+    [paginaDoHolerite(holerite)], "impressao-do-holerite");
+}
+
+// Registra o holerite do editor na lista de holerites emitidos
+function registrarHolerite() {
+  var holerite = lerHoleriteDoFormulario();
+  if (!holerite.colaborador) { alert("Informe o colaborador."); return; }
+  holerite.matricula = holerite.codigoDoFuncionario ||
+    buscarMatriculaPeloNome(holerite.colaborador);
+  holerite.dataEHora = new Date().toISOString();
+  var holerites = carregarRegistrosDaAdministracao("holeritesEmitidos");
+  holerites.push(holerite);
+  salvarRegistrosDaAdministracao("holeritesEmitidos", holerites);
+  desenharTela();
+}
+
+// Colunas da tabela de holerites registrados
+function colunasDosHolerites() {
+  return [
+    colunaDeTextoDaSeguranca("colaborador", "Colaborador"),
+    colunaDeTextoDaSeguranca("matricula", "Matrícula"),
+    colunaDeTextoDaSeguranca("funcao", "Função"),
+    { campo: "mes", nome: "Mês/Ano",
+      valorDoFiltro: function (linha) {
+        return nomeDoMesDoCheckList(linha.registro.mes);
+      },
+      valorDaOrdenacao: function (linha) { return linha.registro.mes; } }
+  ];
+}
+
+// Pastas ano e mês dos holerites, arquivos PDF dentro do mês
+function desenharTabelaDosHolerites() {
+  var holerites = carregarRegistrosDaAdministracao("holeritesEmitidos");
+  var ano = estado.anoDaPastaDoHolerite || "";
+  var mes = estado.mesDaPastaDoHolerite || "";
+  function pastaDe(holerite) {
+    return holerite.mes && holerite.mes.length >= 7
+      ? { ano: holerite.mes.slice(0, 4), mes: holerite.mes }
+      : { ano: "Sem data", mes: "" };
+  }
+  var caminho = '<div class="caminho-das-pastas">' +
+    '<button onclick="abrirPastaDoHolerite(\'\', \'\')">' +
+    "Holerites registrados</button>" +
+    (ano ? ' › <button onclick="abrirPastaDoHolerite(\'' +
+      atributoSeguro(ano) + '\', \'\')">' + escaparTexto(ano) + "</button>" : "") +
+    (mes ? " › <b>" + escaparTexto(mes.slice(5, 7) + "-" +
+      mes.slice(0, 4)) + "</b>" : "") + "</div>";
+  if (!holerites.length) {
+    return "<h2>Holerites registrados</h2>" + caminho +
+      '<div class="estado-vazio">Nenhum holerite registrado ainda.</div>';
+  }
+  if (mes) {
+    var doMes = holerites.map(function (holerite, posicao) {
+      return { holerite: holerite, posicao: posicao };
+    }).filter(function (item) { return item.holerite.mes == mes; });
+    if (!doMes.length) {
+      estado.mesDaPastaDoHolerite = "";
+      return desenharTabelaDosHolerites();
+    }
+    var arquivos = doMes.map(function (item) {
+      return '<div class="arquivo-do-holerite">' +
+        '<input type="checkbox" class="holerite-selecionado" value="' +
+        item.posicao + '" onchange="atualizarSelecaoDaTabela(' +
+        "'holerite-selecionado', 'selecao-dos-holerites')\">" +
+        '<button class="nome-do-arquivo-do-holerite" ' +
+        'onclick="abrirArquivoDoHolerite(' + item.posicao + ')">' +
+        '<span class="icone-de-pdf-do-holerite">PDF</span>' +
+        escaparTexto(nomeDoArquivoDoHolerite(item.holerite) + ".pdf") +
+        "</button></div>";
+    }).join("");
+    return caminho +
+      '<div class="grupo-de-acoes grupo-de-acoes-da-selecao">' +
+      '<span id="contagem-da-selecao-holerites" class="escondido"></span>' +
+      '<button id="botao-apagar-holerites" class="botao-apagar escondido" ' +
+      'onclick="apagarRegistrosDaSeguranca(\'holerite-selecionado\', ' +
+      "'holeritesEmitidos', 'um holerite', 'holerites')\">" +
+      "Apagar selecionadas</button>" +
+      '<button id="botao-cancelar-holerites" class="botao-exportar escondido" ' +
+      'onclick="cancelarSelecaoDaTabela(\'holerite-selecionado\', ' +
+      "'holerites')\">Cancelar</button></div>" +
+      '<div class="arquivos-do-holerite">' + arquivos + "</div>";
+  }
+  var grupos = {};
+  holerites.forEach(function (holerite) {
+    var pasta = pastaDe(holerite);
+    var chave = ano ? pasta.mes : pasta.ano;
+    if (ano && pasta.ano != ano) return;
+    if (!chave) return;
+    grupos[chave] = (grupos[chave] || 0) + 1;
+  });
+  var cartoes = Object.keys(grupos).sort().reverse().map(function (chave) {
+    var rotulo = ano ? chave.slice(5, 7) + "-" + chave.slice(0, 4) : chave;
+    var destino = ano
+      ? "abrirPastaDoHolerite('" + atributoSeguro(ano) + "', '" + chave + "')"
+      : "abrirPastaDoHolerite('" + atributoSeguro(chave) + "', '')";
+    return '<button class="pasta-de-fotos pasta-de-holerites" onclick="' +
+      destino + '"><span class="icone-da-pasta">🗂</span><strong>' +
+      escaparTexto(rotulo) + "</strong><small>" + grupos[chave] +
+      (grupos[chave] == 1 ? " holerite" : " holerites") +
+      "</small></button>";
+  }).join("");
+  return caminho + '<div class="pastas-de-fotos">' + cartoes + "</div>";
+}
+
+function abrirPastaDoHolerite(ano, mes) {
+  estado.anoDaPastaDoHolerite = ano;
+  estado.mesDaPastaDoHolerite = mes;
+  desenharTela();
+}
+
+// Clicar no arquivo abre o PDF daquele holerite
+function abrirArquivoDoHolerite(posicao) {
+  var holerite = carregarRegistrosDaAdministracao("holeritesEmitidos")[posicao];
+  if (!holerite) return;
+  imprimirFolhasDaSeguranca(nomeDoArquivoDoHolerite(holerite),
+    [paginaDoHolerite(holerite)], "impressao-do-holerite");
+}
+
+function gerarHoleritesSelecionados() {
+  var selecionados = selecionadosDaSeguranca("holerite-selecionado",
+    "holeritesEmitidos");
+  if (selecionados.length == 0) return;
+  imprimirFolhasDaSeguranca(nomeDoArquivoDoHolerite(selecionados[0]),
+    selecionados.map(paginaDoHolerite), "impressao-do-holerite");
+}
+
+// Recibo de pagamento de salário no modelo, uma via deitada
+function paginaDoHolerite(holerite) {
+  var dados = holerite || {};
+  var emBranco = !!dados.emBranco;
+  function texto(campo) {
+    return emBranco ? "" : escaparTexto(dados[campo] || "");
+  }
+  function linhaImpressa(linha, ehDesconto) {
+    var valor = linha && linha.valor
+      ? formatarNumero(Number(linha.valor) || 0, 2) : "";
+    return "<tr><td>" + escaparTexto(linha ? linha.codigo || "" : "") +
+      '</td><td class="descricao-impressa-do-holerite">' +
+      escaparTexto(linha ? linha.descricao || "" : "") + "</td><td>" +
+      escaparTexto(linha ? linha.referencia || "" : "") + "</td><td>" +
+      (ehDesconto ? "" : valor) + "</td><td>" +
+      (ehDesconto ? valor : "") + "</td></tr>";
+  }
+  var linhas = "";
+  var quantidade = 0;
+  if (!emBranco) {
+    (dados.proventos || []).forEach(function (linha) {
+      linhas += linhaImpressa(linha, false); quantidade++;
+    });
+    (dados.descontos || []).forEach(function (linha) {
+      linhas += linhaImpressa(linha, true); quantidade++;
+    });
+  }
+  while (quantidade < 10) {
+    linhas += linhaImpressa(null, false); quantidade++;
+  }
+  var identificacao = [texto("codigoDoFuncionario") ||
+    texto("matricula"), texto("colaborador")]
+    .filter(function (parte) { return parte; }).join(" - ");
+  var documentos = "CPF:" + texto("cpf") + " RG:" + texto("rg") +
+    " H.MES:" + texto("horasMes") + " H.SEMANA:" + texto("horasSemana");
+  function base(rotulo, valor) {
+    return '<div class="base-impressa-do-holerite"><span>' + rotulo +
+      "</span><b>" + valor + "</b></div>";
+  }
+  function valorBase(campo) {
+    var valor = emBranco ? "" : dados[campo];
+    return valor === undefined || valor === null || valor === ""
+      ? "" : escaparTexto(String(valor));
+  }
+  var emissao = emBranco ? "" : dados.dataDeEmissao || "";
+  var emissaoTexto = emissao
+    ? dataImpressaDoHolerite(emissao) + " " +
+      ["DOMINGO", "SEGUNDA-FEIRA", "TERÇA-FEIRA", "QUARTA-FEIRA",
+       "QUINTA-FEIRA", "SEXTA-FEIRA", "SÁBADO"][
+        new Date(String(emissao).slice(0, 10) + "T12:00:00").getDay()] || ""
+    : "";
+  return '<div class="documento-do-holerite">' +
+    '<div class="corpo-do-holerite">' +
+    '<h1 class="titulo-do-recibo-do-holerite">' +
+    "RECIBO DE PAGAMENTO DE SALÁRIO</h1>" +
+    '<div class="caixa-impressa-do-holerite cabecalho-impresso-do-holerite">' +
+    '<div class="empresa-impressa-do-holerite"><b>' + texto("empresa") +
+    "</b><span>" + texto("enderecoDaEmpresa") + "</span><span>" +
+    texto("cidadeDaEmpresa") + "</span></div>" +
+    '<div class="dados-da-empresa-do-holerite">' +
+    "<span>CNPJ: " + texto("cnpjDaEmpresa") + "</span>" +
+    "<span>Nº: " + (texto("numeroDaFolha") || "1/1") +
+    "&nbsp;&nbsp;&nbsp;Folha: 1/1</span>" +
+    "<span><b>PER: " + (texto("periodo") ||
+      periodoDoHolerite(dados.mes)) + "</b></span></div></div>" +
+    '<div class="caixa-impressa-do-holerite dados-impressos-do-holerite">' +
+    '<div class="funcionario-impresso-do-holerite">' +
+    "<span>Código&nbsp;&nbsp;Nome do Funcionário</span>" +
+    "<b>" + identificacao + "</b><b>" + documentos + "</b>" +
+    "<span>Função:&nbsp;&nbsp;" + texto("funcao") + "</span></div>" +
+    '<div class="local-impresso-do-holerite">' +
+    '<div class="linha-do-local-do-holerite">' +
+    "<span>Local/Tomador</span><span>Centro de Custo</span></div>" +
+    '<div class="linha-do-local-do-holerite"><span>' +
+    texto("localTomador") + "</span><span>" + texto("centroDeCusto") +
+    '</span></div><b class="tomador-impresso-do-holerite">' +
+    texto("tomador") + '</b><b class="obra-impressa-do-holerite">' +
+    texto("obra") + "</b></div></div>" +
+    '<table class="grade-impressa-do-holerite' +
+    (quantidade > 14 ? " grade-do-holerite-com-muitas-linhas"
+      : quantidade > 10 ? " grade-do-holerite-com-mais-linhas" : "") +
+    '"><thead><tr><th>Cod</th><th>Descrição</th><th>Referência</th>' +
+    "<th>Vencimentos</th><th>Descontos</th></tr></thead><tbody>" +
+    linhas + "</tbody></table>" +
+    '<table class="rodape-impresso-do-holerite"><tbody><tr>' +
+    '<td class="observacao-impressa-do-holerite" colspan="3">' +
+    texto("observacao") + "</td>" +
+    '<td class="total-impresso-do-holerite">' + (emBranco ? ""
+      : formatarNumero(Number(dados.totalDeProventos) || 0, 2)) + "</td>" +
+    '<td class="total-impresso-do-holerite">' + (emBranco ? ""
+      : formatarNumero(Number(dados.totalDeDescontos) || 0, 2)) +
+    "</td></tr><tr>" +
+    '<td class="admissao-impressa-do-holerite" colspan="3">' +
+    "<span>Admissão: <b>" + (emBranco ? ""
+      : dataImpressaDoHolerite(dados.admissao)) +
+    "</b></span><span>Nro.PIS/CI: <b>" + texto("pis") +
+    "</b></span><span>DEP. SF: <b>" + texto("dependentesSf") +
+    "</b></span><span>IR: <b>" + texto("dependentesIr") +
+    "</b></span></td>" +
+    '<td class="liquido-impresso-do-holerite" colspan="2">' +
+    "<span>Valor Líquido:</span><b>" + (emBranco ? ""
+      : formatarNumero(Number(dados.liquido) || 0, 2)) +
+    "</b></td></tr></tbody></table>" +
+    '<div class="caixa-impressa-do-holerite bases-impressas-do-holerite">' +
+    base("Salário Base", emBranco || !dados.salarioBase ? ""
+      : formatarNumero(Number(dados.salarioBase) || 0, 2)) +
+    base("Sal.Contr.INSS", valorBase("salarioContrInss")) +
+    base("Base Cálc.FGTS", valorBase("baseCalculoFgts") ||
+      valorBase("baseCalculoInss")) +
+    base("FGTS do Mês", valorBase("fgtsDoMes")) +
+    base("Base Cálc.IRRF", valorBase("baseCalculoIrrf")) +
+    base("Faixa IRRF", valorBase("faixaIrrf")) +
+    "</div>" +
+    '<div class="emissao-impressa-do-holerite">' +
+    escaparTexto(emissaoTexto) + "</div></div>" +
+    '<aside class="assinatura-lateral-do-holerite">' +
+    '<div class="declaracao-do-holerite">' +
+    "DECLARO TER RECEBIDO A IMPORTÂNCIA LÍQUIDA DISCRIMINADA NESTE RECIBO</div>" +
+    '<div class="linha-da-assinatura-do-holerite"></div>' +
+    '<div class="assinatura-do-colaborador-do-holerite">' +
+    "ASSINATURA DO COLABORADOR</div>" +
+    '<div class="data-da-assinatura-do-holerite">/&nbsp;&nbsp;/</div>' +
+    '<div class="rotulo-da-data-do-holerite">DATA</div>' +
+    "</aside></div>";
+}
+
+// Holerite em branco para preencher à mão, no mesmo modelo
+function gerarHoleriteEmBranco() {
+  imprimirFolhasDaSeguranca("Holerite em branco",
+    [paginaDoHolerite({ emBranco: true, mes: dataDeHoje().slice(0, 7) })],
+    "impressao-do-holerite");
+}
+
+// ===== Folha de Ponto: horários, horas extras e faltas do mês =====
+
+// Mês aberto na folha de ponto, no formato ano-mês
+function mesDaFolhaDePonto() {
+  if (!estado.mesDaFolhaDePonto) {
+    var congelado = carregarCamposCongeladosDaFolhaDePonto()[
+      "campo-mes-da-folha-de-ponto"];
+    estado.mesDaFolhaDePonto = /^\d{4}-\d{2}$/.test(congelado || "")
+      ? congelado : dataDeHoje().slice(0, 7);
+  }
+  return estado.mesDaFolhaDePonto;
+}
+
+// Folhas de ponto salvas, uma por colaborador e mês
+function folhasDePontoSalvas() {
+  return carregarRegistrosDaAdministracao("folhasDePonto");
+}
+
+function salvarFolhasDePonto(folhas) {
+  salvarRegistrosDaAdministracao("folhasDePonto", folhas);
+}
+
+// Folha salva desse colaborador nesse mês, se já existir
+function folhaDePontoSalva(colaborador, mes) {
+  var procurado = normalizarTextoDoColaborador(colaborador);
+  return folhasDePontoSalvas().filter(function (folha) {
+    return normalizarTextoDoColaborador(folha.colaborador) == procurado &&
+      folha.mes == mes;
+  })[0] || null;
+}
+
+// Rascunho da folha sem nome ainda, guardado no aparelho
+function carregarRascunhoDaFolhaDePonto() {
+  var rascunho = lerJSONSeguro(
+    localStorage.getItem("rascunhoDaFolhaDePonto") || "{}");
+  return rascunho && typeof rascunho == "object" &&
+    !Array.isArray(rascunho) ? rascunho : {};
+}
+
+// Junta o rascunho na folha quando o nome do colaborador entra
+function juntarRascunhoNaFolhaDePonto(folha) {
+  var rascunho = carregarRascunhoDaFolhaDePonto();
+  if (!Object.keys(rascunho).length) return folha;
+  if (rascunho.mes && rascunho.mes != folha.mes) return folha;
+  Object.keys(rascunho).forEach(function (campo) {
+    if (campo == "colaborador" || campo == "mes" ||
+        campo == "dataEHora") return;
+    if (campo == "dias" || campo == "horarioDeTrabalho" ||
+        campo == "jornada" || campo == "assinaturas") {
+      folha[campo] = folha[campo] || {};
+      Object.keys(rascunho[campo] || {}).forEach(function (chave) {
+        var valor = rascunho[campo][chave];
+        if (valor && typeof valor == "object") {
+          folha[campo][chave] = Object.assign({},
+            folha[campo][chave] || {}, valor);
+        } else if (valor) folha[campo][chave] = valor;
+      });
+    } else if (rascunho[campo]) folha[campo] = rascunho[campo];
+  });
+  localStorage.removeItem("rascunhoDaFolhaDePonto");
+  return folha;
+}
+
+// Folha aberta na tela; sem nome, o rascunho faz esse papel
+function folhaDePontoAberta(criarSeNaoExistir) {
+  var colaborador = String(estado.colaboradorDaFolhaDePonto || "").trim();
+  if (!colaborador) {
+    var rascunho = carregarRascunhoDaFolhaDePonto();
+    if (!Object.keys(rascunho).length && !criarSeNaoExistir) return null;
+    rascunho.colaborador = "";
+    rascunho.mes = mesDaFolhaDePonto();
+    rascunho.dias = rascunho.dias || {};
+    rascunho.jornada = rascunho.jornada ||
+      { entrada: "", saidaAlmoco: "", retorno: "", saida: "" };
+    return rascunho;
+  }
+  var mes = mesDaFolhaDePonto();
+  var folhas = folhasDePontoSalvas();
+  var folha = folhas.filter(function (atual) {
+    return normalizarTextoDoColaborador(atual.colaborador) ==
+      normalizarTextoDoColaborador(colaborador) && atual.mes == mes;
+  })[0];
+  if (!folha && criarSeNaoExistir) {
+    folha = { empresa: "", colaborador: colaborador, matricula: "",
+      funcao: "", mes: mes,
+      jornada: { entrada: "", saidaAlmoco: "", retorno: "", saida: "" },
+      dias: {}, responsavel: "",
+      dataEHora: new Date().toISOString() };
+    folhas.push(folha);
+    salvarFolhasDePonto(folhas);
+  }
+  return folha || null;
+}
+
+// Grava a folha aberta de volta na lista de folhas salvas
+function gravarFolhaDePonto(folha) {
+  if (!String(folha.colaborador || "").trim()) {
+    folha.mes = folha.mes || mesDaFolhaDePonto();
+    localStorage.setItem("rascunhoDaFolhaDePonto",
+      JSON.stringify(folha));
+    return;
+  }
+  juntarRascunhoNaFolhaDePonto(folha);
+  if (!folha.porcentagemExtraSabado) {
+    folha.porcentagemExtraSabado =
+      String(porcentagemExtraSabadoDaFolhaDePonto(folha));
+  }
+  if (!folha.porcentagemExtraDomingoFeriado) {
+    folha.porcentagemExtraDomingoFeriado =
+      String(porcentagemExtraDomingoFeriadoDaFolhaDePonto(folha));
+  }
+  var folhas = folhasDePontoSalvas();
+  var posicao = folhas.findIndex(function (atual) {
+    return normalizarTextoDoColaborador(atual.colaborador) ==
+      normalizarTextoDoColaborador(folha.colaborador) &&
+      atual.mes == folha.mes;
+  });
+  if (posicao == -1) folhas.push(folha);
+  else folhas[posicao] = folha;
+  salvarFolhasDePonto(folhas);
+}
+
+// Hora "07:30" em minutos desde a meia-noite, ou nada se vazia
+function minutosDaHoraDaFolhaDePonto(hora) {
+  var partes = String(hora || "").split(":");
+  if (partes.length != 2) return null;
+  var minutos = Number(partes[0]) * 60 + Number(partes[1]);
+  return isNaN(minutos) ? null : minutos;
+}
+
+// Horas de um período entrada e saída, em horas decimais
+function horasDoPeriodoDaFolhaDePonto(entrada, saida) {
+  var inicio = minutosDaHoraDaFolhaDePonto(entrada);
+  var fim = minutosDaHoraDaFolhaDePonto(saida);
+  if (inicio === null || fim === null || fim == inicio) return 0;
+  if (fim < inicio) fim += 24 * 60;
+  return (fim - inicio) / 60;
+}
+
+// Horas trabalhadas de um conjunto de horários, com ou sem almoço
+function horasTrabalhadasDosHorarios(horarios) {
+  if (!horarios) return 0;
+  return horasDoPeriodoDaFolhaDePonto(horarios.entrada, horarios.saidaAlmoco) +
+    horasDoPeriodoDaFolhaDePonto(horarios.retorno, horarios.saida);
+}
+
+// Porcentagem de extra informada, aceitando vírgula e sinal de %
+function numeroDaPorcentagemExtraDaFolhaDePonto(bruto, padrao) {
+  if (bruto === "" || bruto === null || bruto === undefined) return padrao;
+  var numero = Number(String(bruto).replace("%", "").trim()
+    .replace(",", "."));
+  return isNaN(numero) || numero < 0 ? padrao : numero;
+}
+
+// Porcentagem escolhida na folha, no campo congelado ou o padrão
+function porcentagemExtraDaFolhaDePonto(folha, campoDaFolha, idDoCampo,
+    padrao) {
+  var bruto = folha ? folha[campoDaFolha] : "";
+  if (bruto === "" || bruto === null || bruto === undefined) {
+    bruto = carregarCamposCongeladosDaFolhaDePonto()[idDoCampo];
+  }
+  return numeroDaPorcentagemExtraDaFolhaDePonto(bruto, padrao);
+}
+function porcentagemExtraSabadoDaFolhaDePonto(folha) {
+  return porcentagemExtraDaFolhaDePonto(folha, "porcentagemExtraSabado",
+    "campo-porcentagem-extra-sabado-da-folha-de-ponto", 60);
+}
+function porcentagemExtraDomingoFeriadoDaFolhaDePonto(folha) {
+  return porcentagemExtraDaFolhaDePonto(folha,
+    "porcentagemExtraDomingoFeriado",
+    "campo-porcentagem-extra-domingo-feriado-da-folha-de-ponto", 100);
+}
+
+// Rótulo da coluna de extra, ex.: EX50% ou EX75,5%
+function rotuloExtraDaFolhaDePonto(porcentagem) {
+  var texto = porcentagem.toFixed(2).replace(/\.?0+$/, "")
+    .replace(".", ",");
+  return "EX" + texto;
+}
+function rotuloExtraSabadoDaFolhaDePonto(folha) {
+  return rotuloExtraDaFolhaDePonto(
+    porcentagemExtraSabadoDaFolhaDePonto(folha));
+}
+function rotuloExtraDomingoFeriadoDaFolhaDePonto(folha) {
+  return rotuloExtraDaFolhaDePonto(
+    porcentagemExtraDomingoFeriadoDaFolhaDePonto(folha));
+}
+
+// Horas extras do dia: extra de sábado mais extra de domingo/feriado
+function horasExtrasDoDiaDaFolhaDePonto(folha, dia) {
+  return extra60DoDiaDaFolhaDePonto(folha, dia) +
+    extra100DoDiaDaFolhaDePonto(folha, dia);
+}
+
+// Horas normais do dia: trabalhadas até o teto da folha (padrão 9h)
+function horasNormaisDoDiaDaFolhaDePonto(folha, dia) {
+  var teto = Number(folha && folha.tetoHorasNormais) || 9;
+  return Math.min(horasTrabalhadasDosHorarios(
+    folha && folha.dias ? folha.dias[dia] : null), teto);
+}
+
+// Falta do dia útil: horário de trabalho menos o trabalhado
+function faltaDoDiaDaFolhaDePonto(folha, dia) {
+  if (!folha || !folha.dias || !folha.dias[dia] ||
+      !folha.dias[dia].entrada) return 0;
+  var semana = diaDaSemanaDaFolhaDePonto(folha, dia);
+  if (semana == 0 || semana == 6 ||
+      ehFeriadoDaFolhaDePonto(folha, dia)) return 0;
+  return Math.max(0, jornadaEsperadaDaFolhaDePonto(folha, dia) -
+    horasTrabalhadasDosHorarios(folha.dias[dia]));
+}
+
+function diaDaSemanaDaFolhaDePonto(folha, dia) {
+  return new Date(Number(folha.mes.slice(0, 4)),
+    Number(folha.mes.slice(5, 7)) - 1, Number(dia)).getDay();
+}
+
+// Jornada esperada pelo Horário de Trabalho daquele dia da semana
+function jornadaEsperadaDaFolhaDePonto(folha, dia) {
+  var chaves = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
+  var horario = folha && folha.horarioDeTrabalho
+    ? folha.horarioDeTrabalho[chaves[diaDaSemanaDaFolhaDePonto(folha, dia)]]
+    : null;
+  var esperada = horario ? horasTrabalhadasDosHorarios({
+    entrada: horario.ent1, saidaAlmoco: horario.sai1,
+    retorno: horario.ent2, saida: horario.sai2 }) : 0;
+  return esperada || Number(folha && folha.jornadaDoDia) || 7;
+}
+
+// Extra de sábado: somente sábado, com todas as horas trabalhadas
+function extra60DoDiaDaFolhaDePonto(folha, dia) {
+  if (!folha || !folha.dias) return 0;
+  if (diaDaSemanaDaFolhaDePonto(folha, dia) != 6 ||
+      ehFeriadoDaFolhaDePonto(folha, dia)) return 0;
+  return horasTrabalhadasDosHorarios(folha.dias[dia]);
+}
+
+// Extra de domingo/feriado: domingo ou feriado na observação
+function extra100DoDiaDaFolhaDePonto(folha, dia) {
+  if (!folha || !folha.dias) return 0;
+  if (diaDaSemanaDaFolhaDePonto(folha, dia) != 0 &&
+      !ehFeriadoDaFolhaDePonto(folha, dia)) return 0;
+  return horasTrabalhadasDosHorarios(folha.dias[dia]);
+}
+
+function ehFeriadoDaFolhaDePonto(folha, dia) {
+  var registro = folha && folha.dias ? folha.dias[dia] : null;
+  return /feriado/i.test(registro && registro.observacao || "");
+}
+
+// NOT.TOT.: horas trabalhadas entre 22h e 05h
+function noturnoDoDiaDaFolhaDePonto(folha, dia) {
+  var registro = folha && folha.dias ? folha.dias[dia] : null;
+  if (!registro) return 0;
+  var pares = [[registro.entrada, registro.saidaAlmoco],
+    [registro.retorno, registro.saida]];
+  var minutos = 0;
+  pares.forEach(function (par) {
+    var inicio = minutosDaHoraDaFolhaDePonto(par[0]);
+    var fim = minutosDaHoraDaFolhaDePonto(par[1]);
+    if (inicio === null || fim === null || fim == inicio) return;
+    if (fim < inicio) fim += 24 * 60;
+    [[0, 5 * 60], [22 * 60, 29 * 60]].forEach(function (faixa) {
+      minutos += Math.max(0,
+        Math.min(fim, faixa[1]) - Math.max(inicio, faixa[0]));
+    });
+  });
+  return minutos / 60;
+}
+
+// Valor do dia: horas totais vezes o valor da hora da folha
+function valorDoDiaDaFolhaDePonto(folha, dia) {
+  var valorDaHora = Number(String(folha && folha.valorDaHora || "")
+    .replace(".", "").replace(",", ".")) || 0;
+  return horasTrabalhadasDosHorarios(
+    folha && folha.dias ? folha.dias[dia] : null) * valorDaHora;
+}
+
+// Totais do mês da folha: trabalhadas, extras, faltas e dias
+function totaisDaFolhaDePonto(folha) {
+  var totais = { horasTrabalhadas: 0, horasExtras: 0, faltas: 0,
+    diasTrabalhados: 0, horasNormais: 0, faltasEmHoras: 0, valor: 0,
+    extra60: 0, extra100: 0, noturno: 0 };
+  if (!folha || !folha.dias) return totais;
+  Object.keys(folha.dias).forEach(function (dia) {
+    var registro = folha.dias[dia] || {};
+    var trabalhadas = horasTrabalhadasDosHorarios(registro);
+    totais.horasTrabalhadas += trabalhadas;
+    totais.horasExtras += horasExtrasDoDiaDaFolhaDePonto(folha, dia);
+    totais.horasNormais += horasNormaisDoDiaDaFolhaDePonto(folha, dia);
+    totais.faltasEmHoras += faltaDoDiaDaFolhaDePonto(folha, dia);
+    totais.valor += valorDoDiaDaFolhaDePonto(folha, dia);
+    totais.extra60 += extra60DoDiaDaFolhaDePonto(folha, dia);
+    totais.extra100 += extra100DoDiaDaFolhaDePonto(folha, dia);
+    totais.noturno += noturnoDoDiaDaFolhaDePonto(folha, dia);
+    if (registro.falta) totais.faltas += 1;
+    if (trabalhadas > 0) totais.diasTrabalhados += 1;
+  });
+  return totais;
+}
+
+// Horas decimais como "8h30", para a grade e os totais
+function formatarHorasDaFolhaDePonto(horas) {
+  var totalDeMinutos = Math.round((Number(horas) || 0) * 60);
+  var horasInteiras = Math.floor(totalDeMinutos / 60);
+  var minutos = totalDeMinutos % 60;
+  return horasInteiras + "h" + (minutos
+    ? String(minutos).padStart(2, "0") : "");
+}
+
+// Campos congelados do cabeçalho da folha, no padrão do holerite
+function carregarCamposCongeladosDaFolhaDePonto() {
+  try {
+    var campos = JSON.parse(localStorage.getItem(
+      "camposCongeladosDaFolhaDePonto") || "{}");
+    return campos && typeof campos == "object" ? campos : {};
+  } catch (erro) { return {}; }
+}
+function alternarCongelamentoDaFolhaDePonto(botao) {
+  var id = botao.dataset.campoDaFolha;
+  var campo = document.getElementById(id);
+  var campos = carregarCamposCongeladosDaFolhaDePonto();
+  if (Object.prototype.hasOwnProperty.call(campos, id)) delete campos[id];
+  else campos[id] = id == "campo-mes-da-folha-de-ponto"
+    ? mesEscolhidoDoHolerite("da-folha-de-ponto")
+    : (campo ? campo.value : "");
+  localStorage.setItem("camposCongeladosDaFolhaDePonto",
+    JSON.stringify(campos));
+  var congelado = Object.prototype.hasOwnProperty.call(campos, id);
+  botao.classList.toggle("congelado", congelado);
+  var rotulo = botao.closest("label");
+  if (rotulo) rotulo.classList.toggle("campo-congelado-do-holerite",
+    congelado);
+}
+function sincronizarCongeladoDaFolhaDePonto(campo) {
+  var campos = carregarCamposCongeladosDaFolhaDePonto();
+  if (!Object.prototype.hasOwnProperty.call(campos, campo.id)) return;
+  campos[campo.id] = campo.id == "campo-mes-da-folha-de-ponto" ||
+    campo.id == "campo-ano-da-folha-de-ponto"
+    ? mesEscolhidoDoHolerite("da-folha-de-ponto") : campo.value;
+  if (campo.id == "campo-ano-da-folha-de-ponto") {
+    campos["campo-mes-da-folha-de-ponto"] = campos[campo.id];
+  }
+  localStorage.setItem("camposCongeladosDaFolhaDePonto",
+    JSON.stringify(campos));
+}
+// Botão de floco para campo já desenhado por outra função
+function botaoDeFlocoDaFolhaDePonto(id, rotulo) {
+  var campos = carregarCamposCongeladosDaFolhaDePonto();
+  var congelado = Object.prototype.hasOwnProperty.call(campos, id);
+  return '<button type="button" class="botao-congelar-campo-do-holerite' +
+    (congelado ? " congelado" : "") + '" data-campo-da-folha="' + id +
+    '" title="Congelar ' + rotulo + '" onmousedown="event.preventDefault()" ' +
+    'onclick="event.preventDefault(); event.stopPropagation(); ' +
+    'alternarCongelamentoDaFolhaDePonto(this)">❄</button>';
+}
+// Acrescenta o floco a um campo pronto, sincronizando o congelado ao mudar
+function comFlocoDaFolhaDePonto(html, id, rotulo) {
+  var campos = carregarCamposCongeladosDaFolhaDePonto();
+  var congelado = Object.prototype.hasOwnProperty.call(campos, id);
+  html = html.replace('<label class="', '<label class="campo-congelavel-do-holerite ' +
+    (congelado ? "campo-congelado-do-holerite " : ""));
+  html = html.replace('onchange="', 'onchange="sincronizarCongeladoDaFolhaDePonto(this); ');
+  if (html.indexOf('onchange="sincronizarCongeladoDaFolhaDePonto') == -1) {
+    html = html.replace(' id="' + id + '"', ' id="' + id +
+      '" onchange="sincronizarCongeladoDaFolhaDePonto(this)"');
+  }
+  return html.replace(/<\/label>$/, botaoDeFlocoDaFolhaDePonto(id, rotulo) + "</label>");
+}
+// Valor congelado de um campo, ou vazio
+function valorCongeladoDaFolhaDePonto(id) {
+  var campos = carregarCamposCongeladosDaFolhaDePonto();
+  return Object.prototype.hasOwnProperty.call(campos, id) ? campos[id] : "";
+}
+// Data guardada em dd/mm/aaaa vira aaaa-mm-dd para o campo de data
+function dataParaCampoDaFolhaDePonto(valor) {
+  var texto = String(valor || "");
+  return /^\d{2}\/\d{2}\/\d{4}$/.test(texto)
+    ? texto.slice(6) + "-" + texto.slice(3, 5) + "-" + texto.slice(0, 2)
+    : texto;
+}
+// Campo do cabeçalho da folha com floco de neve
+function campoDoCabecalhoDaFolhaDePonto(id, rotulo, campoDaFolha, valor,
+    valorPadrao, funcaoAoSalvar, tipoDoCampo) {
+  var campos = carregarCamposCongeladosDaFolhaDePonto();
+  var congelado = Object.prototype.hasOwnProperty.call(campos, id);
+  var mostrado = valor || (congelado ? campos[id] : "") ||
+    valorPadrao || "";
+  if (tipoDoCampo == "date") mostrado = dataParaCampoDaFolhaDePonto(mostrado);
+  return '<label class="campo-congelavel-do-holerite' +
+    (congelado ? " campo-congelado-do-holerite" : "") + '">' + rotulo +
+    '<input' + (tipoDoCampo ? ' type="' + tipoDoCampo + '"' : "") +
+    ' id="' + id + '" autocomplete="off" value="' +
+    atributoSeguro(mostrado) + '" onchange="sincronizarCongeladoDaFolhaDePonto(this); ' +
+    (funcaoAoSalvar || "salvarCampoDaFolhaDePonto") + "('" +
+    campoDaFolha + "', this)\">" +
+    '<button type="button" class="botao-congelar-campo-do-holerite' +
+    (congelado ? " congelado" : "") + '" data-campo-da-folha="' + id +
+    '" title="Congelar ' + rotulo + '" onmousedown="event.preventDefault()" ' +
+    'onclick="event.preventDefault(); event.stopPropagation(); ' +
+    'alternarCongelamentoDaFolhaDePonto(this)">❄</button></label>';
+}
+
+// Colunas da tabela de folhas de ponto salvas
+function colunasDasFolhasDePonto() {
+  return [
+    colunaDeTextoDaSeguranca("colaborador", "Colaborador"),
+    colunaDeTextoDaSeguranca("matricula", "Matrícula"),
+    colunaDeTextoDaSeguranca("funcao", "Função"),
+    { campo: "mes", nome: "Mês/Ano",
+      valorDoFiltro: function (linha) {
+        return nomeDoMesDoCheckList(linha.registro.mes);
+      },
+      valorDaOrdenacao: function (linha) { return linha.registro.mes; } },
+    { campo: "horasTrabalhadas", nome: "Horas trabalhadas",
+      valorDoFiltro: function (linha) {
+        return formatarHorasDaFolhaDePonto(
+          totaisDaFolhaDePonto(linha.registro).horasTrabalhadas);
+      },
+      valorDaOrdenacao: function (linha) {
+        return totaisDaFolhaDePonto(linha.registro).horasTrabalhadas;
+      } },
+    { campo: "horasExtras", nome: "Horas extras",
+      valorDoFiltro: function (linha) {
+        return formatarHorasDaFolhaDePonto(
+          totaisDaFolhaDePonto(linha.registro).horasExtras);
+      },
+      valorDaOrdenacao: function (linha) {
+        return totaisDaFolhaDePonto(linha.registro).horasExtras;
+      } },
+    { campo: "faltas", nome: "Faltas",
+      valorDoFiltro: function (linha) {
+        return String(totaisDaFolhaDePonto(linha.registro).faltas);
+      },
+      valorDaOrdenacao: function (linha) {
+        return totaisDaFolhaDePonto(linha.registro).faltas;
+      } }
+  ];
+}
+
+// Troca o colaborador aberto, carregando a folha dele no mês
+function trocarColaboradorDaFolhaDePonto() {
+  estado.colaboradorDaFolhaDePonto =
+    textoDoCampoDaSeguranca("campo-nome-da-folha-de-ponto");
+  if (estado.colaboradorDaFolhaDePonto.trim()) {
+    var folha = folhaDePontoAberta(true);
+    if (folha) gravarFolhaDePonto(folha);
+  }
+  desenharTela();
+}
+
+// Troca o mês da folha juntando mês e ano escolhidos
+function trocarMesDaFolhaDePonto() {
+  estado.mesDaFolhaDePonto = mesEscolhidoDoHolerite("da-folha-de-ponto");
+  desenharTela();
+}
+
+// Campo do cabeçalho da folha guardado ao sair dele, sem redesenhar
+function salvarCampoDaFolhaDePonto(campoDaFolha, campo) {
+  var folha = folhaDePontoAberta(true);
+  folha[campoDaFolha] = campo.value.trim();
+  gravarFolhaDePonto(folha);
+}
+
+// Porcentagem de extra guardada na folha e rótulos atualizados
+function salvarPorcentagemExtraDaFolhaDePonto(campoDaFolha, campo) {
+  var folha = folhaDePontoAberta(true);
+  if (folha) {
+    folha[campoDaFolha] = campo.value.trim();
+    gravarFolhaDePonto(folha);
+  }
+  atualizarRotulosExtrasDaFolhaDePonto();
+}
+
+// Rótulos EX da grade, dos cartões e do texto, sem redesenhar
+function atualizarRotulosExtrasDaFolhaDePonto() {
+  function rotulo(idDoCampo, padrao) {
+    var campo = document.getElementById(idDoCampo);
+    return rotuloExtraDaFolhaDePonto(
+      numeroDaPorcentagemExtraDaFolhaDePonto(
+        campo ? campo.value : "", padrao));
+  }
+  var sabado = rotulo("campo-porcentagem-extra-sabado-da-folha-de-ponto",
+    60);
+  var domingo = rotulo(
+    "campo-porcentagem-extra-domingo-feriado-da-folha-de-ponto", 100);
+  [["rotulo-extra-sabado-no-texto-da-folha-de-ponto", sabado],
+   ["rotulo-extra-domingo-feriado-no-texto-da-folha-de-ponto", domingo]]
+    .forEach(function (par) {
+      var elemento = document.getElementById(par[0]);
+      if (elemento) elemento.textContent = par[1];
+    });
+  var rotulos = document.querySelectorAll(
+    "#resumo-da-folha-de-ponto .cartao-de-resumo small");
+  if (rotulos[0]) rotulos[0].textContent = sabado + " no mês";
+  if (rotulos[1]) rotulos[1].textContent = domingo + " no mês";
+}
+
+// Horário da jornada padrão guardado e extras recalculadas no lugar
+function salvarJornadaDaFolhaDePonto(campoDaJornada, campo) {
+  var folha = folhaDePontoAberta(true);
+  folha.jornada = folha.jornada || {};
+  folha.jornada[campoDaJornada] = campo.value;
+  gravarFolhaDePonto(folha);
+  atualizarHorasDaGradeDaFolhaDePonto(folha);
+}
+
+// Preenche os dias úteis vazios com a jornada padrão cadastrada
+function preencherDiasUteisDaFolhaDePonto() {
+  var folha = folhaDePontoAberta(true);
+  if (!horasTrabalhadasDosHorarios(folha.jornada)) {
+    alert("Cadastre a jornada padrão primeiro: entrada e saída.");
+    return;
+  }
+  var mes = folha.mes;
+  var diasNoMes = diasDoMesDoCheckList(mes);
+  folha.dias = folha.dias || {};
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    var diaDaSemana = new Date(Number(mes.slice(0, 4)),
+      Number(mes.slice(5, 7)) - 1, dia).getDay();
+    if (diaDaSemana == 0 || diaDaSemana == 6) continue;
+    var registro = folha.dias[dia] || {};
+    if (registro.entrada || registro.saida || registro.falta) continue;
+    folha.dias[dia] = {
+      entrada: folha.jornada.entrada || "",
+      saidaAlmoco: folha.jornada.saidaAlmoco || "",
+      retorno: folha.jornada.retorno || "",
+      saida: folha.jornada.saida || "",
+      falta: false, observacao: registro.observacao || ""
+    };
+  }
+  gravarFolhaDePonto(folha);
+  desenharTela();
+}
+
+// Horário ou observação do dia guardados ao sair do campo
+function salvarDiaDaFolhaDePonto(dia, campoDoDia, campo) {
+  var folha = folhaDePontoAberta(true);
+  folha.dias = folha.dias || {};
+  folha.dias[dia] = folha.dias[dia] || {};
+  folha.dias[dia][campoDoDia] = campoDoDia == "falta"
+    ? campo.checked : campo.value.trim();
+  gravarFolhaDePonto(folha);
+  atualizarHorasDaGradeDaFolhaDePonto(folha);
+}
+
+// Horas, extras e totais da grade atualizados sem redesenhar a tela
+function atualizarHorasDaGradeDaFolhaDePonto(folha) {
+  var diasNoMes = diasDoMesDoCheckList(folha.mes);
+  function celula(id, valor) {
+    var elemento = document.getElementById(id);
+    if (elemento) elemento.textContent = valor ? formatarHorasDaFolhaDePonto(valor) : "";
+  }
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    celula("extra60-do-dia-" + dia + "-da-folha-de-ponto",
+      extra60DoDiaDaFolhaDePonto(folha, dia));
+    celula("extra100-do-dia-" + dia + "-da-folha-de-ponto",
+      extra100DoDiaDaFolhaDePonto(folha, dia));
+    celula("noturno-do-dia-" + dia + "-da-folha-de-ponto",
+      noturnoDoDiaDaFolhaDePonto(folha, dia));
+    celula("falta-do-dia-" + dia + "-da-folha-de-ponto",
+      faltaDoDiaDaFolhaDePonto(folha, dia));
+    var valor = valorDoDiaDaFolhaDePonto(folha, dia);
+    var celulaDoValor = document.getElementById(
+      "valor-do-dia-" + dia + "-da-folha-de-ponto");
+    if (celulaDoValor) celulaDoValor.textContent = valor ? formatarNumero(valor, 2) : "";
+  }
+  var totais = totaisDaFolhaDePonto(folha);
+  [["total-extra60-da-folha-de-ponto", totais.extra60],
+   ["total-extra100-da-folha-de-ponto", totais.extra100],
+   ["total-noturno-da-folha-de-ponto", totais.noturno],
+   ["total-faltas-da-folha-de-ponto", totais.faltasEmHoras]]
+    .forEach(function (par) {
+      var elemento = document.getElementById(par[0]);
+      if (elemento) elemento.textContent = formatarHorasDaFolhaDePonto(par[1]);
+    });
+  var totalValor = document.getElementById("total-valor-da-folha-de-ponto");
+  if (totalValor) totalValor.textContent = formatarNumero(totais.valor, 2);
+  var valores = document.querySelectorAll(
+    "#resumo-da-folha-de-ponto .cartao-de-resumo b");
+  var resumo = [totais.extra60, totais.extra100, totais.noturno,
+    totais.faltasEmHoras, totais.horasTrabalhadas];
+  resumo.forEach(function (valor, posicao) {
+    if (valores[posicao]) valores[posicao].textContent =
+      formatarHorasDaFolhaDePonto(valor);
+  });
+  if (valores[5]) valores[5].textContent = formatarNumero(totais.valor, 2);
+}
+
+// Grade do mês no cartão ponto: apontamentos, extras, noturno e faltas
+function desenharGradeDaFolhaDePonto(folha, mes) {
+  var diasNoMes = diasDoMesDoCheckList(mes);
+  var nomes = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  var dias = folha && folha.dias ? folha.dias : {};
+  function hora(dia, campo, rotulo) {
+    return '<input type="time" class="campo-de-hora-da-folha-de-ponto" value="' +
+      atributoSeguro((dias[dia] || {})[campo] || "") + '" aria-label="' +
+      rotulo + " do dia " + dia + '" onchange="salvarDiaDaFolhaDePonto(' +
+      dia + ", '" + campo + "', this)\">";
+  }
+  function calculada(id, valor) {
+    return '<td id="' + id + '">' +
+      (valor ? formatarHorasDaFolhaDePonto(valor) : "") + "</td>";
+  }
+  var totais = totaisDaFolhaDePonto(folha);
+  var linhas = "";
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    var semana = new Date(Number(mes.slice(0, 4)),
+      Number(mes.slice(5, 7)) - 1, dia).getDay();
+    var registro = dias[dia] || {};
+    var valor = folha ? valorDoDiaDaFolhaDePonto(folha, dia) : 0;
+    linhas += "<tr" + (semana == 0 || semana == 6
+      ? ' class="fim-de-semana-da-folha-de-ponto"' : "") + ">" +
+      "<td><b>" + String(dia).padStart(2, "0") + "/" + mes.slice(5, 7) +
+      "/" + mes.slice(0, 4) + " - " + nomes[semana] + "</b></td>" +
+      "<td>" + hora(dia, "entrada", "Entrada 1") + "</td>" +
+      "<td>" + hora(dia, "saidaAlmoco", "Saída 1") + "</td>" +
+      "<td>" + hora(dia, "retorno", "Entrada 2") + "</td>" +
+      "<td>" + hora(dia, "saida", "Saída 2") + "</td>" +
+      calculada("extra60-do-dia-" + dia + "-da-folha-de-ponto",
+        folha ? extra60DoDiaDaFolhaDePonto(folha, dia) : 0) +
+      calculada("extra100-do-dia-" + dia + "-da-folha-de-ponto",
+        folha ? extra100DoDiaDaFolhaDePonto(folha, dia) : 0) +
+      calculada("noturno-do-dia-" + dia + "-da-folha-de-ponto",
+        folha ? noturnoDoDiaDaFolhaDePonto(folha, dia) : 0) +
+      calculada("falta-do-dia-" + dia + "-da-folha-de-ponto",
+        folha ? faltaDoDiaDaFolhaDePonto(folha, dia) : 0) +
+      '<td id="valor-do-dia-' + dia + '-da-folha-de-ponto">' +
+      (valor ? formatarNumero(valor, 2) : "") + "</td>" +
+      '<td><input class="campo-de-observacao-da-folha-de-ponto" value="' +
+      atributoSeguro(registro.observacao || "") +
+      '" placeholder="Observação" onchange="salvarDiaDaFolhaDePonto(' + dia +
+      ", 'observacao', this)\"></td></tr>";
+  }
+  linhas += '<tr class="totais-da-grade-da-folha-de-ponto">' +
+    '<td colspan="5">TOTAIS</td>' +
+    '<td id="total-extra60-da-folha-de-ponto">' +
+    formatarHorasDaFolhaDePonto(totais.extra60) + "</td>" +
+    '<td id="total-extra100-da-folha-de-ponto">' +
+    formatarHorasDaFolhaDePonto(totais.extra100) + "</td>" +
+    '<td id="total-noturno-da-folha-de-ponto">' +
+    formatarHorasDaFolhaDePonto(totais.noturno) + "</td>" +
+    '<td id="total-faltas-da-folha-de-ponto">' +
+    formatarHorasDaFolhaDePonto(totais.faltasEmHoras) + "</td>" +
+    '<td id="total-valor-da-folha-de-ponto">' +
+    formatarNumero(totais.valor, 2) + "</td><td></td></tr>";
+  return '<div class="rolagem-da-tabela"><table class="grade-da-folha-de-ponto">' +
+    "<thead><tr><th>DATA</th><th>ENTRADA 1</th><th>SAÍDA 1</th>" +
+    "<th>ENTRADA 2</th><th>SAÍDA 2</th>" +
+    cabecalhoExtraDaGradeDaFolhaDePonto(
+      "campo-porcentagem-extra-sabado-da-folha-de-ponto",
+      "porcentagemExtraSabado",
+      porcentagemExtraSabadoDaFolhaDePonto(folha),
+      "Porcentagem EX sábado") +
+    cabecalhoExtraDaGradeDaFolhaDePonto(
+      "campo-porcentagem-extra-domingo-feriado-da-folha-de-ponto",
+      "porcentagemExtraDomingoFeriado",
+      porcentagemExtraDomingoFeriadoDaFolhaDePonto(folha),
+      "Porcentagem EX domingo/feriado") +
+    "<th>NOT.TOT.</th><th>FALTAS</th>" +
+    "<th>Valor</th><th>OBSERVAÇÃO</th></tr></thead><tbody>" + linhas +
+    "</tbody></table></div>";
+}
+
+
+// Título EX da grade editável no lugar: EX[número]% com floco
+function cabecalhoExtraDaGradeDaFolhaDePonto(id, campoDaFolha, porcentagem,
+    rotulo) {
+  var campos = carregarCamposCongeladosDaFolhaDePonto();
+  var congelado = Object.prototype.hasOwnProperty.call(campos, id);
+  var texto = porcentagem.toFixed(2).replace(/\.?0+$/, "")
+    .replace(".", ",");
+  return '<th class="cabecalho-extra-da-grade-da-folha-de-ponto' +
+    (congelado ? " campo-congelado-do-holerite" : "") + '">EX' +
+    '<input id="' + id + '" autocomplete="off" value="' +
+    atributoSeguro(texto) + '" aria-label="' + rotulo + '" ' +
+    'onchange="sincronizarCongeladoDaFolhaDePonto(this); ' +
+    "salvarPorcentagemExtraDaFolhaDePonto('" + campoDaFolha +
+    "', this)\">" +
+    botaoDeFlocoDaFolhaDePonto(id, rotulo) + "</th>";
+}
+
+// Horário de Trabalho SEG a DOM, editável, fim de semana Extra
+function desenharHorarioDeTrabalhoDaFolhaDePonto(folha) {
+  var dias = [["seg", "SEG"], ["ter", "TER"], ["qua", "QUA"],
+    ["qui", "QUI"], ["sex", "SEX"], ["sab", "SAB"], ["dom", "DOM"]];
+  var horario = folha && folha.horarioDeTrabalho ? folha.horarioDeTrabalho : {};
+  function campo(chave, parte, rotulo, fimDeSemana) {
+    var id = "campo-horario-" + chave + "-" + parte + "-da-folha-de-ponto";
+    var valor = (horario[chave] ? horario[chave][parte] || "" : "") ||
+      valorCongeladoDaFolhaDePonto(id);
+    var campos = carregarCamposCongeladosDaFolhaDePonto();
+    var congelado = Object.prototype.hasOwnProperty.call(campos, id);
+    return '<td class="celula-com-floco-da-folha-de-ponto' +
+      (congelado ? " campo-congelado-do-holerite" : "") +
+      '"><input type="time" id="' + id +
+      '" class="campo-de-hora-da-folha-de-ponto" ' +
+      'value="' + atributoSeguro(valor) + '" aria-label="' + rotulo + '" ' +
+      (fimDeSemana && !valor ? 'title="Extra" ' : "") +
+      'onchange="sincronizarCongeladoDaFolhaDePonto(this); ' +
+      'salvarHorarioDeTrabalhoDaFolhaDePonto(\'' + chave +
+      "', '" + parte + "', this)\">" +
+      botaoDeFlocoDaFolhaDePonto(id, rotulo) + "</td>";
+  }
+  var linhas = dias.map(function (dia) {
+    var fimDeSemana = dia[0] == "sab" || dia[0] == "dom";
+    return "<tr><td><b>" + dia[1] + "</b>" +
+      (fimDeSemana ? " <small>Extra</small>" : "") + "</td>" +
+      campo(dia[0], "ent1", "ENT.1 " + dia[1], fimDeSemana) +
+      campo(dia[0], "sai1", "SAÍ.1 " + dia[1], fimDeSemana) +
+      campo(dia[0], "ent2", "ENT.2 " + dia[1], fimDeSemana) +
+      campo(dia[0], "sai2", "SAÍ.2 " + dia[1], fimDeSemana) + "</tr>";
+  }).join("");
+  return '<div class="titulo-do-horario-da-folha-unica">HORÁRIO DE TRABALHO</div><div class="rolagem-da-tabela">' +
+    '<table class="grade-da-folha-de-ponto horario-de-trabalho-da-folha">' +
+    "<thead><tr><th>DIA</th><th>ENT.1</th><th>SAÍ.1</th><th>ENT.2</th>" +
+    "<th>SAÍ.2</th></tr></thead><tbody>" + linhas + "</tbody></table></div>";
+}
+
+function salvarHorarioDeTrabalhoDaFolhaDePonto(chave, parte, campo) {
+  var folha = folhaDePontoAberta(true);
+  folha.horarioDeTrabalho = folha.horarioDeTrabalho || {};
+  folha.horarioDeTrabalho[chave] = folha.horarioDeTrabalho[chave] || {};
+  folha.horarioDeTrabalho[chave][parte] = campo.value;
+  gravarFolhaDePonto(folha);
+  atualizarHorasDaGradeDaFolhaDePonto(folha);
+}
+
+// Período do cartão: campo guardado ou o mês inteiro
+function periodoDaFolhaDePonto(folha, mes) {
+  if (folha && folha.periodo) return folha.periodo;
+  var ultimo = diasDoMesDoCheckList(mes);
+  return "01/" + mes.slice(5, 7) + "/" + mes.slice(0, 4) + " até " +
+    String(ultimo).padStart(2, "0") + "/" + mes.slice(5, 7) + "/" +
+    mes.slice(0, 4);
+}
+
+// Nome do arquivo: cartao-ponto_periodo_nome-do-colaborador
+function nomeDoArquivoDaFolhaDePonto(folha) {
+  var mes = folha && folha.mes ? folha.mes : mesDaFolhaDePonto();
+  var periodo = periodoDaFolhaDePonto(folha, mes).toLowerCase()
+    .replace(" até ", "-a-").replace(/\//g, "-")
+    .replace(/[^a-z0-9-]/g, "").replace(/-+/g, "-");
+  var nome = String(folha && folha.colaborador || "").toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return "cartao-ponto_" + periodo + (nome ? "_" + nome : "");
+}
+
+// Abre uma folha salva da tabela, no colaborador e mês dela
+function abrirFolhaDePontoSalva(posicao) {
+  var folha = folhasDePontoSalvas()[posicao];
+  if (!folha) return;
+  estado.colaboradorDaFolhaDePonto = folha.colaborador;
+  estado.mesDaFolhaDePonto = folha.mes;
+  desenharTela();
+  window.scrollTo(0, 0);
+}
+
+// Tabela de folhas de ponto salvas, com abrir, gerar e apagar
+function desenharTabelaDasFolhasDePonto() {
+  return desenharTabelaDaSeguranca({
+    tabela: "folhasDePonto",
+    titulo: "Folhas de ponto salvas",
+    registros: folhasDePontoSalvas(),
+    colunas: colunasDasFolhasDePonto(),
+    classeDeSelecao: "folha-de-ponto-selecionada",
+    idDoBotaoGerar: "botao-gerar-da-folha-de-ponto",
+    rotuloDoBotaoGerar: "Gerar folha de ponto",
+    aoGerar: "gerarFolhasDePontoSelecionadas()",
+    aoApagar: "apagarRegistrosDaSeguranca('folha-de-ponto-selecionada', " +
+      "'folhasDePonto', 'uma folha de ponto', 'folhas de ponto')",
+    mensagemVazia: "Nenhuma folha de ponto salva ainda. Preencha a " +
+      "folha em qualquer ordem; ao informar o colaborador ela nasce.",
+    celulas: function (folha) {
+      var totais = totaisDaFolhaDePonto(folha);
+      return "<td>" + escaparTexto(folha.colaborador) + "</td>" +
+        "<td>" + escaparTexto(folha.matricula || "") + "</td>" +
+        "<td>" + escaparTexto(folha.funcao || "") + "</td>" +
+        "<td>" + escaparTexto(nomeDoMesDoCheckList(folha.mes)) + "</td>" +
+        '<td class="celula-de-quantidade">' +
+        formatarHorasDaFolhaDePonto(totais.horasTrabalhadas) + "</td>" +
+        '<td class="celula-de-quantidade">' +
+        formatarHorasDaFolhaDePonto(totais.horasExtras) + "</td>" +
+        '<td class="celula-de-quantidade">' + totais.faltas + "</td>";
+    },
+    acoesDaLinha: function (folha, posicao) {
+      return '<button class="botao-exportar" ' +
+        'onclick="abrirFolhaDePontoSalva(' + posicao + ')">Abrir</button>';
+    }
+  });
+}
+
+// Tela da folha de ponto: uma folha única de cartão ponto, editável
+function desenharTelaDeFolhaDePonto() {
+  var mes = mesDaFolhaDePonto();
+  var colaborador = String(estado.colaboradorDaFolhaDePonto ||
+    valorCongeladoDaFolhaDePonto("campo-nome-da-folha-de-ponto") || "").trim();
+  var folha = colaborador ? folhaDePontoSalva(colaborador, mes)
+    : folhaDePontoAberta(false);
+  var conhecido = colaboradoresConhecidosDaSeguranca().filter(
+    function (atual) {
+      return normalizarTextoDoColaborador(atual.colaborador) ==
+        normalizarTextoDoColaborador(colaborador);
+    })[0];
+  var matricula = folha && folha.matricula ? folha.matricula
+    : (conhecido ? conhecido.matricula
+      : valorCongeladoDaFolhaDePonto("campo-matricula-da-folha-de-ponto"));
+  var funcao = folha && folha.funcao ? folha.funcao
+    : (conhecido ? conhecido.funcao || "" : "");
+  var totais = totaisDaFolhaDePonto(folha);
+  function dado(campo) { return folha ? folha[campo] || "" : ""; }
+  return "<h1>Folha de Ponto</h1>" +
+  '<div class="folha-unica-da-folha-de-ponto">' +
+    '<div class="topo-da-folha-unica-da-folha-de-ponto">' +
+      '<div class="dados-da-folha-unica-da-folha-de-ponto">' +
+      comFlocoDaFolhaDePonto(campoComSugestoesDaAdministracao(
+        "campo-largo-da-folha-unica",
+        "campo-empresa-da-folha-de-ponto", "EMPRESA",
+        "Empresa do colaborador", "empresasDoHolerite",
+        "salvarCampoDaFolhaDePonto('empresa', this)",
+        dado("empresa") || valorCongeladoDaFolhaDePonto(
+          "campo-empresa-da-folha-de-ponto")),
+        "campo-empresa-da-folha-de-ponto", "EMPRESA") +
+      campoDoCabecalhoDaFolhaDePonto("campo-cnpj-da-folha-de-ponto",
+        "CNPJ", "cnpj", dado("cnpj")) +
+      campoDoCabecalhoDaFolhaDePonto("campo-inscricao-da-folha-de-ponto",
+        "INSCRIÇÃO", "inscricao", dado("inscricao")) +
+      campoDoCabecalhoDaFolhaDePonto("campo-departamento-da-folha-de-ponto",
+        "DEPARTAMENTO", "departamento", dado("departamento")) +
+      comFlocoDaFolhaDePonto(campoComSugestoesDaAdministracao("",
+        "campo-funcao-da-folha-de-ponto", "FUNÇÃO",
+        "Função do colaborador", "funcoesDosColaboradores",
+        "salvarCampoDaFolhaDePonto('funcao', this)",
+        funcao || valorCongeladoDaFolhaDePonto(
+          "campo-funcao-da-folha-de-ponto")),
+        "campo-funcao-da-folha-de-ponto", "FUNÇÃO") +
+      comFlocoDaFolhaDePonto(campoDoNomeDoColaborador(
+        "campo-largo-da-folha-unica",
+        "campo-nome-da-folha-de-ponto", "campo-matricula-da-folha-de-ponto",
+        "Nome do colaborador")
+        .replace('onchange="preencherMatriculaPeloNome',
+          'onchange="trocarColaboradorDaFolhaDePonto(); ' +
+          'preencherMatriculaPeloNome')
+        .replace('placeholder="Nome do colaborador"',
+          'placeholder="Nome do colaborador" value="' +
+          atributoSeguro(colaborador) + '"'),
+        "campo-nome-da-folha-de-ponto", "Nome do colaborador") +
+      comFlocoDaFolhaDePonto(campoDaMatriculaDoColaborador(
+        "campo-nome-da-folha-de-ponto",
+        "campo-matricula-da-folha-de-ponto")
+        .replace('placeholder="Matrícula do colaborador"',
+          'placeholder="Matrícula do colaborador" value="' +
+          atributoSeguro(matricula) + '"')
+        .replace('onchange="preencherNomePelaMatricula',
+          'onchange="salvarCampoDaFolhaDePonto(\'matricula\', this); ' +
+          'preencherNomePelaMatricula'),
+        "campo-matricula-da-folha-de-ponto", "Matrícula") +
+      campoDoCabecalhoDaFolhaDePonto("campo-admissao-da-folha-de-ponto",
+        "ADMISSÃO", "admissao", dado("admissao"), "", "", "date") +
+      campoDoCabecalhoDaFolhaDePonto("campo-cpf-da-folha-de-ponto",
+        "CPF", "cpf", dado("cpf")) +
+      campoDoCabecalhoDaFolhaDePonto("campo-ctps-da-folha-de-ponto",
+        "C.T.P.S.", "ctps", dado("ctps")) +
+      campoDoCabecalhoDaFolhaDePonto("campo-numero-folha-da-folha-de-ponto",
+        "Nº FOLHA", "numeroFolha", dado("numeroFolha")) +
+      campoDoCabecalhoDaFolhaDePonto("campo-unidade-da-folha-de-ponto",
+        "Unidade de Trabalho", "unidade", dado("unidade")) +
+      campoDoCabecalhoDaFolhaDePonto("campo-projeto-da-folha-de-ponto",
+        "Projeto", "projeto", dado("projeto")) +
+      comFlocoDaFolhaDePonto(campoDoResponsavelDaSeguranca("campo-largo-da-folha-unica",
+        "campo-responsavel-da-folha-de-ponto", "Responsável",
+        "Quem confere a folha")
+        .replace('placeholder="Quem confere a folha"',
+          'placeholder="Quem confere a folha" value="' +
+          atributoSeguro(dado("responsavel") ||
+            valorCongeladoDaFolhaDePonto(
+              "campo-responsavel-da-folha-de-ponto")) + '" ' +
+          'onchange="salvarCampoDaFolhaDePonto(\'responsavel\', this)"'),
+        "campo-responsavel-da-folha-de-ponto", "Responsável") +
+      '<div class="mes-e-periodo-da-folha-unica">' +
+      comFlocoDaFolhaDePonto(seletoresDoMesDoHolerite(mes,
+        "da-folha-de-ponto", "Mês da folha",
+        "sincronizarCongeladoDaFolhaDePonto(this); " +
+        "trocarMesDaFolhaDePonto()"),
+        "campo-mes-da-folha-de-ponto", "Mês da folha") +
+      campoDoCabecalhoDaFolhaDePonto("campo-periodo-da-folha-de-ponto",
+        "Período", "periodo", dado("periodo")) +
+      "</div>" +
+      "</div>" +
+      '<div class="lado-da-folha-unica-da-folha-de-ponto">' +
+        '<div class="titulo-da-folha-unica-da-folha-de-ponto">' +
+          "CARTÃO PONTO</div>" +
+        desenharHorarioDeTrabalhoDaFolhaDePonto(folha) +
+        '<div class="extras-da-folha-unica-da-folha-de-ponto">' +
+        campoDoCabecalhoDaFolhaDePonto(
+          "campo-valor-da-hora-da-folha-de-ponto",
+          "Valor da hora R$", "valorDaHora", dado("valorDaHora")) +
+        campoDoCabecalhoDaFolhaDePonto(
+          "campo-jornada-do-dia-da-folha-de-ponto",
+          "Jornada do dia (hs)", "jornadaDoDia", dado("jornadaDoDia")) +
+        campoDoCabecalhoDaFolhaDePonto("campo-teto-da-folha-de-ponto",
+          "Teto normais (hs)", "tetoHorasNormais", dado("tetoHorasNormais")) +
+        "</div>" +
+      "</div>" +
+    "</div>" +
+    desenharGradeDaFolhaDePonto(folha, mes) +
+    '<div id="resumo-da-folha-de-ponto" ' +
+      'class="resumo-da-folha-unica-da-folha-de-ponto">' +
+      desenharResumoDaSeguranca([
+        { rotulo: rotuloExtraSabadoDaFolhaDePonto(folha) + " no mês",
+          valor: formatarHorasDaFolhaDePonto(totais.extra60) },
+        { rotulo: rotuloExtraDomingoFeriadoDaFolhaDePonto(folha) + " no mês",
+          valor: formatarHorasDaFolhaDePonto(totais.extra100) },
+        { rotulo: "NOT.TOT. no mês",
+          valor: formatarHorasDaFolhaDePonto(totais.noturno) },
+        { rotulo: "Faltas no mês",
+          valor: formatarHorasDaFolhaDePonto(totais.faltasEmHoras) },
+        { rotulo: "Horas totais no mês",
+          valor: formatarHorasDaFolhaDePonto(totais.horasTrabalhadas) },
+        { rotulo: "Valor do mês", valor: formatarNumero(totais.valor, 2) }
+      ]) + "</div>" +
+    '<div class="assinaturas-da-folha-unica-da-folha-de-ponto">' +
+      desenharAssinaturaDaFolhaDePonto(folha, "responsavel",
+        "Assinatura do ponto Focal/Responsável", dado("responsavel")) +
+      desenharAssinaturaDaFolhaDePonto(folha, "empregado",
+        "Assinatura do Empregado", colaborador) +
+      desenharAssinaturaDaFolhaDePonto(folha, "conferencia",
+        "Conferência", "") +
+    "</div>" +
+    '<div class="acoes-da-folha-unica-da-folha-de-ponto">' +
+      '<button class="botao-exportar" ' +
+        'onclick="imprimirFolhaDePontoAberta()">Imprimir folha do mês</button>' +
+      '<button class="botao-exportar" ' +
+        'onclick="gerarFolhaDePontoEmBranco()">Folha de ponto em branco</button>' +
+      '<button class="botao-exportar" ' +
+        'onclick="exportarGradeDaFolhaDePontoParaExcel()">' +
+        "Exportar grade em Excel</button>" +
+      "<small>Feriado se marca na observação do dia.</small>" +
+    "</div>" +
+  "</div>" +
+  desenharTabelaDasFolhasDePonto();
+}
+
+// Assinatura eletrônica guardada na folha, se for imagem válida
+function assinaturaDaFolhaDePonto(folha, chave) {
+  var imagem = folha && folha.assinaturas ? folha.assinaturas[chave] : "";
+  return typeof imagem == "string" &&
+    imagem.indexOf("data:image/") == 0 ? imagem : "";
+}
+
+// Assinatura na tela: ícone à esquerda, imagem sobre a linha
+function desenharAssinaturaDaFolhaDePonto(folha, chave, rotulo, nome) {
+  var imagem = assinaturaDaFolhaDePonto(folha, chave);
+  var id = "campo-assinatura-" + chave + "-da-folha-de-ponto";
+  return '<div class="assinatura-da-folha-unica-da-folha-de-ponto">' +
+    '<button type="button" class="botao-da-assinatura-da-folha-de-ponto" ' +
+    'title="Pegar assinatura da galeria" ' +
+    'aria-label="Pegar assinatura da galeria: ' + rotulo + '" ' +
+    'onclick="document.getElementById(\'' + id + '\').click()">' +
+    "🖼</button>" +
+    '<input type="file" id="' + id + '" accept="image/*" hidden ' +
+    'onchange="lerAssinaturaDaFolhaDePonto(\'' + chave + '\', this)">' +
+    '<div class="area-da-assinatura-da-folha-de-ponto">' +
+    (imagem ? '<img src="' + imagem + '" alt="">' +
+      '<button type="button" class="tirar-assinatura-da-folha-de-ponto" ' +
+      'title="Tirar assinatura" aria-label="Tirar assinatura: ' +
+      rotulo + '" onclick="removerAssinaturaDaFolhaDePonto(\'' +
+      chave + '\')">×</button>' : "") +
+    "</div>" +
+    '<div class="linha-da-assinatura-na-tela-da-folha-de-ponto">' +
+    escaparTexto(nome || "") + "</div>" +
+    "<small>" + rotulo + "</small></div>";
+}
+
+// Assinatura escolhida na galeria, reduzida e guardada na folha
+function lerAssinaturaDaFolhaDePonto(chave, campo) {
+  var arquivo = campo.files && campo.files[0];
+  if (!arquivo) return;
+  var leitor = new FileReader();
+  leitor.onload = function () {
+    var imagem = new Image();
+    imagem.onload = function () {
+      var escala = Math.min(1, 600 / Math.max(imagem.width, 1),
+        220 / Math.max(imagem.height, 1));
+      var tela = document.createElement("canvas");
+      tela.width = Math.max(1, Math.round(imagem.width * escala));
+      tela.height = Math.max(1, Math.round(imagem.height * escala));
+      tela.getContext("2d").drawImage(imagem, 0, 0,
+        tela.width, tela.height);
+      var folha = folhaDePontoAberta(true);
+      folha.assinaturas = folha.assinaturas || {};
+      folha.assinaturas[chave] = tela.toDataURL("image/png");
+      gravarFolhaDePonto(folha);
+      desenharTela();
+    };
+    imagem.src = leitor.result;
+  };
+  leitor.readAsDataURL(arquivo);
+}
+
+// Tira a assinatura eletrônica da folha
+function removerAssinaturaDaFolhaDePonto(chave) {
+  var folha = folhaDePontoAberta(true);
+  if (folha.assinaturas) delete folha.assinaturas[chave];
+  gravarFolhaDePonto(folha);
+  desenharTela();
+}
+
+// Assinatura no cartão impresso, imagem sobre a linha
+function desenharAssinaturaImpressaDaFolhaDePonto(folha, chave, rotulo,
+    nome) {
+  var imagem = assinaturaDaFolhaDePonto(folha, chave);
+  return '<div class="assinatura-impressa-da-folha-de-ponto">' +
+    '<div class="area-da-assinatura-impressa-da-folha-de-ponto">' +
+    (imagem ? '<img src="' + imagem + '" alt="">' : "") + "</div>" +
+    '<div class="linha-da-assinatura-da-folha-de-ponto">' +
+    escaparTexto(nome || "") + "<small>" + rotulo +
+    "</small></div></div>";
+}
+
+// Cartão ponto impresso deitado, igual à referência
+function paginaDaFolhaDePonto(folha, emBranco) {
+  var mes = folha && folha.mes ? folha.mes : mesDaFolhaDePonto();
+  var diasNoMes = diasDoMesDoCheckList(mes);
+  var nomes = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  var dias = !emBranco && folha && folha.dias ? folha.dias : {};
+  function decimal(horas) {
+    return formatarNumero(horas, 2);
+  }
+  var linhas = "";
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    var semana = new Date(Number(mes.slice(0, 4)),
+      Number(mes.slice(5, 7)) - 1, dia).getDay();
+    var registro = dias[dia] || {};
+    function calc(funcao) {
+      var valor = folha && !emBranco ? funcao(folha, dia) : 0;
+      return "<td>" + (valor ? formatarHorasDaFolhaDePonto(valor) : "") + "</td>";
+    }
+    linhas += "<tr><td>" + String(dia).padStart(2, "0") + "/" +
+      mes.slice(5, 7) + "/" + mes.slice(0, 4) + " - " + nomes[semana] +
+      "</td><td>" + escaparTexto(registro.entrada || "") + "</td><td>" +
+      escaparTexto(registro.saidaAlmoco || "") + "</td><td>" +
+      escaparTexto(registro.retorno || "") + "</td><td>" +
+      escaparTexto(registro.saida || "") + "</td>" +
+      calc(extra60DoDiaDaFolhaDePonto) + calc(extra100DoDiaDaFolhaDePonto) +
+      calc(noturnoDoDiaDaFolhaDePonto) + calc(faltaDoDiaDaFolhaDePonto) +
+      "</tr>";
+  }
+  var totais = emBranco ? totaisDaFolhaDePonto(null)
+    : totaisDaFolhaDePonto(folha);
+  linhas += '<tr class="totais-impressos-do-cartao-ponto">' +
+    '<td colspan="5">TOTAIS</td><td>' + decimal(totais.extra60) +
+    "</td><td>" + decimal(totais.extra100) + "</td><td>" +
+    decimal(totais.noturno) + "</td><td>" + decimal(totais.faltasEmHoras) +
+    "</td></tr>";
+  function dado(campo) {
+    return escaparTexto(!emBranco && folha ? folha[campo] || "" : "");
+  }
+  var horario = !emBranco && folha && folha.horarioDeTrabalho
+    ? folha.horarioDeTrabalho : {};
+  var diasHorario = [["seg", "SEG"], ["ter", "TER"], ["qua", "QUA"],
+    ["qui", "QUI"], ["sex", "SEX"], ["sab", "SAB"], ["dom", "DOM"]];
+  var linhasHorario = diasHorario.map(function (dia) {
+    var registro = horario[dia[0]] || {};
+    var fimDeSemana = dia[0] == "sab" || dia[0] == "dom";
+    function celula(parte) {
+      return "<td>" + escaparTexto(registro[parte] ||
+        (fimDeSemana ? "Extra" : "")) + "</td>";
+    }
+    return "<tr><td>" + dia[1] + "</td>" + celula("ent1") + celula("sai1") +
+      celula("ent2") + celula("sai2") + "</tr>";
+  }).join("");
+  return '<div class="documento-da-folha-de-ponto documento-do-cartao-ponto">' +
+    '<div class="topo-do-cartao-ponto"><div class="dados-do-cartao-ponto">' +
+    "<small>EMPRESA:</small><b>" + dado("empresa") + "</b>" +
+    '<table class="dados-impressos-da-folha-de-ponto"><tbody><tr>' +
+    "<td><small>CNPJ:</small>" + dado("cnpj") + "</td>" +
+    "<td><small>INSCRIÇÃO:</small>" + dado("inscricao") + "</td>" +
+    "<td><small>DEPARTAMENTO:</small>" + dado("departamento") + "</td>" +
+    "<td><small>FUNÇÃO:</small>" + dado("funcao") + "</td></tr></tbody></table>" +
+    "<small>NOME:</small><b>" + dado("colaborador") + "</b>" +
+    '<table class="dados-impressos-da-folha-de-ponto"><tbody><tr>' +
+    "<td><small>ADMISSÃO:</small>" +
+    escaparTexto(dataImpressaDoHolerite(folha && !emBranco ? folha.admissao : "")) + "</td>" +
+    "<td><small>CPF:</small>" + dado("cpf") + "</td>" +
+    "<td><small>C.T.P.S.:</small>" + dado("ctps") + "</td>" +
+    "<td><small>Nº FOLHA:</small>" + dado("numeroFolha") +
+    "</td></tr></tbody></table></div>" +
+    '<div class="lado-do-cartao-ponto">' +
+    '<div class="titulo-do-cartao-ponto">CARTÃO PONTO</div>' +
+    "<div>Período: " + escaparTexto(periodoDaFolhaDePonto(
+      emBranco ? null : folha, mes)) + ".</div>" +
+    '<div class="horario-impresso-do-cartao-ponto">HORÁRIO DE TRABALHO' +
+    '<table><thead><tr><th>DIA</th><th>ENT.1</th><th>SAÍ.1</th>' +
+    "<th>ENT.2</th><th>SAÍ.2</th></tr></thead><tbody>" + linhasHorario +
+    "</tbody></table></div></div></div>" +
+    '<table class="grade-impressa-da-folha-de-ponto grade-do-cartao-ponto">' +
+    "<thead><tr><th>DATA</th><th>ENTRADA 1</th><th>SAÍDA 1</th>" +
+    "<th>ENTRADA 2</th><th>SAÍDA 2</th>" +
+    "<th>" + rotuloExtraSabadoDaFolhaDePonto(folha) + "</th><th>" +
+    rotuloExtraDomingoFeriadoDaFolhaDePonto(folha) + "</th>" +
+    "<th>NOT.TOT.</th><th>FALTAS</th>" +
+    "</tr></thead><tbody>" + linhas + "</tbody></table>" +
+    '<div class="assinaturas-impressas-da-folha-de-ponto">' +
+    desenharAssinaturaImpressaDaFolhaDePonto(emBranco ? null : folha,
+      "responsavel", "Assinatura do ponto Focal/Responsável",
+      dado("responsavel")) +
+    desenharAssinaturaImpressaDaFolhaDePonto(emBranco ? null : folha,
+      "empregado", "Assinatura do Empregado", dado("colaborador")) +
+    desenharAssinaturaImpressaDaFolhaDePonto(emBranco ? null : folha,
+      "conferencia", "Conferência", "") +
+    "</div></div>";
+}
+
+// Imprime a folha do mês aberta, preenchida como está na grade
+function imprimirFolhaDePontoAberta() {
+  var folha = folhaDePontoAberta(false);
+  imprimirFolhasDaSeguranca(nomeDoArquivoDaFolhaDePonto(folha),
+    [paginaDaFolhaDePonto(folha, false)], "impressao-da-folha-de-ponto");
+}
+
+// Folha de ponto em branco do mês aberto, para preencher à mão
+function gerarFolhaDePontoEmBranco() {
+  imprimirFolhasDaSeguranca("Folha de Ponto em branco",
+    [paginaDaFolhaDePonto({ mes: mesDaFolhaDePonto() }, true)],
+    "impressao-da-folha-de-ponto");
+}
+
+// Imprime as folhas de ponto selecionadas, uma por página
+function gerarFolhasDePontoSelecionadas() {
+  var selecionadas = selecionadosDaSeguranca(
+    "folha-de-ponto-selecionada", "folhasDePonto");
+  if (selecionadas.length == 0) return;
+  imprimirFolhasDaSeguranca(nomeDoArquivoDaFolhaDePonto(selecionadas[0]),
+    selecionadas.map(function (folha) {
+      return paginaDaFolhaDePonto(folha, false);
+    }), "impressao-da-folha-de-ponto");
+}
+
+// Exporta a grade do mês em Excel, um dia por linha
+function exportarGradeDaFolhaDePontoParaExcel() {
+  var mes = mesDaFolhaDePonto();
+  var folha = folhaDePontoAberta(false);
+  var diasNoMes = diasDoMesDoCheckList(mes);
+  var nomes = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  var linhas = [["DATA", "ENTRADA 1", "SAÍDA 1", "ENTRADA 2", "SAÍDA 2",
+    rotuloExtraSabadoDaFolhaDePonto(folha),
+    rotuloExtraDomingoFeriadoDaFolhaDePonto(folha), "NOT.TOT.", "FALTAS",
+    "Valor", "OBSERVAÇÃO"]];
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    var registro = folha && folha.dias ? folha.dias[dia] || {} : {};
+    function horas(funcao) {
+      return folha ? funcao(folha, dia).toFixed(2).replace(".", ",") : "";
+    }
+    linhas.push([String(dia).padStart(2, "0") + "/" + mes.slice(5, 7) +
+      "/" + mes.slice(0, 4) + " - " + nomes[new Date(
+        Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1, dia).getDay()],
+      registro.entrada || "", registro.saidaAlmoco || "",
+      registro.retorno || "", registro.saida || "",
+      horas(extra60DoDiaDaFolhaDePonto), horas(extra100DoDiaDaFolhaDePonto),
+      horas(noturnoDoDiaDaFolhaDePonto), horas(faltaDoDiaDaFolhaDePonto),
+      folha ? valorDoDiaDaFolhaDePonto(folha, dia).toFixed(2) : "",
+      registro.observacao || ""]);
+  }
+  var totais = totaisDaFolhaDePonto(folha);
+  linhas.push(["TOTAIS", "", "", "", "",
+    totais.extra60.toFixed(2).replace(".", ","),
+    totais.extra100.toFixed(2).replace(".", ","),
+    totais.noturno.toFixed(2).replace(".", ","),
+    totais.faltasEmHoras.toFixed(2).replace(".", ","),
+    totais.valor.toFixed(2), ""]);
+  baixarArquivo(montarArquivoExcel("Cartão Ponto " + mes, linhas),
+    nomeDoArquivoDaFolhaDePonto(folha) + ".xlsx");
 }
 
 
@@ -17188,12 +20580,8 @@ async function exportarRdoPreenchidoParaExcel(
         .replace(/val="\d*"/, 'val="' + (Number(folha.numeroDoRdo) || 0) + '"');
     }
     var fotosDeFora = fotosNaPlanilhaDoRdo(arquivos, folha);
-    var ligacao = document.createElement("a");
-    ligacao.href = URL.createObjectURL(fecharPlanilhaDoRdoEmZip(arquivos));
-    ligacao.download = "rdo-" + folha.numeroDoRdo +
-      (folha.data ? "-" + folha.data : "") + ".xlsx";
-    ligacao.click();
-    URL.revokeObjectURL(ligacao.href);
+    baixarArquivo(fecharPlanilhaDoRdoEmZip(arquivos), "rdo-" + folha.numeroDoRdo +
+      (folha.data ? "-" + folha.data : "") + ".xlsx");
     if (fotosDeFora.length) {
       alert("Excel do RDO gerado, mas estas fotos ficaram de fora: " +
         fotosDeFora.join(", ") + ".");
@@ -17221,11 +20609,7 @@ function baixarPlanilhaEmBrancoDoRdoEmExcel() {
   var arquivo = new Blob(partesDoArquivo, {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   });
-  var ligacao = document.createElement("a");
-  ligacao.href = URL.createObjectURL(arquivo);
-  ligacao.download = "rdo.xlsx";
-  ligacao.click();
-  URL.revokeObjectURL(ligacao.href);
+  baixarArquivo(arquivo, "rdo.xlsx");
 }
 
 // Dashboard do RDO em PDF colorido
